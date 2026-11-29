@@ -196,8 +196,8 @@ async function testCampaign(browser, setup) {
     const source = await page.locator('.character-art').getAttribute('src')
     const form = presentation === 'Feminina' ? 'feminine' : 'masculine'
     const id = { Vanguarda: 'warrior', Atirador: 'archer', Canalizador: 'mage' }[className]
-    const refined = (id === 'mage' && form === 'feminine') || (id === 'warrior' && form === 'masculine')
-    const suffix = refined ? 'portrait-refined' : 'portrait-hd'
+    const suffix = id === 'mage' && form === 'feminine' ? 'portrait-full'
+      : id === 'warrior' && form === 'masculine' ? 'portrait-refined' : 'portrait-hd'
     const portrait = `urban-${id}-${form}-${suffix}.webp`
     if (portable) {
       const assets = JSON.parse(await page.locator('#aurora-assets').textContent())

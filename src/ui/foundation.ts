@@ -1,4 +1,4 @@
-import { classIds, classes, className, heroArt, type ClassId, type Presentation } from '../content/classes'
+import { classIds, classes, className, heroSelectionArt, type ClassId, type Presentation } from '../content/classes'
 import { levelFor, type Profile } from '../domain/profile'
 import { safe, sigil } from './html'
 
@@ -70,7 +70,7 @@ export function createView(draft: Draft, error: string, busy: boolean): string {
       <div class="character-stage" style="--choice:${heroClass.color}">
         <div class="character-circle" aria-hidden="true">${sigil}</div>
         <div class="character-portrait">
-          <img class="character-art" src="${heroArt(draft.classId, draft.presentation)}" alt="" />
+          <img class="character-art" src="${heroSelectionArt(draft.classId, draft.presentation)}" alt="" />
           <canvas class="character-motion" aria-hidden="true" hidden></canvas>
         </div>
         <div class="character-description">

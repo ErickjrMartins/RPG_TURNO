@@ -1,10 +1,13 @@
 import { assetUrl } from '../assets'
 
 const sampleSources = {
-  'warrior-strike': 'warrior-strike.mp3',
-  'warrior-step': 'warrior-step.mp3',
-  'warrior-cry': 'warrior-cry.mp3',
-  'warrior-blast': 'warrior-blast.mp3',
+  'warrior-strike': { files: ['warrior-strike.mp3'], volume: 1 },
+  'warrior-step': { files: ['warrior-step.mp3', 'warrior-step-alt.mp3', 'warrior-step-third.mp3'], volume: 0.36 },
+  'warrior-cry': { files: ['warrior-cry.mp3'], volume: 1 },
+  'warrior-blast': { files: ['warrior-blast.mp3'], volume: 1 },
+  'archer-charge': { files: ['archer-charge.mp3'], volume: 0.46 },
+  'archer-flight': { files: ['archer-flight.mp3', 'archer-flight.mp3'], volume: 0.48 },
+  'archer-flight-fall': { files: ['archer-flight-fall.mp3', 'archer-flight-fall.mp3'], volume: 0.40 },
 }
 type SampleCue = keyof typeof sampleSources
 export type Cue = 'select' | 'hit' | 'heal' | 'victory' | 'defeat' | 'arcane-spark' | 'arcane-rain' | 'arcane-renew' | 'arcane-chorus' | 'arcane-void' | SampleCue
@@ -28,14 +31,19 @@ function isSample(cue: Cue): cue is SampleCue {
 
 export class GameAudio {
   private context?: AudioContext
-  private readonly samples = new Map<SampleCue, HTMLAudioElement>()
+  private readonly samples = new Map<SampleCue, { clips: HTMLAudioElement[]; next: number }>()
   enabled = this.loadPreference()
 
   constructor() {
     for (const cue of Object.keys(sampleSources) as SampleCue[]) {
-      const sample = new Audio(assetUrl(sampleSources[cue]))
-      sample.preload = this.enabled ? 'auto' : 'none'
-      this.samples.set(cue, sample)
+      const { files, volume } = sampleSources[cue]
+      const clips = files.map((file) => {
+        const sample = new Audio(assetUrl(file))
+        sample.preload = this.enabled ? 'auto' : 'none'
+        sample.volume = volume
+        return sample
+      })
+      this.samples.set(cue, { clips, next: 0 })
     }
   }
 
@@ -49,7 +57,7 @@ export class GameAudio {
 
   toggle(): void {
     this.enabled = !this.enabled
-    if (!this.enabled) for (const sample of this.samples.values()) sample.pause()
+    if (!this.enabled) for (const { clips } of this.samples.values()) for (const clip of clips) clip.pause()
     try {
       localStorage.setItem('aurora-audio', this.enabled ? 'on' : 'off')
     } catch {
@@ -58,10 +66,13 @@ export class GameAudio {
     this.play('select')
   }
 
-  play(cue: Cue): void {
+  play(cue: Cue, speed = 1): void {
     if (!this.enabled) return
     if (isSample(cue)) {
-      const sample = this.samples.get(cue)!
+      const pool = this.samples.get(cue)!
+      const sample = pool.clips[pool.next]!
+      pool.next = (pool.next + 1) % pool.clips.length
+      sample.playbackRate = speed
       sample.currentTime = 0
       void sample.play().catch(() => {
         if (cue === 'warrior-strike' || cue === 'warrior-blast') this.play('hit')

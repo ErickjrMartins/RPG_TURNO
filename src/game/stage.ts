@@ -6,7 +6,7 @@ import { boundCurseIds } from '../content/bindings'
 import { coreArt, monsterIds } from '../content/monsters'
 import type { BattleEvent, Unit } from '../domain/battle'
 import type { Hero } from '../domain/profile'
-import { animateArcherAttack, archerAttackFrame, archerAttacks, archerAttackTexture, type ArcherAttack } from './archer-attacks'
+import { animateArcherAttack, archerAttackFrame, archerAttacks, archerAttackTexture, type ArcherAttack, type ArcherCue } from './archer-attacks'
 import { arenaEntry, drawEntrySignature, entryPose, prepareEntryTexture, type ArenaEntry } from './arena-entry'
 import { heroRestFacesLeft, walkArt, walkAtlas, walkTexture } from './hero-walk'
 import type { AttackPlayback } from './attack-playback'
@@ -80,7 +80,7 @@ export type AnimatedAttack = WarriorAttack | ArcherAttack | 'spark' | 'rain'
 interface AttackCallbacks {
   impact(): void
   finish?(): void
-  playCue?(cue: WarriorCue): void
+  playCue?(cue: WarriorCue | ArcherCue): void
 }
 
 export class ArenaScene extends Phaser.Scene {
@@ -133,7 +133,7 @@ export class ArenaScene extends Phaser.Scene {
     const finished = () => { this.attack = undefined; finish?.() }
     const playback = warrior ? animateWarriorAttack(this, hero, spell, form, target, speed, impact, finished, playCue)
       : spell === 'rain' ? animateMageRain(this, hero.sprite, form, targets, speed, impact, finished)
-      : archer ? animateArcherAttack(this, hero.sprite, spell, form, target, speed, impact, finished)
+      : archer ? animateArcherAttack(this, hero.sprite, spell, form, target, speed, impact, finished, playCue)
       : animateMageSpark(this, hero.sprite, form, target, speed, impact, finished)
     this.attack = { spell, playback }
     return true

@@ -6,6 +6,7 @@ import { pointFor } from './layout'
 
 export const archerAttacks = ['shot', 'barrage'] as const
 export type ArcherAttack = typeof archerAttacks[number]
+export type ArcherCue = 'archer-charge' | 'archer-flight' | 'archer-flight-fall'
 
 export const archerAttackFrame = { frameWidth: 432, frameHeight: 256 }
 export const archerAttackTexture = (spell: ArcherAttack, form: Presentation) => `archer-${spell}-${form}`
@@ -24,9 +25,16 @@ const secondFall = 825
 const fallDuration = 245
 const barrageImpact = secondFall + fallDuration
 const releaseAt = 425
+const secondRelease = releaseAt + 65
 const impactTail = 175
 const poseTimes = [0, 45, 85, 125, 165, 200, 235, 270, 305, 345, 385, releaseAt, 470, 520, 580, 650]
 const poseAnchor = 193 / archerAttackFrame.frameWidth
+const shotCues: readonly (readonly [time: number, cue: ArcherCue])[] = [
+  [125, 'archer-charge'], [releaseAt, 'archer-flight'],
+]
+const barrageCues: typeof shotCues = [
+  ...shotCues, [secondRelease, 'archer-flight'], [firstFall, 'archer-flight-fall'], [secondFall, 'archer-flight-fall'],
+]
 
 function arrow(ink: Phaser.GameObjects.Graphics, from: Point, to: Point, progress: number, palette: Palette): void {
   const dx = to.x - from.x
@@ -72,20 +80,22 @@ function contact(ink: Phaser.GameObjects.Graphics, point: Point, time: number, c
 
 export function animateArcherAttack(
   scene: Phaser.Scene, sprite: Phaser.GameObjects.Image, spell: ArcherAttack, form: Presentation, target: Unit,
-  speed: number, onImpact: () => void, onFinish: () => void,
+  speed: number, onImpact: () => void, onFinish: () => void, playCue?: (cue: ArcherCue) => void,
 ): AttackPlayback {
   const targetPoint = pointFor(target)
   const destination = { x: targetPoint.x, y: targetPoint.y - 77 }
   const muzzle = { x: sprite.x + sprite.displayHeight * 0.52, y: sprite.y - sprite.displayHeight * 0.69 }
   const palette = palettes[form]
   const impactAt = spell === 'shot' ? shotImpact : barrageImpact
+  const cues = spell === 'shot' ? shotCues : barrageCues
+  let cueIndex = 0
   const paintShot = (ink: Phaser.GameObjects.Graphics, time: number) => {
     if (time >= releaseAt && time < shotImpact) arrow(ink, muzzle, destination, (time - releaseAt) / (shotImpact - releaseAt), palette)
     contact(ink, destination, time - shotImpact, palette)
   }
   const paintBarrage = (ink: Phaser.GameObjects.Graphics, time: number) => {
     for (const [index, fall] of [firstFall, secondFall].entries()) {
-      const launch = releaseAt + index * 65
+      const launch = index === 0 ? releaseAt : secondRelease
       const exit = launch + 245
       const offset = index === 0 ? -13 : 13
       const hit = { x: destination.x + offset, y: destination.y + index * 8 }
@@ -99,8 +109,15 @@ export function animateArcherAttack(
     }
   }
   const texture = archerAttackTexture(spell, form)
-  const poses: AttackPose[] = poseTimes.map((time, index) => [time, texture, index, poseAnchor])
+  const poses: AttackPose[] = poseTimes.map((time, index) => [time, texture, index, poseAnchor, false])
   poses.push([735])
+  const paint = spell === 'shot' ? paintShot : paintBarrage
   return playAttack(scene, sprite, { duration: impactAt + impactTail, impactAt, poses }, speed,
-    spell === 'shot' ? paintShot : paintBarrage, onImpact, onFinish)
+    (ink, time) => {
+      while (cues[cueIndex] && cues[cueIndex]![0] <= time) {
+        const [at, cue] = cues[cueIndex++]!
+        if (time - at < 90) playCue?.(cue)
+      }
+      paint(ink, time)
+    }, onImpact, onFinish)
 }
