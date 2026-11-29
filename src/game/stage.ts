@@ -14,7 +14,7 @@ import { mageCastFrame, mageCasts, mageCastTexture } from './mage-cast'
 import { animateMageSpell } from './mage-effects'
 import { animateMageRain } from './mage-rain'
 import { animateMageSpark } from './mage-spark'
-import { animateWarriorAttack, warriorTexture, type WarriorAttack, type WarriorCue } from './warrior-strike'
+import { animateWarriorAttack, warriorMotionFrame, warriorMotionTexture, type WarriorAttack, type WarriorCue } from './warrior-strike'
 import { arenaCamera, arenaHeight, arenaWidth, pointFor } from './layout'
 
 const contactShadowOffset = 2
@@ -41,11 +41,11 @@ export class BootScene extends Phaser.Scene {
       }
       for (const spell of mageCasts) {
         const key = mageCastTexture(spell, form)
-        this.load.spritesheet(key, combatantArt(`${key}-cast`), mageCastFrame)
+        const suffix = form === 'feminine' ? 'cast-clean' : 'cast'
+        this.load.spritesheet(key, combatantArt(`${key}-${suffix}`), mageCastFrame)
       }
-      for (const key of [warriorTexture('strike', form), warriorTexture('charge', form)]) {
-        this.load.image(key, combatantArt(key))
-      }
+      const motion = warriorMotionTexture(form)
+      this.load.spritesheet(motion, combatantArt(`${motion}-motion`), warriorMotionFrame)
     }
   }
 
@@ -120,7 +120,7 @@ export class ArenaScene extends Phaser.Scene {
     const hero = this.actors.get('hero')
     const warrior = spell === 'strike' || spell === 'charge'
     const archer = spell === 'shot' || spell === 'barrage'
-    const texture = warrior ? warriorTexture(spell, form) : archer ? archerAttackTexture(spell, form) : mageCastTexture(spell, form)
+    const texture = warrior ? warriorMotionTexture(form) : archer ? archerAttackTexture(spell, form) : mageCastTexture(spell, form)
     const target = targets[0]
     if (!hero || this.entering || !target || !this.textures.exists(texture)) return false
     this.stopHeroAttack()

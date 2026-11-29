@@ -3,8 +3,8 @@ import { fabricFrames, type Flex } from './fabric-motion'
 
 // Regions are normalized in the original images. Feet and the stiff parts of armor stay anchored.
 const flexible: Record<string, readonly Flex[]> = {
-  'warrior-masculine': [[0.37, 0.65, 0.10, 0.14, 3.2], [0.35, 0.03, 0.14, 0.05, 1.1]],
-  'warrior-feminine': [[0.37, 0.63, 0.10, 0.15, 3.2], [0.18, 0.12, 0.15, 0.11, 2.7]],
+  'warrior-masculine': [[0.17, 0.65, 0.19, 0.18, 3.4], [0.51, 0.16, 0.11, 0.075, 1.3]],
+  'warrior-feminine': [[0.65, 0.65, 0.16, 0.22, 3.8], [0.43, 0.13, 0.12, 0.07, 1.7]],
   'archer-masculine': [[0.22, 0.58, 0.20, 0.22, 3.1], [0.29, 0.31, 0.14, 0.11, 2.4]],
   'archer-feminine': [[0.25, 0.67, 0.17, 0.26, 3.4], [0.32, 0.20, 0.15, 0.11, 2.2]],
   bowman: [[0.13, 0.66, 0.21, 0.21, 4.6], [0.16, 0.28, 0.18, 0.13, 2.9]],

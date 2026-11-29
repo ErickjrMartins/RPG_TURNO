@@ -4,8 +4,8 @@ import type { Unit } from '../domain/battle'
 import { arenaFloor, arenaWidth, pointFor } from './layout'
 
 const strideRigs: Readonly<Record<string, readonly [number, number]>> = {
-  'warrior-masculine': [0.13, 0.56],
-  'warrior-feminine': [0.12, 0.55],
+  'warrior-masculine': [0.45, 0.64],
+  'warrior-feminine': [0.42, 0.59],
   'archer-masculine': [0.27, 0.62],
   'archer-feminine': [0.25, 0.61],
   bowman: [0.27, 0.62],

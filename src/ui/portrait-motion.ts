@@ -1,23 +1,18 @@
 import type { ClassId, Presentation } from '../content/classes'
 import { combatantArt } from '../assets'
-import { fabricFrames, type Flex } from '../game/fabric-motion'
 
-const looseEnds: Record<Presentation, readonly Flex[]> = {
-  masculine: [[0.39, 0.66, 0.09, 0.12, 2.5], [0.35, 0.035, 0.10, 0.039, 1.3]],
-  feminine: [[0.37, 0.63, 0.10, 0.14, 2.8], [0.18, 0.12, 0.12, 0.096, 2.6]],
-}
-
-const proceduralColumns = 6
-const frameCount = 24
-const period = 3070
+const width = 720
+const height = 720
+const columns = 4
 const filmedFrameCount = 16
 const filmedFrameMs = 125
 
-async function filmedPortrait(classId: Exclude<ClassId, 'warrior'>, form: Presentation) {
+async function filmedPortrait(classId: ClassId, form: Presentation) {
   const sheet = new Image()
-  sheet.src = combatantArt(`${classId}-selection-${form}-hd`)
+  const suffix = classId === 'mage' && form === 'feminine' ? 'hd-clean' : 'hd'
+  sheet.src = combatantArt(`${classId}-selection-${form}-${suffix}`)
   await sheet.decode()
-  return { sheet, width: 720, height: 720, columns: 4 }
+  return sheet
 }
 
 function filmedFrame(elapsed: number): number {
@@ -34,37 +29,28 @@ export function mountPortraitMotion(host: HTMLElement, classId: ClassId, form: P
 
   let generation = 0
   let frameRequest = 0
-  let atlas: ReturnType<typeof fabricFrames>
   let filmed: ReturnType<typeof filmedPortrait> | undefined
-  const sourceMotion = classId !== 'warrior'
-
-  const getAtlas = async () => {
-    if (sourceMotion) return filmed ??= filmedPortrait(classId, form)
-    atlas ??= fabricFrames(image, looseEnds[form], { height: 384, frames: frameCount, columns: proceduralColumns, rowPhase: 0 })
-    return atlas && { ...atlas, columns: proceduralColumns }
-  }
 
   const stop = () => {
     generation++
     cancelAnimationFrame(frameRequest)
     canvas.hidden = true
-    host.classList.remove('is-animated', 'is-source-motion')
+    host.classList.remove('is-animated')
   }
   const start = async () => {
     const request = ++generation
     try {
       await image.decode()
       if (request !== generation || preference.matches) return
-      const frames = await getAtlas()
-      if (!frames || request !== generation || preference.matches) return
-      const { sheet, width, height, columns } = frames
+      const sheet = await (filmed ??= filmedPortrait(classId, form))
+      if (request !== generation || preference.matches) return
       canvas.width = width
       canvas.height = height
       let previous = -1
       const first = performance.now()
       const draw = (now: number) => {
         const elapsed = Math.max(0, now - first)
-        const frame = sourceMotion ? filmedFrame(elapsed) : Math.floor((elapsed % period) / period * frameCount)
+        const frame = filmedFrame(elapsed)
         if (frame !== previous) {
           context.clearRect(0, 0, width, height)
           context.drawImage(sheet, frame % columns * width, Math.floor(frame / columns) * height, width, height, 0, 0, width, height)
@@ -75,7 +61,6 @@ export function mountPortraitMotion(host: HTMLElement, classId: ClassId, form: P
       draw(first)
       canvas.hidden = false
       host.classList.add('is-animated')
-      host.classList.toggle('is-source-motion', sourceMotion)
     } catch {
       // Keep the original portrait visible if the browser cannot decode or draw the animation.
     }
@@ -89,10 +74,5 @@ export function mountPortraitMotion(host: HTMLElement, classId: ClassId, form: P
   return () => {
     stop()
     preference.removeEventListener('change', sync)
-    if (atlas) {
-      atlas.sheet.width = 0
-      atlas.sheet.height = 0
-      atlas = undefined
-    }
   }
 }

@@ -22,9 +22,9 @@ Criar herói → preparar cidade e formação → escolher uma missão no mapa �
 4. Visitar o quartel, recrutar uma tropa e melhorar o Sala de Comando, com custo, duração e efeito visíveis.
 5. Abrir o mapa e enfrentar um miniboss, com possibilidade de derrota e nova tentativa. Aprender a equipar um item e ter o progresso salvo automaticamente.
 
-A Vanguarda usa proteção tática e uma lâmina ritual. O Atirador e a Atiradora vestem mantos claros com detalhes dourados e empunham arcos ornamentados. O Canalizador usa vestes violeta e um cajado com cristal roxo. A Canalizadora usa vestes brancas e vermelhas e um cajado com cristal rubro. As duas aparências de cada classe mantêm sua silhueta e seu equipamento durante os ataques. As maldições ganham formas próprias por região, com máscaras, olhos, fibras, raízes ou placas de gelo. Cada chefe tem um retrato que corresponde à sua forma na arena.
+A Vanguarda masculina usa armadura dourada e capa vermelha. A Vanguarda feminina usa armadura dourada com detalhes violeta. O Atirador e a Atiradora vestem mantos claros com detalhes dourados e empunham arcos ornamentados. O Canalizador usa vestes violeta e um cajado com cristal roxo. A Canalizadora usa vestes brancas e vermelhas e um cajado com cristal rubro. As duas aparências de cada classe mantêm sua silhueta e seu equipamento durante os ataques. As maldições ganham formas próprias por região, com máscaras, olhos, fibras, raízes ou placas de gelo. Cada chefe tem um retrato que corresponde à sua forma na arena.
 
-Na criação, os retratos da Vanguarda sobem e descem levemente em um ciclo de respiração, com movimento nas pontas do cabelo e do tecido. Nas outras duas classes, os retratos reproduzem os vídeos de seleção com quadros WebP transparentes de 720 px de altura e folga acima da cabeça e abaixo dos pés. A preferência de movimento reduzido exibe um retrato estático em todas as classes.
+Na criação, os retratos das três classes reproduzem os vídeos de seleção com quadros WebP transparentes de 720 px de altura e folga acima da cabeça e abaixo dos pés. A preferência de movimento reduzido exibe um retrato estático em todas as classes.
 
 ## Mecânicas
 
@@ -43,7 +43,7 @@ O combate passa por preparação, início de rodada, entrada do jogador, resolu�
 
 O Disparo básico do Atirador e da Atiradora carrega o arco e solta uma flecha energizada diretamente contra o adversário selecionado. A Rajada Dupla lança duas flechas para o alto. As duas descem sobre o mesmo alvo e mantêm a cor da energia da soltura. O Disparo altera a Vida no contato. A Rajada Dupla aplica seu dano uma vez, na segunda chegada. As duas habilidades acompanham a pausa e a velocidade de combate. Com **Pular efeitos** ou movimento reduzido, a ação resolve diretamente.
 
-No Golpe Firme, o Vanguarda corre até o adversário selecionado, desfere o corte com um arco de fogo, faíscas e som no impacto, e corre de volta à posição inicial antes da próxima ação. A pose de corte de cada aparência preserva o rosto e o equipamento do retrato. A arena compõe o arco de fogo sobre a lâmina. O retorno reaproveita a passada com a direção invertida.
+No Golpe Firme, a Vanguarda corre até o adversário selecionado, desfere o corte e corre de volta à posição inicial antes da próxima ação. Os quadros incluem um arco dourado na aparência masculina e um arco violeta na aparência feminina. Faíscas e som marcam o impacto. A Investida usa as armaduras e poses da mesma sequência durante sua corrida, seu salto e sua aterrissagem com explosão.
 
 Na Investida, o Vanguarda corre, salta e desce a espada junto do alvo. Os sons marcam as pisadas durante a corrida, o grito antes do corte e a explosão no chão. A Vida do alvo muda no impacto da espada e a próxima ação começa depois que o Vanguarda retorna à formação.
 

@@ -1,6 +1,13 @@
 # TASKS — Reinos da Aurora
 
-> Versão 0.6.3. Marque [x] após implementar e verificar no repositório.
+> Versão 0.6.4. Marque [x] após implementar e verificar no repositório.
+
+## Vanguarda e acabamento da Canalizadora
+
+- [x] Aplicar os dois retratos de 720 px e integrar os quadros do Golpe Firme à arena.
+- [x] Atualizar a Investida com as novas armaduras, preservando salto, sons e explosão.
+- [x] Remover o verde residual da Canalizadora na seleção, na Centelha e na Chuva Astral.
+- [x] Validar em desktop e tela móvel a seleção, o contorno e os golpes das aparências atualizadas.
 
 ## Canalizador e Canalizadora
 

@@ -19,7 +19,7 @@ async function testStrike(form, mobile) {
   try {
     await startWarrior(page, form)
     await page.locator('.target[data-value="crawler"]').waitFor()
-    const phases = await page.evaluate(() => new Promise((resolve) => {
+    const phases = await page.evaluate((violet) => new Promise((resolve) => {
       const ctx = document.querySelector('.arena-canvas canvas').getContext('2d')
       const opaque = (x, y, width, height, threshold) => {
         const pixels = ctx.getImageData(x, y, width, height).data
@@ -32,59 +32,42 @@ async function testStrike(form, mobile) {
       const life = () => Number(document.querySelector('[aria-label="Vida de Rastejante de Concreto"]').getAttribute('aria-valuenow'))
       const initial = life()
       const deadline = performance.now() + 3800
-      const state = { approach: false, fire: false, completeArc: false, singleArc: false, impact: false, retreat: false, home: false, fasterReturn: false }
-      let start, firstCrossing, hit, secondCrossing
+      const state = { approach: false, slash: false, completeArc: false, impact: false, retreat: false, home: false, fasterReturn: false }
+      const arcColor = (r, g, b) => violet ? r > 135 && b > 161 && b > g + 45 : r > 215 && g > 85 && b < 168
+      const arcPixels = (x, y, width, height) => ctx.getImageData(x, y, width, height).data.filter((red, index, data) =>
+        index % 4 === 0 && data[index + 3] > 165 && arcColor(red, data[index + 1], data[index + 2])).length
+      let hit
+      const start = performance.now()
       document.querySelector('.target[data-value="crawler"]').click()
       function scan() {
         const time = performance.now()
-        start ??= time
         const center = opaque(472, 212, 112, 96, 130)
         const landing = opaque(601, 193, 52, 113, 330)
         const inFormation = opaque(350, 192, 48, 111, 500)
-        const fire = ctx.getImageData(646, 208, 123, 81).data.filter((red, index, data) =>
-          index % 4 === 0 && red > 221 && data[index + 1] > 78 && data[index + 1] < 240 && data[index + 2] < 145 && data[index + 3] > 185).length
-        if (state.approach && fire > 82) state.fire = true
+        if (state.approach && arcPixels(660, 185, 130, 116) > 82) state.slash = true
         if (life() === initial && center && !state.approach) {
           state.approach = true
-          firstCrossing = time
         }
         if (life() < initial && landing && !state.impact) {
           state.impact = true
           hit = time
         }
-        if (state.impact && center && !state.retreat) {
+        if (state.impact && center && !landing && !state.retreat) {
           state.retreat = true
-          secondCrossing = time
         }
         if (state.impact && !state.completeArc && time - hit < 190) {
-          const beyondSprite = ctx.getImageData(783, 191, 54, 84).data.filter((red, i, pixels) =>
-            i % 4 === 0 && red > 235 && pixels[i + 1] > 99 && pixels[i + 2] < 165 && pixels[i + 3] > 180).length
-          state.completeArc ||= beyondSprite > 84
-        }
-        if (state.impact && time - hit < 80) {
-          const column = ctx.getImageData(723, 218, 1, 74).data
-          let last = -20
-          let bands = 0
-          let total = 0
-          for (let i = 0; i < column.length; i += 4) {
-            if (column[i] < 200 || column[i + 1] < 120 || column[i + 2] > 150 || column[i + 3] < 190) continue
-            const row = i / 4
-            if (row - last > 5) bands++
-            last = row
-            total++
-          }
-          state.singleArc ||= bands === 1 && total >= 10
+          state.completeArc ||= arcPixels(745, 172, 71, 125) > 95
         }
         if (state.retreat && inFormation && !center && !landing) {
           state.home = true
-          state.fasterReturn = time - secondCrossing < hit - firstCrossing && time - secondCrossing < time - start
+          state.fasterReturn = time - hit < hit - start
         }
         if (state.home || time > deadline) resolve(state)
         else requestAnimationFrame(scan)
       }
       requestAnimationFrame(scan)
-    }))
-    assert.deepEqual(phases, { approach: true, fire: true, completeArc: true, singleArc: true, impact: true, retreat: true, home: true, fasterReturn: true }, form)
+    }), form === 'Feminina')
+    assert.deepEqual(phases, { approach: true, slash: true, completeArc: true, impact: true, retreat: true, home: true, fasterReturn: true }, form)
     await page.getByText(/usou Golpe Firme\./).waitFor()
     await page.getByRole('heading', { name: 'Sua vez' }).waitFor()
     await page.getByRole('button', { name: 'Velocidade 1 vezes' }).click()
@@ -153,8 +136,8 @@ async function testCharge(form, mobile) {
       const deadline = performance.now() + 4800
       document.querySelector('.target[data-value="' + id + '"]').click()
       function scan() {
-        if (life() === health && !state.tookOff && window.warriorSounds.length >= 4) {
-          const airborne = ctx.getImageData(x - 265, y - 216, 190, 57).data
+        if (life() === health && !state.tookOff && window.warriorSounds.length >= 5) {
+          const airborne = ctx.getImageData(x - 265, y - 164, 190, 51).data
           let visible = 0
           for (let i = 3; i < airborne.length; i += 4) if (airborne[i] > 218) visible++
           state.tookOff = visible > 120
@@ -189,7 +172,7 @@ try {
   await testStrike('Feminina', true)
   await testCharge('Masculina', false)
   await testCharge('Feminina', true)
-  console.log('Golpe Firme com arco único e Investida com salto, passos, grito e explosão verificados em desktop e tela móvel.')
+  console.log('Golpe Firme com arcos dourado e violeta, e Investida com salto, passos, grito e explosão verificados em desktop e tela móvel.')
 } finally {
   await browser.close()
 }

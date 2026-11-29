@@ -13,23 +13,17 @@ async function measureMotion(page) {
     const brush = canvas.getContext('2d')
     const sample = (x, y, width, height) => brush.getImageData(Math.floor(x * canvas.width), Math.floor(y * canvas.height),
       Math.floor(width * canvas.width), Math.floor(height * canvas.height)).data
-    const readPixels = () => [sample(0, 0, 0.60, 0.36), sample(0, 0.50, 0.62, 0.42), sample(0.38, 0.32, 0.17, 0.17)]
+    const readPixels = () => [sample(0.06, 0.08, 0.88, 0.43), sample(0.06, 0.52, 0.88, 0.40)]
     const before = readPixels()
-    const changed = [false, false, false]
-    const vertical = []
-    let rigid = true
+    const changed = [false, false]
     const start = performance.now()
     do {
       await new Promise(requestAnimationFrame)
       readPixels().forEach((area, index) => {
         changed[index] ||= area.some((value, pixel) => Math.abs(value - before[index][pixel]) > 4)
       })
-      const transform = new DOMMatrix(getComputedStyle(portrait).transform)
-      rigid &&= transform.a === 1 && transform.b === 0 && transform.c === 0 && transform.d === 1 && transform.e === 0
-      vertical.push(transform.f)
-    } while (performance.now() - start < 900 && !(changed[0] && changed[1] &&
-      (portrait.classList.contains('is-source-motion') || Math.min(...vertical) < -0.2)))
-    return { changed, rigid, filmed: portrait.classList.contains('is-source-motion'), rise: Math.min(...vertical), height: portrait.offsetHeight }
+    } while (performance.now() - start < 900 && !changed.every(Boolean))
+    return { changed, transformed: getComputedStyle(portrait).transform !== 'none' }
   })
 }
 
@@ -47,9 +41,15 @@ async function filmedFraming(page) {
       const rows = new Uint16Array(height)
       let left = width
       let right = -1
+      let greenPixels = 0
       for (let y = 0; y < height; y++) {
         for (let x = 0; x < width; x++) {
-          if (pixels[(y * width + x) * 4 + 3] < 100) continue
+          const index = (y * width + x) * 4
+          const alpha = pixels[index + 3]
+          if (alpha >= 32 && pixels[index + 1] > pixels[index] + 7 && pixels[index + 1] > pixels[index + 2] + 13) {
+            greenPixels++
+          }
+          if (alpha < 100) continue
           rows[y]++
           left = Math.min(left, x)
           right = Math.max(right, x)
@@ -62,6 +62,7 @@ async function filmedFraming(page) {
         padding: Math.min(top, height - 1 - bottom, left, width - 1 - right),
         figureHeight: bottom - top + 1,
         edgeWidth: Math.max(rows[top + 2], rows[bottom - 2]),
+        greenPixels,
       }
     })
   })
@@ -83,25 +84,23 @@ try {
           await page.getByRole('button', { name: form, exact: true }).click()
           await canvas.waitFor({ state: 'visible' })
           const sample = await measureMotion(page)
-          if (hero !== 'Vanguarda') {
-            assert(sample.filmed && sample.changed[0] && sample.changed[1], `${hero} - ${form}: atlas filmado em movimento`)
-            assert(sample.rigid && sample.rise === 0, 'O retrato filmado preserva a posição original')
-            for (const frame of await filmedFraming(page)) {
-              assert.equal(frame.height, 720, 'Resolução do retrato')
-              assert(frame.padding >= 16 && frame.figureHeight >= 580, `${form}: figura completa e afastada das bordas`)
-              if (hero === 'Atirador' && form === 'Feminina') {
-                assert(frame.edgeWidth <= 56, 'O topo da cabeça e os pés terminam com contornos naturais')
-              }
+          assert(sample.changed.every(Boolean), `${hero} - ${form}: movimento nos quadros`)
+          assert.equal(sample.transformed, false, 'Os quadros não deformam o retrato')
+          for (const frame of await filmedFraming(page)) {
+            assert.equal(frame.height, 720, 'Resolução do retrato')
+            assert(frame.padding >= 16 && frame.figureHeight >= 580, `${hero} - ${form}: figura completa e afastada das bordas`)
+            if (hero === 'Atirador' && form === 'Feminina') {
+              assert(frame.edgeWidth <= 56, 'O topo da cabeça e os pés terminam com contornos naturais')
             }
-            await page.emulateMedia({ reducedMotion: 'reduce' })
-            await canvas.waitFor({ state: 'hidden' })
-            await page.locator('.character-art').waitFor({ state: 'visible' })
-            await page.emulateMedia({ reducedMotion: 'no-preference' })
-            await canvas.waitFor({ state: 'visible' })
-          } else {
-            assert.deepEqual(sample.changed, [true, true, false], `${hero} - ${form}: pontas móveis, torso fixo`)
-            assert(sample.rigid && sample.rise < -0.2 && sample.rise >= -sample.height * 0.0055 - 0.1, 'Respiração vertical sem alterar proporções')
+            if (hero === 'Canalizador' && form === 'Feminina') {
+              assert(frame.greenPixels < 55, `Contorno da Canalizadora com ${frame.greenPixels} pixels verdes`)
+            }
           }
+          await page.emulateMedia({ reducedMotion: 'reduce' })
+          await canvas.waitFor({ state: 'hidden' })
+          await page.locator('.character-art').waitFor({ state: 'visible' })
+          await page.emulateMedia({ reducedMotion: 'no-preference' })
+          await canvas.waitFor({ state: 'visible' })
         }
       }
       await page.emulateMedia({ reducedMotion: 'reduce' })
