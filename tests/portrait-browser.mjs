@@ -41,13 +41,24 @@ async function filmedFraming(page) {
       const rows = new Uint16Array(height)
       let left = width
       let right = -1
-      let greenPixels = 0
+      let olivePixels = 0
+      let alphaEnergy = 0
+      let featheredPixels = 0
       for (let y = 0; y < height; y++) {
         for (let x = 0; x < width; x++) {
           const index = (y * width + x) * 4
           const alpha = pixels[index + 3]
-          if (alpha >= 32 && pixels[index + 1] > pixels[index] + 7 && pixels[index + 1] > pixels[index + 2] + 13) {
-            greenPixels++
+          if (x >= 3 && x < width - 3 && y >= 3 && y < height - 3) {
+            const a = index + 3
+            const stride = width * 4
+            const laplacian = 4 * alpha - pixels[a - 4] - pixels[a + 4] - pixels[a - stride] - pixels[a + stride]
+            alphaEnergy += (laplacian / 255) ** 2
+            if (alpha >= 20 && alpha <= 235) featheredPixels++
+            const fringe = Math.min(pixels[a - 12], pixels[a + 12], pixels[a - stride * 3], pixels[a + stride * 3]) < 60
+            const red = pixels[index]
+            const green = pixels[index + 1]
+            const blue = pixels[index + 2]
+            if (alpha > 40 && fringe && green > 0.83 * red + 0.17 * blue + 5 && green > blue + 16) olivePixels++
           }
           if (alpha < 100) continue
           rows[y]++
@@ -62,7 +73,8 @@ async function filmedFraming(page) {
         padding: Math.min(top, height - 1 - bottom, left, width - 1 - right),
         figureHeight: bottom - top + 1,
         edgeWidth: Math.max(rows[top + 2], rows[bottom - 2]),
-        greenPixels,
+        olivePixels,
+        edgeEnergy: alphaEnergy / Math.max(1, featheredPixels),
       }
     })
   })
@@ -93,7 +105,10 @@ try {
               assert(frame.edgeWidth <= 56, 'O topo da cabeça e os pés terminam com contornos naturais')
             }
             if (hero === 'Canalizador' && form === 'Feminina') {
-              assert(frame.greenPixels < 55, `Contorno da Canalizadora com ${frame.greenPixels} pixels verdes`)
+              assert(frame.olivePixels < 180, `Contorno da Canalizadora com ${frame.olivePixels} pixels oliva`)
+            }
+            if (hero === 'Vanguarda' && form === 'Masculina') {
+              assert(frame.edgeEnergy < 0.10, `Suavidade do contorno da Vanguarda: ${frame.edgeEnergy.toFixed(3)}`)
             }
           }
           await page.emulateMedia({ reducedMotion: 'reduce' })

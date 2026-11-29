@@ -1,6 +1,12 @@
 # TASKS — Reinos da Aurora
 
-> Versão 0.6.4. Marque [x] após implementar e verificar no repositório.
+> Versão 0.6.5. Marque [x] após implementar e verificar no repositório.
+
+## Acabamento dos contornos
+
+- [x] Suavizar a silhueta da Vanguarda masculina nos retratos e nos golpes.
+- [x] Remover a contaminação oliva das bordas da Canalizadora nos retratos e nas conjurações.
+- [x] Validar os dois recortes no fluxo de seleção e de combate.
 
 ## Vanguarda e acabamento da Canalizadora
 

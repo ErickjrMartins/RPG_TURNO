@@ -41,11 +41,12 @@ export class BootScene extends Phaser.Scene {
       }
       for (const spell of mageCasts) {
         const key = mageCastTexture(spell, form)
-        const suffix = form === 'feminine' ? 'cast-clean' : 'cast'
+        const suffix = form === 'feminine' ? 'refined' : 'cast'
         this.load.spritesheet(key, combatantArt(`${key}-${suffix}`), mageCastFrame)
       }
       const motion = warriorMotionTexture(form)
-      this.load.spritesheet(motion, combatantArt(`${motion}-motion`), warriorMotionFrame)
+      const suffix = form === 'masculine' ? 'refined' : 'motion'
+      this.load.spritesheet(motion, combatantArt(`${motion}-${suffix}`), warriorMotionFrame)
     }
   }
 
