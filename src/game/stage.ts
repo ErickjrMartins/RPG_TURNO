@@ -10,9 +10,10 @@ import { animateArcherAttack, archerAttackFrame, archerAttacks, archerAttackText
 import { arenaEntry, drawEntrySignature, entryPose, prepareEntryTexture, type ArenaEntry } from './arena-entry'
 import type { AttackPlayback } from './attack-playback'
 import { idleFrames, prepareIdleTexture } from './idle-motion'
+import { mageCastFrame, mageCasts, mageCastTexture } from './mage-cast'
 import { animateMageSpell } from './mage-effects'
 import { animateMageRain } from './mage-rain'
-import { animateMageSpark, sparkTexture } from './mage-spark'
+import { animateMageSpark } from './mage-spark'
 import { animateWarriorAttack, warriorTexture, type WarriorAttack, type WarriorCue } from './warrior-strike'
 import { arenaCamera, arenaHeight, arenaWidth, pointFor } from './layout'
 
@@ -38,7 +39,11 @@ export class BootScene extends Phaser.Scene {
         const key = archerAttackTexture(spell, form)
         this.load.spritesheet(key, combatantArt(`${key}-frames`), archerAttackFrame)
       }
-      for (const key of [sparkTexture(form), warriorTexture('strike', form), warriorTexture('charge', form)]) {
+      for (const spell of mageCasts) {
+        const key = mageCastTexture(spell, form)
+        this.load.spritesheet(key, combatantArt(`${key}-cast`), mageCastFrame)
+      }
+      for (const key of [warriorTexture('strike', form), warriorTexture('charge', form)]) {
         this.load.image(key, combatantArt(key))
       }
     }
@@ -115,7 +120,7 @@ export class ArenaScene extends Phaser.Scene {
     const hero = this.actors.get('hero')
     const warrior = spell === 'strike' || spell === 'charge'
     const archer = spell === 'shot' || spell === 'barrage'
-    const texture = warrior ? warriorTexture(spell, form) : archer ? archerAttackTexture(spell, form) : sparkTexture(form)
+    const texture = warrior ? warriorTexture(spell, form) : archer ? archerAttackTexture(spell, form) : mageCastTexture(spell, form)
     const target = targets[0]
     if (!hero || this.entering || !target || !this.textures.exists(texture)) return false
     this.stopHeroAttack()

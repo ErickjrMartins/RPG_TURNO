@@ -1,11 +1,10 @@
 import type Phaser from 'phaser'
 import type { Presentation } from '../content/classes'
 import type { Unit } from '../domain/battle'
-import { playAttack, type AttackPose } from './attack-playback'
+import { playAttack } from './attack-playback'
 import { pointFor } from './layout'
+import { mageCastPoses } from './mage-cast'
 
-export const sparkTexture = (form: Presentation) => `mage-spark-${form}`
-export const sparkAnchor = 0.52
 const aimAt = 205
 const releaseAt = 400
 const impactAt = 680
@@ -105,13 +104,14 @@ export function animateMageSpark(
   scene: Phaser.Scene, sprite: Phaser.GameObjects.Image, form: Presentation, target: Unit,
   speed: number, impact: () => void, finish: () => void,
 ) {
-  const staff = {
-    x: sprite.x + sprite.displayHeight * 0.4,
-    y: sprite.y - sprite.displayHeight * 0.93,
+  const [forward, elevation] = form === 'masculine' ? [0.62, 0.61] : [0.43, 0.60]
+  const castingPoint = {
+    x: sprite.x + sprite.displayHeight * forward,
+    y: sprite.y - sprite.displayHeight * elevation,
   }
   const targetPoint = pointFor(target)
   const hit = { x: targetPoint.x, y: targetPoint.y - 72 }
-  const poses: readonly AttackPose[] = [[0], [88, sparkTexture(form), undefined, sparkAnchor], [817]]
+  const poses = mageCastPoses('spark', form)
   return playAttack(scene, sprite, { duration: sparkDuration, impactAt, poses }, speed,
-    (ink, time) => paintSpark(ink, staff, hit, time), impact, finish)
+    (ink, time) => paintSpark(ink, castingPoint, hit, time), impact, finish)
 }

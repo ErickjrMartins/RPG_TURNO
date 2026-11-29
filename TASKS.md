@@ -1,6 +1,12 @@
 # TASKS — Reinos da Aurora
 
-> Versão 0.6.2. Marque [x] após implementar e verificar no repositório.
+> Versão 0.6.3. Marque [x] após implementar e verificar no repositório.
+
+## Canalizador e Canalizadora
+
+- [x] Integrar os retratos de 720 px nas duas aparências e completar as partes cortadas na filmagem.
+- [x] Usar sprites distintos dos vídeos de Centelha e Chuva Astral nas duas aparências.
+- [x] Verificar seleção, enquadramento, repouso, Centelha e Chuva Astral em desktop e tela móvel.
 
 ## Retratos dos arqueiros
 

@@ -33,7 +33,7 @@ async function measureMotion(page) {
   })
 }
 
-async function archerFraming(page) {
+async function filmedFraming(page) {
   return page.locator('.character-portrait').evaluate((portrait) => {
     const frame = portrait.querySelector('canvas')
     const image = portrait.querySelector('img')
@@ -83,13 +83,15 @@ try {
           await page.getByRole('button', { name: form, exact: true }).click()
           await canvas.waitFor({ state: 'visible' })
           const sample = await measureMotion(page)
-          if (hero === 'Atirador') {
+          if (hero !== 'Vanguarda') {
             assert(sample.filmed && sample.changed[0] && sample.changed[1], `${hero} - ${form}: atlas filmado em movimento`)
             assert(sample.rigid && sample.rise === 0, 'O retrato filmado preserva a posição original')
-            for (const frame of await archerFraming(page)) {
+            for (const frame of await filmedFraming(page)) {
               assert.equal(frame.height, 720, 'Resolução do retrato')
               assert(frame.padding >= 16 && frame.figureHeight >= 580, `${form}: figura completa e afastada das bordas`)
-              if (form === 'Feminina') assert(frame.edgeWidth <= 56, 'O topo da cabeça e os pés terminam com contornos naturais')
+              if (hero === 'Atirador' && form === 'Feminina') {
+                assert(frame.edgeWidth <= 56, 'O topo da cabeça e os pés terminam com contornos naturais')
+              }
             }
             await page.emulateMedia({ reducedMotion: 'reduce' })
             await canvas.waitFor({ state: 'hidden' })

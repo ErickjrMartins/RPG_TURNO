@@ -22,9 +22,9 @@ Criar herói → preparar cidade e formação → escolher uma missão no mapa �
 4. Visitar o quartel, recrutar uma tropa e melhorar o Sala de Comando, com custo, duração e efeito visíveis.
 5. Abrir o mapa e enfrentar um miniboss, com possibilidade de derrota e nova tentativa. Aprender a equipar um item e ter o progresso salvo automaticamente.
 
-A Vanguarda usa proteção tática e uma lâmina ritual. O Atirador e a Atiradora vestem mantos claros com detalhes dourados e empunham arcos ornamentados. O Canalizador usa um casaco ritual e um bastão de cristal. As duas aparências de cada classe mantêm sua silhueta e seu equipamento durante os ataques. As maldições ganham formas próprias por região, com máscaras, olhos, fibras, raízes ou placas de gelo. Cada chefe tem um retrato que corresponde à sua forma na arena.
+A Vanguarda usa proteção tática e uma lâmina ritual. O Atirador e a Atiradora vestem mantos claros com detalhes dourados e empunham arcos ornamentados. O Canalizador usa vestes violeta e um cajado com cristal roxo. A Canalizadora usa vestes brancas e vermelhas e um cajado com cristal rubro. As duas aparências de cada classe mantêm sua silhueta e seu equipamento durante os ataques. As maldições ganham formas próprias por região, com máscaras, olhos, fibras, raízes ou placas de gelo. Cada chefe tem um retrato que corresponde à sua forma na arena.
 
-Na criação, os retratos da Vanguarda e do Canalizador sobem e descem levemente em um ciclo de respiração, com movimento nas pontas do cabelo e do tecido. Os retratos do Atirador e da Atiradora reproduzem o movimento dos vídeos de seleção com quadros WebP transparentes de 720 px de altura. Ambas as aparências ficam inteiras no enquadramento, com folga acima da cabeça e abaixo dos pés. A preferência de movimento reduzido exibe um retrato estático em todas as classes.
+Na criação, os retratos da Vanguarda sobem e descem levemente em um ciclo de respiração, com movimento nas pontas do cabelo e do tecido. Nas outras duas classes, os retratos reproduzem os vídeos de seleção com quadros WebP transparentes de 720 px de altura e folga acima da cabeça e abaixo dos pés. A preferência de movimento reduzido exibe um retrato estático em todas as classes.
 
 ## Mecânicas
 
@@ -47,7 +47,7 @@ No Golpe Firme, o Vanguarda corre até o adversário selecionado, desfere o cort
 
 Na Investida, o Vanguarda corre, salta e desce a espada junto do alvo. Os sons marcam as pisadas durante a corrida, o grito antes do corte e a explosão no chão. A Vida do alvo muda no impacto da espada e a próxima ação começa depois que o Vanguarda retorna à formação.
 
-Na Centelha, o Canalizador carrega o cajado e dispara uma esfera azul de núcleo luminoso com descargas elétricas ao redor. Seu raio visível principal é de 31 unidades na escala da arena. A Vida do alvo muda quando a esfera explode no contato. Durante a espera na arena, heróis, tropas, inimigos e chefes vivos respiram em ciclos fora de fase, com os pés apoiados. Tecidos, cabelo, pelo, asas ou vinhas se movem conforme a criatura. A pausa congela o repouso, e **Pular efeitos** e a preferência de movimento reduzido mantêm os sprites estáticos.
+Na Centelha, o Canalizador dispara uma esfera azul pelo cajado, e a Canalizadora lança a esfera pela mão livre. A esfera tem núcleo luminoso, descargas elétricas e raio visível principal de 31 unidades na arena. A Vida do alvo muda quando a esfera explode no contato. As duas aparências também têm sequências próprias para invocar os meteoros de Chuva Astral. Durante a espera na arena, heróis, tropas, inimigos e chefes vivos respiram em ciclos fora de fase, com os pés apoiados. Tecidos, cabelo, pelo, asas ou vinhas se movem conforme a criatura. A pausa congela o repouso, e **Pular efeitos** e a preferência de movimento reduzido mantêm os sprites estáticos.
 
 As referências de balanceamento propostas são 20 pontos de recurso inicial, 12 gerados no ataque básico, recuperação de 5 por turno e custos de 20 e 35 para as duas habilidades. A duração desejada é de 3–6 rodadas para uma batalha comum e 5–9 para um miniboss. Os valores serão calibrados em testes.
 
