@@ -1,7 +1,8 @@
 import { Plaza } from './game/plaza'
 import { isBoundCurse } from './content/bindings'
 import { bindCurse } from './domain/bindings'
-import { skyGround } from './game/plaza-ground'
+import { plazaGround, skyGround } from './game/plaza-ground'
+import { MapWalk } from './game/map-walk'
 import { paintSky, skyPortal, skyPortalNear, skySpawn, skyView, type SkyState } from './ui/sky'
 import { paintPlaza, plazaView } from './ui/plaza'
 import { type MageNodeId } from './content/mage'
@@ -55,7 +56,7 @@ root.innerHTML = `
     </header>
     <main id="view" aria-busy="true"><p class="loading">Carregando Reinos da Aurora…</p></main>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.6.5</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.6.6</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!
@@ -100,19 +101,33 @@ let partySize = 2
 let wardrobeSlot: StyleSlot = 'mantle'
 let receiptChecked = false
 let mageNode: MageNodeId = 'focus'
+const mapWalk = new MapWalk()
+let walkingMap: 'sky' | 'plaza' | undefined
 const plaza = new Plaza((state) => {
-  if (screen === 'plaza' && profile && view.querySelector('.plaza-screen')) paintPlaza(view, profile, state)
+  if (screen === 'plaza' && profile && view.querySelector('.plaza-screen')) paintPlaza(view, profile, state, mapWalk.pose)
 })
 window.addEventListener('pagehide', () => plaza.leave())
 const relicState = { filter: 'Tudo' as RelicFilter, chosen: '', bulk: false }
 let relicFromSky = false
 let sky: SkyState = { position: skySpawn, step: false, showBindings: false }
 
-function moveSky(x: number, y: number): void {
-  const destination = skyGround(x, y)
-  if (destination.x === sky.position.x && destination.y === sky.position.y) return
-  sky.position = destination
-  paintSky(view, sky, sky.step)
+function moveOnMap(surface: 'sky' | 'plaza', x: number, y: number): void {
+  const map = view.querySelector<HTMLElement>('.plaza-map')
+  if (screen !== surface || !profile || !map || busy) return
+  const isSky = surface === 'sky'
+  const start = isSky ? sky.position : plaza.state.position
+  const destination = isSky ? skyGround(x, y) : plazaGround(x, y)
+  const fast = isSky && sky.step
+  let dashEffect = fast
+  const hero = profile.hero
+  walkingMap = surface
+  mapWalk.move(start, destination, map.clientHeight / Math.max(1, map.clientWidth), fast, (position, finished) => {
+    if (isSky) {
+      sky.position = position
+      paintSky(view, sky, hero, mapWalk.pose, dashEffect && !finished)
+      dashEffect = false
+    } else plaza.move(position.x, position.y, finished)
+  })
 }
 
 window.setInterval(() => {
@@ -164,6 +179,10 @@ function arrivalActive(): boolean {
 }
 
 function render(focusHeading = false, events: readonly BattleEvent[] = []): void {
+  if (walkingMap && screen !== walkingMap) {
+    mapWalk.stop()
+    walkingMap = undefined
+  }
   if (screen !== 'plaza') plaza.leave()
   stopPortrait?.()
   stopPortrait = undefined
@@ -205,10 +224,10 @@ function render(focusHeading = false, events: readonly BattleEvent[] = []): void
     view.innerHTML = resultView(battle.attempt.encounter, battle.phase === 'victory', profile, earnedGold, battle.attempt.id)
   } else if (screen === 'plaza' && profile) {
     view.innerHTML = plazaView()
-    paintPlaza(view, profile, plaza.state)
+    paintPlaza(view, profile, plaza.state, mapWalk.pose)
   } else if (screen === 'sky' && profile) {
     view.innerHTML = skyView(profile, sky, error)
-    paintSky(view, sky)
+    paintSky(view, sky, profile.hero, mapWalk.pose)
   } else if (screen === 'mage' && profile) {
     view.innerHTML = mageView(profile, mageNode, error)
   } else if (screen === 'wardrobe' && profile) {
@@ -648,22 +667,23 @@ root.addEventListener('click', (event) => {
     case 'sky-move':
       if (screen === 'sky' && event.detail > 0) {
         const box = button.getBoundingClientRect()
-        moveSky((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height)
+        moveOnMap('sky', (event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height)
       }
       return
     case 'sky-step':
-      if (screen === 'sky') {
+      if (screen === 'sky' && profile) {
         sky.step = !sky.step
-        paintSky(view, sky)
+        paintSky(view, sky, profile.hero, mapWalk.pose)
         audio.play('select')
       }
       return
     case 'sky-portal':
       if (screen !== 'sky' || !profile) return
       if (!skyPortalNear(sky.position)) {
-        moveSky(skyPortal.x, skyPortal.y)
+        moveOnMap('sky', skyPortal.x, skyPortal.y)
         return
       }
+      mapWalk.stop()
       if (!profile.completed.includes('gate')) { begin('gate'); return }
       screen = 'missions'
       break
@@ -675,13 +695,16 @@ root.addEventListener('click', (event) => {
       return
     case 'plaza': if (profile) screen = 'plaza'; break
     case 'plaza-join':
-      if (profile) void plaza.join({ ...profile.hero, level: levelFor(profile.hero.xp) })
+      if (profile) {
+        mapWalk.stop()
+        void plaza.join({ ...profile.hero, level: levelFor(profile.hero.xp) })
+      }
       return
-    case 'plaza-leave': plaza.leave(); return
+    case 'plaza-leave': mapWalk.stop(); plaza.leave(); return
     case 'plaza-move': {
       if (event.detail > 0) {
         const box = button.getBoundingClientRect()
-        plaza.move((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height)
+        moveOnMap('plaza', (event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height)
       }
       return
     }
@@ -760,7 +783,7 @@ root.addEventListener('click', (event) => {
 })
 
 document.addEventListener('keydown', (event) => {
-  if (screen === 'sky' && !busy && !event.altKey && !event.ctrlKey && !event.metaKey
+  if ((screen === 'sky' || screen === 'plaza') && !busy && !event.altKey && !event.ctrlKey && !event.metaKey
       && !document.activeElement?.matches('input, textarea, select, [contenteditable]')) {
     const directions: Record<string, readonly [number, number]> = {
       ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
@@ -769,17 +792,9 @@ document.addEventListener('keydown', (event) => {
     const delta = directions[event.key] ?? directions[event.key.toLowerCase()]
     if (delta) {
       event.preventDefault()
-      const stride = sky.step ? 0.09 : 0.04
-      moveSky(sky.position.x + delta[0] * stride, sky.position.y + delta[1] * stride)
-    }
-    return
-  }
-  if (screen === 'plaza' && document.activeElement?.classList.contains('plaza-ground')) {
-    const delta = { ArrowLeft: [-0.05, 0], ArrowRight: [0.05, 0], ArrowUp: [0, -0.05], ArrowDown: [0, 0.05] }[event.key]
-    if (delta) {
-      event.preventDefault()
-      const { x, y } = plaza.state.position
-      plaza.move(x + delta[0]!, y + delta[1]!)
+      const position = screen === 'sky' ? sky.position : plaza.state.position
+      const stride = screen === 'sky' ? (sky.step ? 0.09 : 0.04) : 0.05
+      moveOnMap(screen, position.x + delta[0] * stride, position.y + delta[1] * stride)
     }
     return
   }

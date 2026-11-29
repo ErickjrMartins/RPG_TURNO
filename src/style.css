@@ -749,8 +749,12 @@ img { max-width: 100%; }
 .plaza-map { position: relative; isolation: isolate; aspect-ratio: 3 / 2; overflow: hidden; background: linear-gradient(0deg, #16212a7a, #1a2b340d), url('/assets/patio-alvor.webp') center / cover; }
 .plaza-ground { position: absolute; inset: 0; width: 100%; height: 100%; background: transparent; border: 0; cursor: crosshair; }
 .plaza-ground:focus-visible { outline-offset: -4px; }
-.plaza-avatar { position: absolute; display: grid; justify-items: center; width: max-content; transform: translate(-50%, -100%); transition: top .42s ease, left .42s ease; pointer-events: none; }
-.plaza-avatar img { width: clamp(29px, 6.1vw, 76px); aspect-ratio: 1; object-fit: contain; object-position: center bottom; position: relative; }
+.plaza-avatar { --avatar-size: clamp(29px, 6.1vw, 76px); position: absolute; display: grid; justify-items: center; width: max-content; transform: translate(-50%, -100%); pointer-events: none; }
+.plaza-avatar img { width: var(--avatar-size); aspect-ratio: 1; object-fit: contain; object-position: center bottom; position: relative; }
+.plaza-walk { position: absolute; inset: auto 0 0; margin-inline: auto; width: var(--avatar-size); aspect-ratio: 1; background-repeat: no-repeat; visibility: hidden; }
+.map-walking .plaza-walk { visibility: visible; }
+.map-walking img { visibility: hidden; }
+.map-faces-left .plaza-walk, .map-mirror-rest img { transform: scaleX(-1); }
 .plaza-avatar strong { border-radius: 2px; border: 1px solid #a28c66; color: #e7f1d0; background: #142226eb; font-size: clamp(9px, 1.1vw, 12px); padding: 2px 4px; white-space: nowrap; }
 .plaza-avatar::before { width: clamp(9px, 2.4vw, 29px); height: 5px; bottom: -1px; }
 .plaza-avatar.self strong { border-color: #f5c990; color: #ffdfaa; }
@@ -760,7 +764,6 @@ img { max-width: 100%; }
 
 .sky-screen { max-width: 1050px; }
 .sky-map { min-height: 230px; background-image: linear-gradient(0deg, #14152875, #15253610), var(--sky-art); }
-.sky-map.sky-step-on .sky-actor { transition-duration: .15s; }
 .sky-hero strong { color: #ffe4b9; }
 .sky-step-on .sky-hero strong { border-color: #c7a3ff; background: #291949; }
 .sky-familiar img { width: clamp(28px, 5vw, 59px); height: clamp(25px, 4.5vw, 54px); }
@@ -808,5 +811,6 @@ img { max-width: 100%; }
   .sky-portal { font-size: 10px; padding: 3px 5px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sky-map .sky-actor, .sky-map.sky-step-on .sky-actor { transition: none; }
+  .map-walking .plaza-walk { visibility: hidden; }
+  .map-walking img { visibility: visible; }
 }

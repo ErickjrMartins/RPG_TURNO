@@ -5,8 +5,10 @@ import { baseName } from '../content/city'
 import { heroArt } from '../content/classes'
 import { bindingAttributes, bindingRank, bindingRankExperience, bindingRankLimit, curseUnlocked } from '../domain/bindings'
 import type { Profile } from '../domain/profile'
+import type { WalkPose } from '../game/map-walk'
 import { skyGround, type Position } from '../game/plaza-ground'
 import { safe } from './html'
+import { poseMapHero, positionMapActor } from './map-avatar'
 
 export const skyPortal = { x: 0.78, y: 0.62 }
 export const skySpawn = { x: 0.45, y: 0.71 }
@@ -72,13 +74,7 @@ export function skyView(profile: Profile, state: SkyState, error: string): strin
   </section>`
 }
 
-function positionActor(actor: HTMLElement, position: Position): void {
-  actor.style.left = `${position.x * 100}%`
-  actor.style.top = `${position.y * 100}%`
-  actor.style.zIndex = String(5 + Math.round(position.y * 100))
-}
-
-export function paintSky(view: HTMLElement, state: SkyState, dash = false): void {
+export function paintSky(view: HTMLElement, state: SkyState, heroLook: Profile['hero'], pose: WalkPose, dash = false): void {
   const map = view.querySelector<HTMLElement>('.sky-map')!
   const hero = map.querySelector<HTMLElement>('.sky-hero')!
   const familiar = map.querySelector<HTMLElement>('.sky-familiar')
@@ -88,16 +84,17 @@ export function paintSky(view: HTMLElement, state: SkyState, dash = false): void
   map.classList.toggle('sky-step-on', state.step)
   step.setAttribute('aria-pressed', String(state.step))
   portal.classList.toggle('sky-portal-close', near)
-  portal.textContent = near ? 'Entrar no Portal' : 'Portal de Caça'
+  const portalLabel = near ? 'Entrar no Portal' : 'Portal de Caça'
+  if (portal.textContent !== portalLabel) portal.textContent = portalLabel
   const hint = view.querySelector<HTMLElement>('[data-sky-hint]')!
   const text = state.step ? 'Passo de Fenda ativo. Seus deslocamentos percorrem o piso em um lampejo.'
     : 'Toque no piso ou use WASD e as setas. Aproxime-se do portal para entrar.'
   if (hint.textContent !== text) hint.textContent = text
-  positionActor(hero, state.position)
-  if (familiar) positionActor(familiar, skyGround(state.position.x - 0.054, state.position.y + 0.021))
+  positionMapActor(hero, state.position)
+  poseMapHero(hero, heroLook, pose)
+  if (familiar) positionMapActor(familiar, skyGround(state.position.x - 0.054, state.position.y + 0.021))
   if (dash && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const image = hero.querySelector('img')!
-    for (const animation of image.getAnimations()) animation.cancel()
-    image.animate([{ opacity: 0.27, filter: 'blur(2px) brightness(2)' }, { opacity: 1, filter: 'none' }], { duration: 210 })
+    for (const animation of hero.getAnimations()) animation.cancel()
+    hero.animate([{ opacity: 0.27, filter: 'blur(2px) brightness(2)' }, { opacity: 1, filter: 'none' }], { duration: 210 })
   }
 }

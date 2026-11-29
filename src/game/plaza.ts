@@ -78,10 +78,10 @@ export class Plaza {
     }
   }
 
-  move(x: number, y: number): void {
+  move(x: number, y: number, synchronize = true): void {
     const position = plazaGround(x, y)
     this.show({ position })
-    if (this.state.phase === 'online') void this.refresh()
+    if (synchronize && this.state.phase === 'online') void this.refresh()
   }
 
   private async refresh(): Promise<void> {
