@@ -35,7 +35,7 @@ export const skillsByClass: Record<ClassId, readonly Skill[]> = {
   ],
   archer: [
     { id: 'shot', visual: 'arrow', name: 'Disparo', icon: '➶', description: 'Atinge qualquer inimigo e gera 12 de Concentração.', cost: 0, cooldown: 0, target: 'enemy', damage: 0.9, energy: 12 },
-    { id: 'barrage', visual: 'arrow', name: 'Rajada Dupla', icon: '❯', description: 'Dispara uma rajada precisa contra um único alvo.', cost: 20, cooldown: 1, target: 'enemy', damage: 1.65 },
+    { id: 'barrage', visual: 'arrow', name: 'Rajada Dupla', icon: '❯', description: 'Dispara duas flechas energizadas para o alto. Elas caem sobre o alvo escolhido.', cost: 20, cooldown: 1, target: 'enemy', damage: 1.65 },
     { id: 'mark', visual: 'hex', name: 'Marca da Caça', icon: '◎', description: 'Causa dano extra e aumenta o dano recebido pelo alvo por duas rodadas.', cost: 35, cooldown: 3, target: 'enemy', damage: 1.3, effect: { kind: 'marked', strength: 0.3, rounds: 2 } },
   ],
   mage: [

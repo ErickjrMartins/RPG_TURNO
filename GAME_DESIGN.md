@@ -22,9 +22,9 @@ Criar herói → preparar cidade e formação → escolher uma missão no mapa �
 4. Visitar o quartel, recrutar uma tropa e melhorar o Sala de Comando, com custo, duração e efeito visíveis.
 5. Abrir o mapa e enfrentar um miniboss, com possibilidade de derrota e nova tentativa. Aprender a equipar um item e ter o progresso salvo automaticamente.
 
-A Vanguarda usa proteção tática e uma lâmina ritual. O Atirador veste um manto de patrulha e empunha um arco recurvo selado. O Canalizador usa um casaco ritual e um bastão de cristal. As duas aparências de cada classe mantêm sua silhueta e seu equipamento durante os ataques. As maldições ganham formas próprias por região, com máscaras, olhos, fibras, raízes ou placas de gelo. Cada chefe tem um retrato que corresponde à sua forma na arena.
+A Vanguarda usa proteção tática e uma lâmina ritual. O Atirador e a Atiradora vestem mantos claros com detalhes dourados e empunham arcos ornamentados. O Canalizador usa um casaco ritual e um bastão de cristal. As duas aparências de cada classe mantêm sua silhueta e seu equipamento durante os ataques. As maldições ganham formas próprias por região, com máscaras, olhos, fibras, raízes ou placas de gelo. Cada chefe tem um retrato que corresponde à sua forma na arena.
 
-Na criação, cada retrato sobe e desce levemente em um ciclo de respiração. Apenas pontas de cabelo e tecido se deslocam dentro da imagem. O rosto, o tronco e o equipamento conservam as proporções, e a preferência de movimento reduzido exibe o retrato estático.
+Na criação, os retratos da Vanguarda e do Canalizador sobem e descem levemente em um ciclo de respiração, com movimento nas pontas do cabelo e do tecido. Os retratos do Atirador e da Atiradora reproduzem o movimento dos vídeos de seleção com quadros WebP transparentes. A preferência de movimento reduzido exibe um retrato estático em todas as classes.
 
 ## Mecânicas
 
@@ -41,7 +41,7 @@ As seis posições e as entradas laterais dos combatentes ficam na faixa de piso
 
 O combate passa por preparação, início de rodada, entrada do jogador, resolução de ações, atualização de efeitos e fim de rodada. Ao fim, inicia outra rodada ou chega à vitória ou à derrota. Durante a resolução, a interface bloqueia novos comandos de ação. A lógica de batalha aplica dano, gasto de energia e recompensas uma única vez por evento válido. As animações exibem o resultado desses eventos.
 
-O Disparo básico do Atirador e da Atiradora mostra a preparação, a puxada do arco selado, a soltura e a volta à guarda. A Vida do alvo muda quando a flecha chega. A animação acompanha a pausa e a velocidade de combate. Com **Pular efeitos** ou movimento reduzido, a ação resolve diretamente.
+O Disparo básico do Atirador e da Atiradora carrega o arco e solta uma flecha energizada diretamente contra o adversário selecionado. A Rajada Dupla lança duas flechas para o alto. As duas descem sobre o mesmo alvo e mantêm a cor da energia da soltura. O Disparo altera a Vida no contato. A Rajada Dupla aplica seu dano uma vez, na segunda chegada. As duas habilidades acompanham a pausa e a velocidade de combate. Com **Pular efeitos** ou movimento reduzido, a ação resolve diretamente.
 
 No Golpe Firme, o Vanguarda corre até o adversário selecionado, desfere o corte com um arco de fogo, faíscas e som no impacto, e corre de volta à posição inicial antes da próxima ação. A pose de corte de cada aparência preserva o rosto e o equipamento do retrato. A arena compõe o arco de fogo sobre a lâmina. O retorno reaproveita a passada com a direção invertida.
 

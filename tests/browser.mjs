@@ -196,12 +196,13 @@ async function testCampaign(browser, setup) {
     const source = await page.locator('.character-art').getAttribute('src')
     const form = presentation === 'Feminina' ? 'feminine' : 'masculine'
     const id = { Vanguarda: 'warrior', Atirador: 'archer', Canalizador: 'mage' }[className]
+    const portrait = `urban-${id}-${form}${id === 'archer' ? '-portrait' : ''}.webp`
     if (portable) {
       const assets = JSON.parse(await page.locator('#aurora-assets').textContent())
-      assert.equal(source, assets[`urban-${id}-${form}.webp`])
+      assert.equal(source, assets[portrait])
       assert.match(source, /^data:image\/webp;base64,/)
     } else {
-      assert(new URL(source, page.url()).pathname.endsWith(`/urban-${id}-${form}.webp`))
+      assert(new URL(source, page.url()).pathname.endsWith(`/${portrait}`))
     }
     await page.locator('.character-art').evaluate(image => image.decode())
     await page.getByRole('button', { name: 'Começar aventura' }).click()

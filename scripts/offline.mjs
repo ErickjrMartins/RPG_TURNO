@@ -59,7 +59,8 @@ self.addEventListener('fetch', (event) => {
     return
   }
   if (assets.has(request.url)) {
-    event.respondWith(caches.match(request, { cacheName }).catch(() => undefined).then((cached) => cached ?? fetch(request)))
+    // Build assets are identical for every Origin. Module requests can include that header while precaching does not.
+    event.respondWith(caches.match(request, { cacheName, ignoreVary: true }).catch(() => undefined).then((cached) => cached ?? fetch(request)))
   }
 })
 `
