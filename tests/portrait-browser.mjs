@@ -33,6 +33,40 @@ async function measureMotion(page) {
   })
 }
 
+async function archerFraming(page) {
+  return page.locator('.character-portrait').evaluate((portrait) => {
+    const frame = portrait.querySelector('canvas')
+    const image = portrait.querySelector('img')
+    const still = document.createElement('canvas')
+    still.width = image.naturalWidth
+    still.height = image.naturalHeight
+    still.getContext('2d').drawImage(image, 0, 0)
+    return [frame, still].map((canvas) => {
+      const { width, height } = canvas
+      const pixels = canvas.getContext('2d').getImageData(0, 0, width, height).data
+      const rows = new Uint16Array(height)
+      let left = width
+      let right = -1
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          if (pixels[(y * width + x) * 4 + 3] < 100) continue
+          rows[y]++
+          left = Math.min(left, x)
+          right = Math.max(right, x)
+        }
+      }
+      const top = rows.findIndex(Boolean)
+      const bottom = rows.findLastIndex(Boolean)
+      return {
+        height,
+        padding: Math.min(top, height - 1 - bottom, left, width - 1 - right),
+        figureHeight: bottom - top + 1,
+        edgeWidth: Math.max(rows[top + 2], rows[bottom - 2]),
+      }
+    })
+  })
+}
+
 try {
   for (const viewport of [{ width: 1440, height: 960 }, { width: 390, height: 844 }]) {
     const context = await browser.newContext({ viewport, reducedMotion: 'no-preference' })
@@ -52,6 +86,11 @@ try {
           if (hero === 'Atirador') {
             assert(sample.filmed && sample.changed[0] && sample.changed[1], `${hero} - ${form}: atlas filmado em movimento`)
             assert(sample.rigid && sample.rise === 0, 'O retrato filmado preserva a posição original')
+            for (const frame of await archerFraming(page)) {
+              assert.equal(frame.height, 720, 'Resolução do retrato')
+              assert(frame.padding >= 16 && frame.figureHeight >= 580, `${form}: figura completa e afastada das bordas`)
+              if (form === 'Feminina') assert(frame.edgeWidth <= 56, 'O topo da cabeça e os pés terminam com contornos naturais')
+            }
             await page.emulateMedia({ reducedMotion: 'reduce' })
             await canvas.waitFor({ state: 'hidden' })
             await page.locator('.character-art').waitFor({ state: 'visible' })

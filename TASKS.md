@@ -1,6 +1,12 @@
 # TASKS — Reinos da Aurora
 
-> Versão 0.6.1. Marque [x] após implementar e verificar no repositório.
+> Versão 0.6.2. Marque [x] após implementar e verificar no repositório.
+
+## Retratos dos arqueiros
+
+- [x] Reextrair os quadros do Atirador na resolução do vídeo.
+- [x] Completar a cabeça, o calçado e a barra do manto onde o vídeo da Atiradora corta a figura.
+- [x] Validar o enquadramento dos retratos animados e estáticos em desktop e tela móvel.
 
 ## Atirador e Atiradora
 

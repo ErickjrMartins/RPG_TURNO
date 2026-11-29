@@ -24,7 +24,7 @@ Criar herói → preparar cidade e formação → escolher uma missão no mapa �
 
 A Vanguarda usa proteção tática e uma lâmina ritual. O Atirador e a Atiradora vestem mantos claros com detalhes dourados e empunham arcos ornamentados. O Canalizador usa um casaco ritual e um bastão de cristal. As duas aparências de cada classe mantêm sua silhueta e seu equipamento durante os ataques. As maldições ganham formas próprias por região, com máscaras, olhos, fibras, raízes ou placas de gelo. Cada chefe tem um retrato que corresponde à sua forma na arena.
 
-Na criação, os retratos da Vanguarda e do Canalizador sobem e descem levemente em um ciclo de respiração, com movimento nas pontas do cabelo e do tecido. Os retratos do Atirador e da Atiradora reproduzem o movimento dos vídeos de seleção com quadros WebP transparentes. A preferência de movimento reduzido exibe um retrato estático em todas as classes.
+Na criação, os retratos da Vanguarda e do Canalizador sobem e descem levemente em um ciclo de respiração, com movimento nas pontas do cabelo e do tecido. Os retratos do Atirador e da Atiradora reproduzem o movimento dos vídeos de seleção com quadros WebP transparentes de 720 px de altura. Ambas as aparências ficam inteiras no enquadramento, com folga acima da cabeça e abaixo dos pés. A preferência de movimento reduzido exibe um retrato estático em todas as classes.
 
 ## Mecânicas
 
