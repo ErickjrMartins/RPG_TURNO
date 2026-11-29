@@ -12,14 +12,14 @@ const looseEnds: Record<`${Exclude<ClassId, 'archer'>}-${Presentation}`, readonl
 const proceduralColumns = 6
 const frameCount = 24
 const period = 3070
-const filmedFrameCount = 18
-const filmedFrameMs = 110
+const filmedFrameCount = 16
+const filmedFrameMs = 125
 
 async function filmedPortrait(form: Presentation) {
   const sheet = new Image()
-  sheet.src = combatantArt(`archer-selection-${form}`)
+  sheet.src = combatantArt(`archer-selection-${form}-hd`)
   await sheet.decode()
-  return { sheet, width: 336, height: 320, columns: 5 }
+  return { sheet, width: 720, height: 720, columns: 4 }
 }
 
 function filmedFrame(elapsed: number): number {
