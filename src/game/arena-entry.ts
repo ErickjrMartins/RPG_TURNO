@@ -8,6 +8,7 @@ const strideRigs: Readonly<Record<string, readonly [number, number]>> = {
   'warrior-feminine': [0.12, 0.55],
   'archer-masculine': [0.27, 0.62],
   'archer-feminine': [0.25, 0.61],
+  bowman: [0.27, 0.62],
   'mage-masculine': [0.26, 0.65],
   'mage-feminine': [0.30, 0.62],
   sentry: [0.22, 0.55],

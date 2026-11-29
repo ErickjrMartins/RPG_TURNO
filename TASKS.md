@@ -1,6 +1,14 @@
 # TASKS — Reinos da Aurora
 
-> Versão 0.4.9. Marque [x] após implementar e verificar no repositório.
+> Versão 0.6.1. Marque [x] após implementar e verificar no repositório.
+
+## Atirador e Atiradora
+
+- [x] Converter os seis vídeos de seleção e de ataque em sprites transparentes.
+- [x] Integrar os novos retratos e as poses de Disparo e Rajada Dupla nas seis animações correspondentes.
+- [x] Mostrar flechas subindo e caindo com a mesma energia na Rajada Dupla, com dano no último impacto.
+- [x] Validar seleção, trajetórias, Vida, pausa e pulo de efeitos no Chromium em desktop e tela móvel.
+- [x] Corrigir o cache offline de arquivos estáticos servidos com `Vary: Origin`.
 
 ## Golpe Firme e Investida
 

@@ -55,7 +55,7 @@ root.innerHTML = `
     </header>
     <main id="view" aria-busy="true"><p class="loading">Carregando Reinos da Aurora…</p></main>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.6.0</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.6.1</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!
@@ -463,14 +463,14 @@ function act(targetId: string): void {
     const spell = selected
     const next = playerAction(battle, spell, targetId, overcharge)
     const warrior = spell === 'strike' || spell === 'charge'
-    if ((warrior || spell === 'shot' || spell === 'spark' || spell === 'rain') && profile && arena && !skip && !reducedMotion.matches) {
+    if ((warrior || spell === 'shot' || spell === 'barrage' || spell === 'spark' || spell === 'rain') && profile && arena && !skip && !reducedMotion.matches) {
       const targetIds = next.events.find((event) => event.kind === 'action' && event.actor === 'hero' && event.spell === spell)?.targets
       const targets = battle.units.filter((unit) => targetIds?.includes(unit.id))
       const impact = () => {
         attackImpact = undefined
         presentTurn(next)
       }
-      const finishBeforeNextAction = warrior || spell === 'rain'
+      const finishBeforeNextAction = warrior || spell === 'rain' || spell === 'barrage'
       if (arena.playHeroAttack(spell, profile.hero.presentation, targets, speed, {
         impact,
         finish: finishBeforeNextAction ? () => {

@@ -27,8 +27,9 @@ async function measureMotion(page) {
       const transform = new DOMMatrix(getComputedStyle(portrait).transform)
       rigid &&= transform.a === 1 && transform.b === 0 && transform.c === 0 && transform.d === 1 && transform.e === 0
       vertical.push(transform.f)
-    } while (performance.now() - start < 900 && !(changed[0] && changed[1] && Math.min(...vertical) < -0.2))
-    return { changed, rigid, rise: Math.min(...vertical), height: portrait.offsetHeight }
+    } while (performance.now() - start < 900 && !(changed[0] && changed[1] &&
+      (portrait.classList.contains('is-source-motion') || Math.min(...vertical) < -0.2)))
+    return { changed, rigid, filmed: portrait.classList.contains('is-source-motion'), rise: Math.min(...vertical), height: portrait.offsetHeight }
   })
 }
 
@@ -48,8 +49,18 @@ try {
           await page.getByRole('button', { name: form, exact: true }).click()
           await canvas.waitFor({ state: 'visible' })
           const sample = await measureMotion(page)
-          assert.deepEqual(sample.changed, [true, true, false], `${hero} - ${form}: pontas móveis, torso fixo`)
-          assert(sample.rigid && sample.rise < -0.2 && sample.rise >= -sample.height * 0.0055 - 0.1, 'Respiração vertical sem alterar proporções')
+          if (hero === 'Atirador') {
+            assert(sample.filmed && sample.changed[0] && sample.changed[1], `${hero} - ${form}: atlas filmado em movimento`)
+            assert(sample.rigid && sample.rise === 0, 'O retrato filmado preserva a posição original')
+            await page.emulateMedia({ reducedMotion: 'reduce' })
+            await canvas.waitFor({ state: 'hidden' })
+            await page.locator('.character-art').waitFor({ state: 'visible' })
+            await page.emulateMedia({ reducedMotion: 'no-preference' })
+            await canvas.waitFor({ state: 'visible' })
+          } else {
+            assert.deepEqual(sample.changed, [true, true, false], `${hero} - ${form}: pontas móveis, torso fixo`)
+            assert(sample.rigid && sample.rise < -0.2 && sample.rise >= -sample.height * 0.0055 - 0.1, 'Respiração vertical sem alterar proporções')
+          }
         }
       }
       await page.emulateMedia({ reducedMotion: 'reduce' })

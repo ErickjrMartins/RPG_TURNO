@@ -57,5 +57,6 @@ export function className(classId: ClassId, presentation: Presentation): string 
 }
 
 export function heroArt(classId: ClassId, presentation: Presentation): string {
-  return combatantArt(`${classId}-${presentation}`)
+  const suffix = classId === 'archer' ? '-portrait' : ''
+  return combatantArt(`${classId}-${presentation}${suffix}`)
 }

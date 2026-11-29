@@ -6,7 +6,7 @@ import { boundCurseIds } from '../content/bindings'
 import { coreArt, monsterIds } from '../content/monsters'
 import type { BattleEvent, Unit } from '../domain/battle'
 import type { Hero } from '../domain/profile'
-import { animateArcherShot, shotTexture } from './archer-shot'
+import { animateArcherAttack, archerAttackFrame, archerAttacks, archerAttackTexture, type ArcherAttack } from './archer-attacks'
 import { arenaEntry, drawEntrySignature, entryPose, prepareEntryTexture, type ArenaEntry } from './arena-entry'
 import type { AttackPlayback } from './attack-playback'
 import { idleFrames, prepareIdleTexture } from './idle-motion'
@@ -17,7 +17,7 @@ import { animateWarriorAttack, warriorTexture, type WarriorAttack, type WarriorC
 import { arenaCamera, arenaHeight, arenaWidth, pointFor } from './layout'
 
 const contactShadowOffset = 2
-const opponentTextures = ['crawler', 'wisp', 'warden', 'sentry', ...monsterIds, ...coreArt, ...boundCurseIds] as const
+const extraActors = ['bowman', 'crawler', 'wisp', 'warden', 'sentry', ...monsterIds, ...coreArt, ...boundCurseIds] as const
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -30,11 +30,15 @@ export class BootScene extends Phaser.Scene {
         this.load.image(`${id}-${form}`, heroArt(id, form))
       }
     }
-    for (const key of opponentTextures) {
+    for (const key of extraActors) {
       this.load.image(key, combatantArt(key))
     }
     for (const form of ['masculine', 'feminine'] as const) {
-      for (const key of [shotTexture(form), sparkTexture(form), warriorTexture('strike', form), warriorTexture('charge', form)]) {
+      for (const spell of archerAttacks) {
+        const key = archerAttackTexture(spell, form)
+        this.load.spritesheet(key, combatantArt(`${key}-frames`), archerAttackFrame)
+      }
+      for (const key of [sparkTexture(form), warriorTexture('strike', form), warriorTexture('charge', form)]) {
         this.load.image(key, combatantArt(key))
       }
     }
@@ -62,7 +66,7 @@ interface Actor {
   signature?: Phaser.GameObjects.Graphics
 }
 
-export type AnimatedAttack = WarriorAttack | 'shot' | 'spark' | 'rain'
+export type AnimatedAttack = WarriorAttack | ArcherAttack | 'spark' | 'rain'
 
 interface AttackCallbacks {
   impact(): void
@@ -110,7 +114,8 @@ export class ArenaScene extends Phaser.Scene {
   playHeroAttack(spell: AnimatedAttack, form: Presentation, targets: readonly Unit[], speed: number, callbacks: AttackCallbacks): boolean {
     const hero = this.actors.get('hero')
     const warrior = spell === 'strike' || spell === 'charge'
-    const texture = warrior ? warriorTexture(spell, form) : spell === 'shot' ? shotTexture(form) : sparkTexture(form)
+    const archer = spell === 'shot' || spell === 'barrage'
+    const texture = warrior ? warriorTexture(spell, form) : archer ? archerAttackTexture(spell, form) : sparkTexture(form)
     const target = targets[0]
     if (!hero || this.entering || !target || !this.textures.exists(texture)) return false
     this.stopHeroAttack()
@@ -119,7 +124,8 @@ export class ArenaScene extends Phaser.Scene {
     const finished = () => { this.attack = undefined; finish?.() }
     const playback = warrior ? animateWarriorAttack(this, hero, spell, form, target, speed, impact, finished, playCue)
       : spell === 'rain' ? animateMageRain(this, hero.sprite, form, targets, speed, impact, finished)
-      : (spell === 'shot' ? animateArcherShot : animateMageSpark)(this, hero.sprite, form, target, speed, impact, finished)
+      : archer ? animateArcherAttack(this, hero.sprite, spell, form, target, speed, impact, finished)
+      : animateMageSpark(this, hero.sprite, form, target, speed, impact, finished)
     this.attack = { spell, playback }
     return true
   }
@@ -217,7 +223,7 @@ export class ArenaScene extends Phaser.Scene {
       const front = unit.slot < 3
       let entry = this.actors.get(unit.id)
       if (!entry) {
-        const texture = unit.art === 'hero' ? `${hero.classId}-${hero.presentation}` : unit.art === 'bowman' ? 'archer-masculine' : unit.art
+        const texture = unit.art === 'hero' ? `${hero.classId}-${hero.presentation}` : unit.art
         const size = unit.boss ? 218 : unit.art === 'hero' ? 195 : unit.art === 'crawler' ? 135 : unit.bindingRank ? 112 : front ? 160 : 148
         const sprite = this.add.image(point.x, point.y, texture).setOrigin(0.5, 1).setDepth(point.y)
         const scale = size * arenaCamera.actorScale / sprite.height

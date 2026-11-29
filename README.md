@@ -47,7 +47,7 @@ npm run test:portrait
 npm run test:offline
 ```
 
-Se o Chromium já estiver instalado, indique seu executável com `AURORA_CHROMIUM_PATH`. Para testar outro endereço, use `AURORA_URL`. A suíte verifica as três classes, Abismos em formação completa, a cidade, expedições, Relicário, eventos e retomada. A jornada do Atirador usa toque em uma viewport de 390 px, offline após o cache inicial. `test:archer` verifica a flecha do Disparo, a Vida no impacto e os controles de apresentação nas duas aparências.
+Se o Chromium já estiver instalado, indique seu executável com `AURORA_CHROMIUM_PATH`. Para testar outro endereço, use `AURORA_URL`. A suíte verifica as três classes, Abismos em formação completa, a cidade, expedições, Relicário, eventos e retomada. A jornada do Atirador usa toque em uma viewport de 390 px, offline após o cache inicial. `test:archer` verifica o Disparo, a subida e a queda das flechas da Rajada Dupla, a Vida no impacto e os controles de apresentação nas duas aparências.
 
 `test:strike` verifica a corrida do Vanguarda, a Vida no impacto, o arco de fogo e a volta à formação nas duas aparências, em desktop e celular. A pausa e o pulo de efeitos também entram no teste.
 

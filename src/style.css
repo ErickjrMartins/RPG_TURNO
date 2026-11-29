@@ -255,7 +255,7 @@ img { max-width: 100%; }
 .character-art, .character-motion { width: 100%; height: 100%; object-fit: contain; }
 .character-art { display: block; }
 .character-motion { position: absolute; inset: 0; }
-.character-portrait.is-animated { animation: portrait-breath 3.7s ease-in-out infinite; }
+.character-portrait.is-animated:not(.is-source-motion) { animation: portrait-breath 3.7s ease-in-out infinite; }
 .character-portrait.is-animated .character-art { visibility: hidden; }
 @keyframes portrait-breath {
   0%, 100% { transform: translateY(0); }
