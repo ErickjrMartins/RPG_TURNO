@@ -3,7 +3,7 @@ import type { Presentation } from '../content/classes'
 import type { Unit } from '../domain/battle'
 import { playAttack } from './attack-playback'
 import { pointFor } from './layout'
-import { sparkAnchor, sparkTexture } from './mage-spark'
+import { mageCastPoses } from './mage-cast'
 
 const landAt = 510
 const blastDuration = 304
@@ -101,6 +101,6 @@ export function animateMageRain(scene: Phaser.Scene, sprite: Phaser.GameObjects.
   speed: number, impact: () => void, finish: () => void,
 ) {
   const points = targets.map(pointFor)
-  return playAttack(scene, sprite, { duration: rainDuration, impactAt: landAt, poses: [[0], [85, sparkTexture(form), undefined, sparkAnchor], [820]] },
+  return playAttack(scene, sprite, { duration: rainDuration, impactAt: landAt, poses: mageCastPoses('rain', form) },
     speed, (ink, time) => paintAstralRain(ink, points, time), impact, finish)
 }

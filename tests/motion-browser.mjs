@@ -74,7 +74,7 @@ async function verifySpark(form, isMobile = false) {
       const deadline = performance.now() + 2400
       function scan() {
         if (meter() === health) {
-          state.crystal ||= blue(412, 156, 53, 52)
+          state.crystal ||= blue(422, 195, 78, 60)
           const span = electricSpan(506, 128, 166, 161)
           state.orb ||= span >= 59
           state.electric ||= span >= 67

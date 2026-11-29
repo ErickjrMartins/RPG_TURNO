@@ -196,7 +196,7 @@ async function testCampaign(browser, setup) {
     const source = await page.locator('.character-art').getAttribute('src')
     const form = presentation === 'Feminina' ? 'feminine' : 'masculine'
     const id = { Vanguarda: 'warrior', Atirador: 'archer', Canalizador: 'mage' }[className]
-    const portrait = `urban-${id}-${form}${id === 'archer' ? '-portrait-hd' : ''}.webp`
+    const portrait = `urban-${id}-${form}${id === 'warrior' ? '' : '-portrait-hd'}.webp`
     if (portable) {
       const assets = JSON.parse(await page.locator('#aurora-assets').textContent())
       assert.equal(source, assets[portrait])
