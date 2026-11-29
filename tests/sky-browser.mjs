@@ -22,7 +22,7 @@ try {
   for (const width of [1440, 390]) {
     const mobile = width < 500
     const context = await browser.newContext({ viewport: { width, height: 940 }, isMobile: mobile, hasTouch: mobile,
-      reducedMotion: mobile ? 'reduce' : 'no-preference' })
+      reducedMotion: 'no-preference' })
     try {
       const page = await context.newPage()
       const errors = []
@@ -42,29 +42,69 @@ try {
 
       const hero = page.locator('.sky-hero')
       const getX = () => hero.evaluate((node) => parseFloat(node.style.left))
+      const waitX = (expected) => page.waitForFunction((x) =>
+        Math.abs(parseFloat(document.querySelector('.sky-hero').style.left) - x) < 0.001, expected)
       const initial = await getX()
       await page.keyboard.press('d')
+      await waitX(initial + 4)
       const walking = await getX()
       const step = page.getByRole('button', { name: 'Passo de Fenda' })
       await step.click()
       assert.equal(await step.getAttribute('aria-pressed'), 'true')
       await page.keyboard.press('d')
+      await waitX(walking + 9)
       const passing = await getX()
       assert(passing - walking > (walking - initial) * 1.9, 'A técnica aumenta a distância do movimento por tecla')
+      await step.click()
       const ground = page.locator('.plaza-ground')
       const corner = { position: { x: 3, y: 3 } }
       if (mobile) await ground.tap(corner)
       else await ground.click(corner)
-      assert.equal(await hero.evaluate((node) => node.style.top), '48%')
-      assert.equal(await hero.evaluate((node) => Math.round(parseFloat(node.style.left))), 28)
-      const duration = await hero.evaluate((node) => getComputedStyle(node).transitionDuration)
-      if (mobile) assert(parseFloat(duration) < 0.001, 'Movimento reduzido desativa o deslocamento animado')
-      else assert.equal(duration, '0.15s')
+      const frames = await hero.evaluate((node) => new Promise((resolve) => {
+        const sheet = node.querySelector('.plaza-walk')
+        const shown = new Set()
+        const deadline = performance.now() + 2500
+        const scan = () => {
+          const x = parseFloat(node.style.left)
+          if (x < 57 && x > 29 && node.classList.contains('map-walking')
+              && node.classList.contains('map-faces-left') && getComputedStyle(sheet).visibility === 'visible') {
+            shown.add(sheet.style.backgroundPosition)
+          }
+          if (x <= 28.001 || performance.now() > deadline) resolve(shown.size)
+          else requestAnimationFrame(scan)
+        }
+        requestAnimationFrame(scan)
+      }))
+      assert(frames >= 3, 'O toque ou clique percorre o piso com quadros e direção de caminhada')
+      await page.waitForFunction(() => {
+        const avatar = document.querySelector('.sky-hero')
+        return avatar.style.left === '28%' && avatar.style.top === '48%' && !avatar.classList.contains('map-walking')
+      })
+      const size = await ground.evaluate((node) => ({ width: node.clientWidth, height: node.clientHeight }))
+      const chooseGround = (x, y) => {
+        const point = { position: { x: size.width * x, y: size.height * y } }
+        return mobile ? ground.tap(point) : ground.click(point)
+      }
+      await chooseGround(0.65, 0.70)
+      await page.waitForFunction(() => {
+        const avatar = document.querySelector('.sky-hero')
+        return parseFloat(avatar.style.left) > 34 && parseFloat(avatar.style.left) < 59 && avatar.classList.contains('map-walking')
+      })
+      if (process.env.AURORA_SCREENSHOTS) await page.locator('.sky-map').screenshot({ path: `work/caminhada-${width}.jpg` })
+      await chooseGround(0.32, 0.68)
+      await page.waitForFunction(() => {
+        const avatar = document.querySelector('.sky-hero')
+        return Math.abs(parseFloat(avatar.style.left) - 32) < 1
+          && Math.abs(parseFloat(avatar.style.top) - 68) < 1
+          && avatar.classList.contains('map-faces-left') && !avatar.classList.contains('map-walking')
+      })
+      if (mobile) await page.emulateMedia({ reducedMotion: 'reduce' })
 
       await page.getByRole('button', { name: 'Bolsa', exact: true }).click()
       await page.getByRole('heading', { name: 'Relicário', exact: true }).waitFor()
       await page.getByRole('button', { name: /Reino dos Céus/ }).click()
       await page.getByRole('button', { name: 'Portal de Caça' }).click()
+      assert(await getX() < 73, 'O portal só aceita a entrada após o herói se aproximar')
       await page.getByRole('button', { name: 'Entrar no Portal' }).click()
       await page.getByRole('heading', { name: 'Bloqueio da Linha 7' }).waitFor()
       await page.getByRole('meter', { name: 'Vida de Braseiro' }).waitFor()

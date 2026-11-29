@@ -2,6 +2,11 @@ import { baseName, plazaName } from '../content/city'
 import { className, heroArt } from '../content/classes'
 import { levelFor, type Profile } from '../domain/profile'
 import type { PlazaState, Visitor } from '../game/plaza'
+import { MapWalk, type WalkPose } from '../game/map-walk'
+import type { Position } from '../game/plaza-ground'
+import { poseMapHero, positionMapActor } from './map-avatar'
+
+const visitorsWalking = new WeakMap<HTMLElement, { walk: MapWalk; position: Position; target: Position }>()
 
 export function plazaView(): string {
   return `<section class="view-width base-screen plaza-screen" aria-labelledby="plaza-title">
@@ -10,12 +15,12 @@ export function plazaView(): string {
       <span class="resource-chip" data-plaza-count>Visita local</span></header>
     <div class="plaza-layout">
       <div class="plaza-map panel">
-        <button class="plaza-ground" data-action="plaza-move" aria-label="Mover na praça. Clique no chão ou use as setas."></button>
+        <button class="plaza-ground" data-action="plaza-move" aria-label="Mover na praça. Clique ou toque no chão ou use WASD e setas."></button>
         <div data-plaza-avatars aria-hidden="true"></div>
       </div>
       <section class="panel detail-panel" aria-label="Jogadores na praça">
         <h2>Viajantes</h2>
-        <p>Clique no chão ou use as setas para andar.</p>
+        <p>Clique ou toque no chão ou use WASD e setas para andar.</p>
         <p data-plaza-status role="status"></p>
         <button class="button primary" data-action="plaza-join">Entrar na praça online</button>
         <button class="small-button" data-action="plaza-leave" hidden>Sair da sessão online</button>
@@ -38,7 +43,26 @@ function avatar(entry: Visitor): HTMLElement {
   return node
 }
 
-export function paintPlaza(view: HTMLElement, profile: Profile, state: PlazaState): void {
+function paintVisitor(node: HTMLElement, entry: Visitor, aspect: number): void {
+  const visitor = visitorsWalking.get(node)
+  if (!visitor) {
+    const walk = new MapWalk()
+    visitorsWalking.set(node, { walk, position: entry, target: entry })
+    positionMapActor(node, entry)
+    poseMapHero(node, entry, walk.pose)
+    return
+  }
+  if (entry.x === visitor.target.x && entry.y === visitor.target.y) return
+  visitor.target = entry
+  visitor.walk.move(visitor.position, entry, aspect, false, (position) => {
+    if (!node.isConnected) { visitor.walk.stop(); return }
+    visitor.position = position
+    positionMapActor(node, position)
+    poseMapHero(node, entry, visitor.walk.pose)
+  })
+}
+
+export function paintPlaza(view: HTMLElement, profile: Profile, state: PlazaState, pose: WalkPose): void {
   const board = view.querySelector<HTMLElement>('[data-plaza-avatars]')!
   const count = view.querySelector('[data-plaza-count]')!
   const status = view.querySelector('[data-plaza-status]')!
@@ -49,13 +73,17 @@ export function paintPlaza(view: HTMLElement, profile: Profile, state: PlazaStat
   const local = { ...profile.hero, level: levelFor(profile.hero.xp), id: state.self || 'local', ...state.position }
   const visitors = [local, ...state.visitors.filter((entry) => entry.id !== state.self)]
   const existing = new Map([...board.querySelectorAll<HTMLElement>('[data-visitor]')].map((node) => [node.dataset.visitor, node]))
+  const map = board.parentElement!
+  const aspect = map.clientHeight / Math.max(1, map.clientWidth)
   for (const entry of visitors) {
     const node = existing.get(entry.id) ?? board.appendChild(avatar(entry))
     existing.delete(entry.id)
-    node.style.left = `${entry.x * 100}%`
-    node.style.top = `${entry.y * 100}%`
-    node.style.zIndex = String(Math.round(entry.y * 1000))
-    node.classList.toggle('self', entry.id === local.id)
+    const self = entry.id === local.id
+    node.classList.toggle('self', self)
+    if (self) {
+      positionMapActor(node, entry)
+      poseMapHero(node, entry, pose)
+    } else paintVisitor(node, entry, aspect)
   }
   for (const node of existing.values()) node.remove()
   const badge = isOnline ? `${visitors.length} ${visitors.length === 1 ? 'jogador na praça' : 'jogadores na praça'}` : 'Visita local'

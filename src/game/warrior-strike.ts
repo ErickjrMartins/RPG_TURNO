@@ -76,7 +76,7 @@ export function animateWarriorAttack(scene: Phaser.Scene, { sprite, shadow, clot
     const distance = ease(progress)
     const dx = (landing.x - home.x) * distance
     const dy = (landing.y - home.y) * distance
-    sprite.setPosition(home.x + dx, home.y + dy - lift).setDepth(home.depth + dy).setFlipX(facingHome !== home.flip)
+    sprite.setPosition(home.x + dx, home.y + dy - lift).setDepth(home.depth + dy).setFlipX(progress === 0 ? home.flip : facingHome)
     shadow.setPosition(shade.x + dx, shade.y + dy).setDepth(shade.depth + dy)
     if (clothes && outfit) {
       const mirror = facingHome ? 2 * (home.x - outfit.x) : 0

@@ -8,6 +8,7 @@ import type { BattleEvent, Unit } from '../domain/battle'
 import type { Hero } from '../domain/profile'
 import { animateArcherAttack, archerAttackFrame, archerAttacks, archerAttackTexture, type ArcherAttack } from './archer-attacks'
 import { arenaEntry, drawEntrySignature, entryPose, prepareEntryTexture, type ArenaEntry } from './arena-entry'
+import { heroRestFacesLeft, walkArt, walkAtlas, walkTexture } from './hero-walk'
 import type { AttackPlayback } from './attack-playback'
 import { idleFrames, prepareIdleTexture } from './idle-motion'
 import { mageCastFrame, mageCasts, mageCastTexture } from './mage-cast'
@@ -29,6 +30,7 @@ export class BootScene extends Phaser.Scene {
     for (const id of classIds) {
       for (const form of ['masculine', 'feminine'] as const) {
         this.load.image(`${id}-${form}`, heroArt(id, form))
+        this.load.spritesheet(walkTexture(`${id}-${form}`), walkArt(id, form), walkAtlas)
       }
     }
     for (const key of extraActors) {
@@ -41,11 +43,12 @@ export class BootScene extends Phaser.Scene {
       }
       for (const spell of mageCasts) {
         const key = mageCastTexture(spell, form)
-        const suffix = form === 'feminine' ? 'cast-clean' : 'cast'
+        const suffix = form === 'feminine' ? 'refined' : 'cast'
         this.load.spritesheet(key, combatantArt(`${key}-${suffix}`), mageCastFrame)
       }
       const motion = warriorMotionTexture(form)
-      this.load.spritesheet(motion, combatantArt(`${motion}-motion`), warriorMotionFrame)
+      const suffix = form === 'masculine' ? 'refined' : 'motion'
+      this.load.spritesheet(motion, combatantArt(`${motion}-${suffix}`), warriorMotionFrame)
     }
   }
 
@@ -59,6 +62,7 @@ interface Actor {
   shadow: Phaser.GameObjects.Ellipse
   clothes?: Phaser.GameObjects.Graphics
   art: string
+  restFlip: boolean
   scale: number
   width: number
   height: number
@@ -141,7 +145,7 @@ export class ArenaScene extends Phaser.Scene {
 
   private restoreIdleBase(actor: Actor): void {
     if (actor.sprite.texture.key !== actor.art) actor.sprite.setTexture(actor.art)
-    actor.sprite.setScale(actor.scale)
+    actor.sprite.setScale(actor.scale).setFlipX(actor.restFlip)
   }
 
   private finishEntry(actor: Actor, entry: ArenaEntry): void {
@@ -165,6 +169,7 @@ export class ArenaScene extends Phaser.Scene {
     if (pose.opacity > 0 && actor.stride) {
       if (actor.sprite.texture.key !== actor.stride) actor.sprite.setTexture(actor.stride, pose.frame)
       else if (Number(actor.sprite.frame.name) !== pose.frame) actor.sprite.setFrame(pose.frame)
+      if (actor.stride === walkTexture(actor.art)) actor.sprite.setFlipX(entry.direction < 0)
     }
     actor.sprite.setPosition(pose.x, pose.y).setRotation(pose.tilt).setDepth(pose.groundY).setAlpha(pose.opacity)
       .setDisplaySize(actor.width * pose.scale, actor.height * pose.scale)
@@ -230,19 +235,21 @@ export class ArenaScene extends Phaser.Scene {
       if (!entry) {
         const texture = unit.art === 'hero' ? `${hero.classId}-${hero.presentation}` : unit.art
         const size = unit.boss ? 218 : unit.art === 'hero' ? 195 : unit.art === 'crawler' ? 135 : unit.bindingRank ? 112 : front ? 160 : 148
-        const sprite = this.add.image(point.x, point.y, texture).setOrigin(0.5, 1).setDepth(point.y)
+        const restFlip = unit.art === 'hero' && heroRestFacesLeft(hero.classId, hero.presentation)
+        const sprite = this.add.image(point.x, point.y, texture).setOrigin(0.5, 1).setDepth(point.y).setFlipX(restFlip)
         const scale = size * arenaCamera.actorScale / sprite.height
         sprite.setScale(scale)
         const shadow = this.add.ellipse(point.x, point.y - contactShadowOffset,
           Math.min(size * 0.52, sprite.displayWidth), size * 0.10, 0x101115, 0.64).setDepth(point.y - 1)
         if (unit.art === 'sentry') sprite.setTint(0xe4e8e1)
         const clothes = unit.id === 'hero' ? this.heroLook(point.x, point.y, looks) : undefined
-        entry = { sprite, shadow, clothes, art: texture, scale, width: sprite.displayWidth, height: sprite.displayHeight,
+        entry = { sprite, shadow, clothes, art: texture, restFlip, scale, width: sprite.displayWidth, height: sprite.displayHeight,
           phase: ((unit.slot * 3 + (unit.team === 'allies' ? 0 : 7)) % 19) / 19, alive: unit.hp > 0, busyUntil: 0 }
         this.actors.set(unit.id, entry)
         if (animate && entry.alive && (initial || events.some((event) => event.kind === 'summon' && event.target === unit.id))) {
           entry.entry = arenaEntry(unit, entry.width, initial, unit.id === 'hero' ? hero.classId : undefined)
-          entry.stride = prepareEntryTexture(this, texture)
+          const footage = walkTexture(texture)
+          entry.stride = unit.art === 'hero' && this.textures.exists(footage) ? footage : prepareEntryTexture(this, texture)
         }
       }
       entry.alive = unit.hp > 0

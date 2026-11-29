@@ -1,6 +1,19 @@
 # TASKS — Reinos da Aurora
 
-> Versão 0.6.4. Marque [x] após implementar e verificar no repositório.
+> Versão 0.6.6. Marque [x] após implementar e verificar no repositório.
+
+## Caminhada e orientação dos heróis
+
+- [x] Integrar os seis ciclos de caminhada nas entradas da arena, no Reino dos Céus e no Pátio de Alvor.
+- [x] Virar a Vanguarda feminina para a direita ao aguardar na formação.
+- [x] Percorrer o trajeto até o ponto clicado ou tocado e atualizar a proximidade do portal durante o percurso.
+- [x] Validar orientação, caminhada, toque, teclado e presença online no Chromium.
+
+## Acabamento dos contornos
+
+- [x] Suavizar a silhueta da Vanguarda masculina nos retratos e nos golpes.
+- [x] Remover a contaminação oliva das bordas da Canalizadora nos retratos e nas conjurações.
+- [x] Validar os dois recortes no fluxo de seleção e de combate.
 
 ## Vanguarda e acabamento da Canalizadora
 

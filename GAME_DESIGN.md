@@ -37,7 +37,7 @@ Na criação, os retratos das três classes reproduzem os vídeos de seleção c
 - Os efeitos previstos incluem escudo, sangramento, queimadura, regeneração, atordoamento com limite de duração e modificadores de ataque, defesa e velocidade. O dano considera poder, defesa, crítico, variação controlada e barreiras. O HP mínimo é zero.
 - A vitória concede XP, créditos, itens fixos ou ponderados e progresso de missão. Cada tentativa concluída concede sua recompensa uma única vez. Na derrota, **Tentar novamente** permite repetir o encontro sem perda irreversível no MVP.
 
-As seis posições e as entradas laterais dos combatentes ficam na faixa de piso contínuo dos cenários. Os pés dos aliados permanecem ancorados nessa faixa durante a caminhada e o repouso, com a sombra na mesma posição. Novos cenários da arena reservam a área abaixo de 64% da altura da imagem ao piso. No Pátio de Alvor, a área caminhável segue o contorno pavimentado, e a posição do jogador corresponde aos pés do avatar.
+As seis posições e as entradas laterais dos combatentes ficam na faixa de piso contínuo dos cenários. Os heróis entram com ciclos de caminhada extraídos dos seus vídeos, com os pés apoiados e a sombra acompanhando a posição. Em repouso na arena, a Vanguarda feminina fica virada para a direita. Novos cenários da arena reservam a área abaixo de 64% da altura da imagem ao piso. No Pátio de Alvor, a área caminhável segue o contorno pavimentado, e a posição do jogador corresponde aos pés do avatar.
 
 O combate passa por preparação, início de rodada, entrada do jogador, resolução de ações, atualização de efeitos e fim de rodada. Ao fim, inicia outra rodada ou chega à vitória ou à derrota. Durante a resolução, a interface bloqueia novos comandos de ação. A lógica de batalha aplica dano, gasto de energia e recompensas uma única vez por evento válido. As animações exibem o resultado desses eventos.
 
@@ -53,7 +53,7 @@ As referências de balanceamento propostas são 20 pontos de recurso inicial, 12
 
 ### Reino dos Céus e Vínculos de Mácula
 
-O Reino dos Céus é uma estação suspensa de Alvor acessível após a operação na Estação Aurora. Toque no piso ou use WASD e setas para caminhar. O Passo de Fenda é um modo de deslocamento que acelera os passos e percorre a mesma área pavimentada. O Portal de Caça leva primeiro ao Bloqueio da Linha 7 e depois às Expedições. O atalho Bolsa abre o Relicário existente.
+O Reino dos Céus é uma estação suspensa de Alvor acessível após a operação na Estação Aurora. Clique ou toque no piso para caminhar até o ponto escolhido, ou controle os passos com WASD e as setas. Um novo destino redireciona o herói a partir da sua posição atual. O Passo de Fenda acelera o percurso pela mesma área pavimentada. O Portal de Caça aceita a entrada quando o herói se aproxima e leva primeiro ao Bloqueio da Linha 7 e depois às Expedições. O atalho Bolsa abre o Relicário existente.
 
 Uma única maldição pode ficar vinculada ao herói. O Braseiro fica disponível ao vencer a Estação Aurora e protege um aliado com escudo a cada três rodadas, a partir da primeira. O Vigia do Limiar fica disponível após o Bloqueio e marca um inimigo a cada duas rodadas, a partir da primeira. Nos outros turnos, cada vínculo usa seu ataque básico. A maldição segue o jogador no Reino dos Céus e entra na iniciativa com Vida, Poder e Defesa próprios. Ela ocupa uma vaga livre na formação, com prioridade sobre os aliados simulados nas expedições em grupo e no treino.
 
@@ -178,7 +178,7 @@ Mouse, teclado e toque devem permitir concluir o fluxo principal. A interface ma
 
 ## Pátio de Alvor
 
-A praça comum fica dentro da Central. O jogador pode visitar e se movimentar localmente ou entrar na sessão online da instância. Quando online, o servidor registra nome, classe, aparência, nível e posição do avatar para os demais visitantes. O servidor valida posições e encerra sessões inativas. Compra, campanha e salvamento do personagem continuam locais. A sessão da praça depende de um servidor ativo e guarda presença apenas enquanto os jogadores estão conectados.
+A praça comum fica dentro da Central. O jogador pode visitar e se movimentar localmente ou entrar na sessão online da instância. O avatar caminha até o destino escolhido no piso com clique ou toque e também responde a WASD e às setas. Quando online, o servidor registra nome, classe, aparência, nível e posição do avatar para os demais visitantes, que acompanham o movimento com a animação de caminhada. O servidor valida posições e encerra sessões inativas. Compra, campanha e salvamento do personagem continuam locais. A sessão da praça depende de um servidor ativo e guarda presença apenas enquanto os jogadores estão conectados.
 
 ## Progressão
 

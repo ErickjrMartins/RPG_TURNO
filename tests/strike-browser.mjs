@@ -12,6 +12,41 @@ async function startWarrior(page, form) {
   await page.getByRole('button', { name: 'Começar aventura' }).click()
 }
 
+async function facesRightAtRest(page) {
+  return page.evaluate(async () => {
+    const art = new Image()
+    art.src = new URL('assets/urban-warrior-feminine-portrait-hd.webp', document.baseURI).href
+    await art.decode()
+    const canvas = document.querySelector('.arena-canvas canvas')
+    const box = { x: 305, y: 168, width: 140, height: 140 }
+    const visible = canvas.getContext('2d').getImageData(box.x, box.y, box.width, box.height).data
+    const sample = document.createElement('canvas')
+    sample.width = box.width
+    sample.height = box.height
+    const ctx = sample.getContext('2d')
+    const score = (mirrored) => {
+      ctx.resetTransform()
+      ctx.clearRect(0, 0, box.width, box.height)
+      if (mirrored) {
+        ctx.translate(box.width, 0)
+        ctx.scale(-1, 1)
+      }
+      ctx.drawImage(art, -7, -2, 154, 154)
+      const expected = ctx.getImageData(0, 0, box.width, box.height).data
+      let difference = 0
+      let compared = 0
+      for (let i = 0; i < visible.length; i += 4) {
+        if (expected[i + 3] < 200) continue
+        difference += Math.abs(visible[i] - expected[i]) + Math.abs(visible[i + 1] - expected[i + 1])
+          + Math.abs(visible[i + 2] - expected[i + 2]) + Math.abs(visible[i + 3] - expected[i + 3])
+        compared++
+      }
+      return difference / compared
+    }
+    return score(true) < score(false) * 0.8
+  })
+}
+
 async function testStrike(form, mobile) {
   const page = await browser.newPage({ reducedMotion: 'no-preference', viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 960 }, isMobile: mobile })
   const errors = []
@@ -19,6 +54,12 @@ async function testStrike(form, mobile) {
   try {
     await startWarrior(page, form)
     await page.locator('.target[data-value="crawler"]').waitFor()
+    if (form === 'Feminina') {
+      const skip = page.getByRole('button', { name: 'Pular efeitos' })
+      await skip.click()
+      assert(await facesRightAtRest(page), 'A Vanguarda repousa virada para a direita')
+      await skip.click()
+    }
     const phases = await page.evaluate((violet) => new Promise((resolve) => {
       const ctx = document.querySelector('.arena-canvas canvas').getContext('2d')
       const opaque = (x, y, width, height, threshold) => {
@@ -83,6 +124,7 @@ async function testStrike(form, mobile) {
       return { paused, skippedOnce: commits() === before + 1 }
     })
     assert.deepEqual(toggles, { paused: true, skippedOnce: true }, form)
+    if (form === 'Feminina') assert(await facesRightAtRest(page), 'A Vanguarda volta ao repouso olhando para a direita')
     assert.deepEqual(errors, [])
   } finally {
     await page.close()
