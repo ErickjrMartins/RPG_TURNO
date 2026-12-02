@@ -605,7 +605,6 @@ img { max-width: 100%; }
 .detail-actions select { min-height: 44px; color: #f3e9d6; background: #182229; border: 1px solid var(--line); padding: 5px; }
 .inventory-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
 .inventory-cell { min-width: 0; min-height: 62px; background: #1c272e; border: 1px solid var(--line); border-radius: 3px; padding: 4px; display: grid; gap: 2px; place-items: center; overflow-wrap: anywhere; line-height: 1.15; }
-.inventory-cell > span { color: var(--gold-light); }
 .relic-icon { display: block; width: 48px; max-width: 100%; height: auto; object-fit: contain; }
 .relic-heading, .relic-slot-item { display: flex; align-items: center; gap: 6px; }
 .relic-slot-item { overflow-wrap: anywhere; }
