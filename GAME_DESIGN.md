@@ -45,7 +45,11 @@ As seis posições e as entradas laterais dos combatentes ficam na faixa de piso
 
 O combate passa por preparação, início de rodada, entrada do jogador, resolução de ações, atualização de efeitos e fim de rodada. Ao fim, inicia outra rodada ou chega à vitória ou à derrota. Durante a resolução, a interface bloqueia novos comandos de ação. A lógica de batalha aplica dano, gasto de energia e recompensas uma única vez por evento válido. As animações exibem o resultado desses eventos.
 
-O Disparo básico do Atirador e da Atiradora carrega o arco e solta uma flecha energizada diretamente contra o adversário selecionado. A Rajada Dupla lança duas flechas para o alto. As duas descem sobre o mesmo alvo e mantêm a cor da energia da soltura. O Disparo altera a Vida no contato. A Rajada Dupla aplica seu dano uma vez, na segunda chegada. As duas habilidades acompanham a pausa e a velocidade de combate. Com **Pular efeitos** ou movimento reduzido, a ação resolve diretamente.
+O Disparo básico do Atirador e da Atiradora carrega o arco e solta uma flecha energizada diretamente contra o adversário selecionado. A Rajada Dupla lança duas flechas para o alto. As duas descem sobre o mesmo alvo e mantêm a cor da energia da soltura. A energização, a corda do arco, o voo e os impactos têm sons próprios. O Disparo altera a Vida no contato. A Rajada Dupla aplica seu dano uma vez, na segunda chegada. As duas habilidades acompanham a pausa e a velocidade de combate. Com **Pular efeitos** ou movimento reduzido, o som de impacto acompanha a resolução imediata.
+
+**Pulso de Neon** toca na Estação Aurora e **Cerco do Véu** no Bloqueio da Linha 7. Os demais combates alternam as duas faixas por tentativa. A faixa se repete durante a batalha, pausa junto com o combate e para ao encerrar o encontro. O botão **Áudio** controla a trilha e os efeitos.
+
+Sentinela, Agente de Alvor, Besteiro, Braseiro e Vigia do Limiar usam o mesmo acabamento ilustrado dos heróis. A Sentinela mantém a lança e o escudo, o Besteiro carrega uma besta e os vínculos preservam suas silhuetas e cores de identificação.
 
 No Golpe Firme, a Vanguarda corre até o adversário selecionado, desfere o corte e corre de volta à posição inicial antes da próxima ação. Os quadros incluem um arco dourado na aparência masculina e um arco violeta na aparência feminina. Faíscas e som marcam o impacto. A Investida usa as armaduras e poses da mesma sequência durante sua corrida, seu salto e sua aterrissagem com explosão.
 

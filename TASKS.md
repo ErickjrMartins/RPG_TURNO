@@ -1,6 +1,12 @@
 # TASKS — Reinos da Aurora
 
-> Versão 0.6.6. Marque [x] após implementar e verificar no repositório.
+> Versão 0.7.5. Marque [x] após implementar e verificar no repositório.
+
+## Trilha, flechas e aliados
+
+- [x] Compor duas trilhas de batalha com gravações de guitarra, baixo e bateria e publicar os créditos das amostras.
+- [x] Sincronizar energização, soltura, voo e impactos de Disparo e Rajada Dupla nas duas aparências.
+- [x] Harmonizar os sprites dos dois aliados humanoides e dos dois vínculos com a arte dos heróis.
 
 ## Caminhada e orientação dos heróis
 

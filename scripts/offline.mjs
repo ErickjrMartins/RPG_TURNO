@@ -50,6 +50,30 @@ async function navigate(request) {
   }
 }
 
+async function assetResponse(request) {
+  // Media elements may request just part of a cached MP3, including when offline.
+  const cached = await caches.match(request, { cacheName, ignoreVary: true }).catch(() => undefined)
+  if (!cached) return fetch(request)
+  const range = request.url.endsWith('.mp3') && /^bytes=([0-9]*)-([0-9]*)$/.exec(request.headers.get('range') ?? '')
+  if (!range || (!range[1] && !range[2])) return cached
+  const data = await cached.arrayBuffer()
+  const size = data.byteLength
+  const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]))
+  const end = range[1] && range[2] ? Math.min(size - 1, Number(range[2])) : size - 1
+  if (start > end || start >= size) return new Response(null, {
+    status: 416, headers: { 'Content-Range': 'bytes */' + size },
+  })
+  return new Response(data.slice(start, end + 1), {
+    status: 206,
+    headers: {
+      'Content-Type': cached.headers.get('Content-Type') ?? 'audio/mpeg',
+      'Content-Length': String(end - start + 1),
+      'Content-Range': 'bytes ' + start + '-' + end + '/' + size,
+      'Accept-Ranges': 'bytes',
+    },
+  })
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event
   if (request.method !== 'GET') return
@@ -60,7 +84,7 @@ self.addEventListener('fetch', (event) => {
   }
   if (assets.has(request.url)) {
     // Build assets are identical for every Origin. Module requests can include that header while precaching does not.
-    event.respondWith(caches.match(request, { cacheName, ignoreVary: true }).catch(() => undefined).then((cached) => cached ?? fetch(request)))
+    event.respondWith(assetResponse(request))
   }
 })
 `
