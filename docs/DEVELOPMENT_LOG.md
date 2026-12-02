@@ -1,5 +1,10 @@
 # Registro de desenvolvimento
 
+## Ícones do Relicário · 0.7.3
+
+- Broche do Alvorecer, Elo do Ocaso e Credencial da Linha 7 ganharam ícones próprios em WebP transparente de 128 × 128. Os três aparecem na grade, nos slots equipados e nos detalhes do Relicário.
+- A exibição das três peças foi conferida no Chromium em 1440 px e 390 px. A build inclui os ícones no cache offline.
+
 ## Correção · Poder total do HUD · 0.7.2
 
 - O HUD passou a usar a mesma fórmula do Índice de Calamidade do Relicário, agora em `src/domain/combat-power.ts`. Equipar ou refinar peças recalcula o número a partir dos atributos permanentes do herói.
