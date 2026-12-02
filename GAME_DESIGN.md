@@ -30,7 +30,7 @@ Na criação, os retratos das três classes reproduzem os vídeos de seleção c
 
 ### Ficha do personagem
 
-O painel no canto superior esquerdo acompanha o herói nas telas da campanha com o nome escolhido, retrato, nível, Vida, XP e Poder total. Na arena, a Vida reflete o estado do turno. Fora do combate, a barra exibe a Vida máxima disponível. O XP mede o progresso até o próximo nível. O Poder total usa o Índice de Calamidade do Relicário sobre os atributos permanentes da ficha, incluindo os bônus das peças equipadas. A fórmula atual é Vida máxima + 3 × Ataque + 2 × Defesa + Precisão + Resistência.
+O painel no canto superior esquerdo acompanha o herói nas telas da campanha com o nome escolhido, retrato, nível, Vida, XP e Poder total. Na arena, a Vida reflete o estado do turno. Fora do combate, a barra exibe a Vida máxima disponível. O XP mede o progresso até o próximo nível. O Poder total usa o Índice de Calamidade do Relicário sobre os atributos permanentes da ficha. Vida máxima + 3 × Ataque + 2 × Defesa + Precisão + Resistência formam a base. Os bônus percentuais dos equipamentos acrescentam pontos com pesos próprios.
 
 ### Combate em formação
 
@@ -117,6 +117,10 @@ A paleta acompanha a invocação do reforço do Custódio e a quebra da barreira
 ### Inventário e equipamentos
 
 O Relicário tem seis slots de herói: arma, manto, rosário, dois anéis e talismã. Algumas relíquias podem equipar as tropas. Na grade, passar o mouse ou focar com o teclado abre uma prévia. Um clique ou toque seleciona os detalhes, onde há botões para escolher o slot. Dois cliques em uma relíquia equipam no primeiro slot compatível livre, ou no primeiro compatível quando todos estão ocupados. O equipamento atualiza atributos e aparece na comparação com ganhos e perdas. A grade começa com 48 posições, seis colunas no desktop, filtros e materiais em pilhas de até 999. Excedentes entram em reserva. É possível organizar, expandir com ouro e confirmar o desmonte de peças comuns ou incomuns elegíveis. Peças equipadas, bloqueadas ou raras ficam protegidas.
+
+As novas relíquias salvam a chave da instância, nível requerido e origem. Os atributos planos usam base × (1 + 0,06 × (nível − 1)) × raridade × tier × 1,08^refino, limitado a quatro vezes a base. Os Pregos de Selamento ocupam os encaixes de gemas e somam seus efeitos depois do cálculo. A ficha exibe classes, slots, conjunto, vinculação, venda de referência e receita. As raras novas vinculam na primeira vez que são equipadas. As peças existentes nos saves seguem a regra original.
+
+Chance crítica, redução de dano e velocidade da formação progridem linearmente com nível e refino, com tetos por peça e por conjunto equipado. A chance crítica total continua limitada a 35%. A redução das peças soma com o Bastião, até 50%, antes dos escudos. Velocidade afeta a ordem dos aliados na rodada, com o comando do herói abrindo o turno.
 
 Refinamento determinístico consome Cinzas de Maldição e Coágulos de Icor. A promoção de grau usa núcleos e materiais de campanha. Selos de Enxerto transferem o refinamento para outra relíquia compatível. O grau abre de dois a quatro encaixes para Pregos de Selamento, recuperáveis gratuitamente. Algumas afinidades e Pregos reduzem o custo da Jura.
 

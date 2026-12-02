@@ -7,6 +7,7 @@ import { monsters, type CoreArt, type MonsterId } from '../content/monsters'
 import { boundCurses, isBoundCurse, type BoundCurseId } from '../content/bindings'
 import { bindingAttributes, bindingRank } from './bindings'
 import type { Attributes, ClassId } from '../content/classes'
+import type { EquipmentRates } from '../content/relics'
 import { configuredMageSpell, isMageSpell, mageBonuses } from './mage'
 import { isZone } from './campaign'
 import { styleBonuses } from './wardrobe'
@@ -23,7 +24,7 @@ interface Effect {
   rounds: number
 }
 
-export interface Unit extends Attributes {
+export interface Unit extends Attributes, Partial<EquipmentRates> {
   id: string
   name: string
   art: Art
@@ -269,8 +270,11 @@ function damage(state: Battle, target: Unit, amount: number, source: string, eve
     events.push({ kind: 'effect', target: target.id, text: 'A barreira do núcleo absorveu o golpe.' })
     return
   }
-  if (state.abyss?.classId === 'warrior' && target.team === 'allies') {
-    amount = Math.max(damageConfig.minimum, Math.round(amount * (state.abyss.rank === 2 ? abyssConfig.bastionDamageRankTwo : abyssConfig.bastionDamage)))
+  const bastion = state.abyss?.classId === 'warrior' && target.team === 'allies'
+    ? 1 - (state.abyss.rank === 2 ? abyssConfig.bastionDamageRankTwo : abyssConfig.bastionDamage) : 0
+  const reduction = Math.min(damageConfig.maxDamageReduction, bastion + (target.damageReduction ?? 0))
+  if (reduction > 0) {
+    amount = Math.max(damageConfig.minimum, Math.round(amount * (1 - reduction)))
   }
   const shield = target.effects.find((effect) => effect.kind === 'shield')
   const absorbed = Math.min(amount, shield?.strength ?? 0)
@@ -301,7 +305,7 @@ function applySkill(state: Battle, actor: Unit, targets: Unit[], skill: Skill, e
       const mark = (target.effects.find((effect) => effect.kind === 'marked')?.strength ?? 0) + (hunter ? (state.abyss?.rank === 2 ? abyssConfig.hunterMarkRankTwo : abyssConfig.hunterMark) : 0)
       const weak = actor.effects.find((effect) => effect.kind === 'weakened')?.strength ?? 0
       const roll = random(state)
-      const critical = roll < Math.min(criticalConfig.maxChance, criticalConfig.baseChance + actor.precision / criticalConfig.precisionDivisor)
+      const critical = roll < Math.min(criticalConfig.maxChance, criticalConfig.baseChance + actor.precision / criticalConfig.precisionDivisor + (actor.criticalChance ?? 0))
       const challenge = state.attempt.challenge && actor.team === 'enemies' ? balance.enemies.challengeDamageMultiplier : 1
       const rollFactor = critical ? criticalConfig.multiplier : damageConfig.ordinaryBase + roll * damageConfig.ordinarySpread
       const power = actor.power * skill.damage * powerUp * challenge * (1 - weak) * rollFactor
@@ -390,8 +394,14 @@ function openAbyss(state: Battle, actor: Unit, target: Unit, targets: Unit[], sk
 }
 
 export function initiative(state: Battle): Unit[] {
-  const effective = (unit: Unit) => unit.speed - (state.abyss?.classId === 'mage'
-    && unit.team === 'enemies' && (unit.slot >= 3) === state.abyss.rear ? abyssConfig.circleInitiativePenalty : 0)
+  const leaderBonus = state.units.find((unit) => unit.id === 'hero')?.speedBonus ?? 0
+  const cap = balance.equipment.percentScaling.speedBonus.totalCap
+  const effective = (unit: Unit) => {
+    const speedBonus = Math.min(cap, (unit.speedBonus ?? 0) + (unit.team === 'allies' ? leaderBonus : 0))
+    const penalty = state.abyss?.classId === 'mage' && unit.team === 'enemies'
+      && (unit.slot >= 3) === state.abyss.rear ? abyssConfig.circleInitiativePenalty : 0
+    return unit.speed * (1 + speedBonus) - penalty
+  }
   return state.units.filter((entry) => entry.id !== 'hero' && entry.hp > 0)
     .sort((first, second) => effective(second) - effective(first) || first.id.localeCompare(second.id, 'en'))
 }

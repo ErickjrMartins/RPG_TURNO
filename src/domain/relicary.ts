@@ -1,6 +1,7 @@
 import { balance } from '../content/balance'
 import type { TroopId } from '../content/adventure'
-import { gearSlots, pins, relics, relicSpec, stock, type Bonuses, type GearSlot, type GlyphId, type Lineage, type MasteryPath, type PinId, type RelicId, type StockId } from '../content/relics'
+import { equipmentRateKeys, gearSlots, pins, relics, relicSpec, stock, type GearSlot, type GlyphId, type Lineage, type MasteryPath, type PinId, type RelicId, type StockId } from '../content/relics'
+import { equipmentBlock, equipmentBonuses, equipmentEdition, gemSlotsFor, type EquipmentEdition, type EquipmentOwner, type EquipmentSource, type GearWearer } from './equipment-scaling'
 
 const enhancement = balance.enhancement
 const inventory = balance.economy.inventory
@@ -12,6 +13,7 @@ export interface Relic {
   grade: number
   pins: PinId[]
   locked: boolean
+  edition?: EquipmentEdition
 }
 
 export interface Mastery {
@@ -46,10 +48,19 @@ export function isPath(value: unknown): value is MasteryPath { return value === 
 
 function isRecord(value: unknown): value is Record<string, unknown> { return !!value && typeof value === 'object' && !Array.isArray(value) }
 function within(value: unknown, min: number, max: number): value is number { return typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max }
+function isEdition(value: unknown, id: RelicId): value is EquipmentEdition {
+  if (!isRecord(value) || typeof value.source !== 'string' || !Object.hasOwn(balance.equipment.acquisitionLevels, value.source)
+    || !within(value.level, 1, 9999)) return false
+  const spec = relicSpec(id)
+  return value.boundTo === undefined || (spec.binding === 'on-equip'
+    && (value.boundTo === 'hero' || (spec.troop === true && (value.boundTo === 'sentry' || value.boundTo === 'bowman'))))
+}
+
 function isRelic(value: unknown): value is Relic {
   return isRecord(value) && typeof value.key === 'string' && /^[a-z0-9-]{1,60}$/.test(value.key)
     && isRelicId(value.id) && within(value.refine, 0, enhancement.refine.maxRank) && within(value.grade, enhancement.grade.min, enhancement.grade.max)
-    && typeof value.locked === 'boolean' && Array.isArray(value.pins) && value.pins.every(isPin) && value.pins.length <= value.grade + enhancement.pinSlotsAboveGrade
+    && typeof value.locked === 'boolean' && Array.isArray(value.pins) && value.pins.every(isPin) && value.pins.length <= gemSlotsFor({ grade: value.grade })
+    && (value.edition === undefined || isEdition(value.edition, value.id))
 }
 
 export function isRelicary(value: unknown): value is Relicary {
@@ -59,9 +70,9 @@ export function isRelicary(value: unknown): value is Relicary {
   const keys = [...Object.values(value.slots), ...Object.values(value.troopGear)]
   return entries.size === value.relics.length && new Set(keys).size === keys.length
     && Object.entries(value.slots).every(([slot, key]) => isGearSlot(slot) && typeof key === 'string'
-      && !!entries.get(key) && relicSpec(entries.get(key)!.id).slots.includes(slot))
+      && !!entries.get(key) && relicSpec(entries.get(key)!.id).slots.includes(slot) && matchesOwner(entries.get(key)!, 'hero'))
     && Object.entries(value.troopGear).every(([id, key]) => ['sentry', 'bowman'].includes(id)
-      && typeof key === 'string' && !!entries.get(key) && relicSpec(entries.get(key)!.id).troop === true)
+      && typeof key === 'string' && !!entries.get(key) && relicSpec(entries.get(key)!.id).troop === true && matchesOwner(entries.get(key)!, id as TroopId))
     && Object.entries(value.stock).every(([id, count]) => isStock(id) && within(count, 0, Number.MAX_SAFE_INTEGER))
     && Array.isArray(value.glyphs) && value.glyphs.length <= 3 && value.glyphs.every(isGlyph)
     && Array.isArray(value.unlockedLineages) && value.unlockedLineages.every(isLineage)
@@ -72,9 +83,11 @@ export function isRelicary(value: unknown): value is Relicary {
     && within(value.capacity, inventory.initialCapacity, inventory.maxCapacity)
 }
 
-export function addRelic(relicary: Relicary, id: RelicId, key: string = id): Relicary {
+export function addRelic(relicary: Relicary, id: RelicId, key: string = id, source?: EquipmentSource): Relicary {
   if (relicary.relics.some((entry) => entry.key === key)) return relicary
-  return { ...relicary, relics: [...relicary.relics, { key, id, refine: 0, grade: enhancement.grade.min, pins: [], locked: false }] }
+  const item: Relic = { key, id, refine: 0, grade: enhancement.grade.min, pins: [], locked: false }
+  if (source) item.edition = equipmentEdition(source)
+  return { ...relicary, relics: [...relicary.relics, item] }
 }
 
 export function addStock(relicary: Relicary, changes: Partial<Record<StockId, number>>): Relicary {
@@ -107,10 +120,16 @@ function editRelic(relicary: Relicary, key: string, change: (item: Relic) => Rel
   return { ...relicary, relics: relicary.relics.map((entry) => entry.key === key ? change(entry) : entry) }
 }
 
+function matchesOwner(item: Relic, owner: EquipmentOwner): boolean {
+  return !item.edition?.boundTo || item.edition.boundTo === owner
+}
+
 export function equipRelic(relicary: Relicary, key: string, slot: GearSlot | TroopId): Relicary {
   const item = findRelic(relicary, key)
   if (relicary.relics.indexOf(item) >= relicary.capacity && !equipped(relicary, key)) throw new Error('Libere espaço para usar esta peça da reserva.')
   const spec = relicSpec(item.id)
+  const owner: EquipmentOwner = isGearSlot(slot) ? 'hero' : slot
+  if (!matchesOwner(item, owner)) throw new Error('Esta relíquia está vinculada a outro portador.')
   const slots = Object.fromEntries(Object.entries(relicary.slots).filter(([, active]) => active !== key))
   const troopGear = Object.fromEntries(Object.entries(relicary.troopGear).filter(([, active]) => active !== key))
   if (isGearSlot(slot)) {
@@ -120,7 +139,12 @@ export function equipRelic(relicary: Relicary, key: string, slot: GearSlot | Tro
     if (!spec.troop) throw new Error('Esta relíquia é exclusiva do herói.')
     troopGear[slot] = key
   }
-  return { ...relicary, slots, troopGear }
+  const equippedBag = { ...relicary, slots, troopGear }
+  if (item.edition && !item.edition.boundTo && spec.binding === 'on-equip') {
+    const edition = { ...item.edition, boundTo: owner }
+    return editRelic(equippedBag, key, (entry) => ({ ...entry, edition }))
+  }
+  return equippedBag
 }
 
 export function lockRelic(relicary: Relicary, key: string): Relicary {
@@ -158,7 +182,7 @@ export function transferRefinement(relicary: Relicary, source: string, destinati
 
 export function setPin(relicary: Relicary, key: string, pin: PinId): Relicary {
   const item = findRelic(relicary, key)
-  if (item.pins.length >= item.grade + enhancement.pinSlotsAboveGrade) throw new Error('Todos os encaixes estão ocupados.')
+  if (item.pins.length >= gemSlotsFor(item)) throw new Error('Todos os encaixes estão ocupados.')
   return editRelic(addStock(relicary, { [pin]: -1 }), key, (entry) => ({ ...entry, pins: [...entry.pins, pin] }))
 }
 
@@ -189,38 +213,17 @@ export function organizeRelics(relicary: Relicary): Relicary {
     || relicSpec(a.id).name.localeCompare(relicSpec(b.id).name, 'pt-BR')) }
 }
 
-export function relicBonuses(item: Relic): Required<Bonuses> {
-  const base = relicSpec(item.id).bonus
-  const bonuses = balance.equipment.refinementBonuses
-  const result = {
-    hp: (base.hp ?? 0) * item.grade + item.refine * bonuses.hpPerRank,
-    power: (base.power ?? 0) * item.grade + item.refine * bonuses.powerPerRank,
-    defense: (base.defense ?? 0) * item.grade + Math.floor(item.refine / bonuses.ranksPerDefense),
-    precision: (base.precision ?? 0) * item.grade,
-    resistance: (base.resistance ?? 0) * item.grade,
-  }
-  for (const pin of item.pins) {
-    const bonus: Bonuses = pins[pin]
-    for (const key of Object.keys(result) as (keyof Bonuses)[]) result[key] += bonus[key] ?? 0
-  }
-  return result
-}
+export const relicBonuses = equipmentBonuses
 
-export function gearBonuses(relicary: Relicary, troop?: TroopId) {
-  const keys = troop ? [relicary.troopGear[troop]] : Object.values(relicary.slots)
-  const values = relicary.relics.filter((item) => keys.includes(item.key))
-  const result = { hp: 0, power: 0, defense: 0, precision: 0, resistance: 0, affinity: 0 }
-  const affinity = balance.equipment.affinity
+export function gearBonuses(relicary: Relicary, wearer: GearWearer) {
+  const keys = wearer.owner === 'hero' ? Object.values(relicary.slots) : [relicary.troopGear[wearer.owner]]
+  const values = relicary.relics.filter((item) => keys.includes(item.key) && !equipmentBlock(item, wearer))
+  const result = { hp: 0, power: 0, defense: 0, precision: 0, resistance: 0, affinity: 0, criticalChance: 0, damageReduction: 0, speedBonus: 0 }
   for (const item of values) {
-    const { hp, power, defense, precision, resistance } = relicBonuses(item)
-    result.hp += hp
-    result.power += power
-    result.defense += defense
-    result.precision += precision
-    result.resistance += resistance
-    result.affinity += (item.grade >= affinity.minGrade ? relicSpec(item.id).affinity ?? 0 : 0)
-      + item.pins.filter((pin) => pin === 'pin-oath').length * affinity.perOathPin
+    const bonus = relicBonuses(item)
+    for (const key of Object.keys(result) as (keyof typeof result)[]) result[key] += bonus[key]
   }
+  for (const key of equipmentRateKeys) result[key] = Math.min(balance.equipment.percentScaling[key].totalCap, result[key])
   return result
 }
 

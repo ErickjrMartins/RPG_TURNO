@@ -95,9 +95,9 @@ export function rewardExpedition(profile: Profile, attempt: Attempt, zone: ZoneI
   const spoils = expeditionSpoils(attempt, zone, first)
   const own = spoils[0]!
   let relicary = addStock(profile.relicary, own.rewards)
-  if (own.relic) relicary = addRelic(relicary, own.relic, `exp-${attempt.id}`)
-  if (zone === 'watch' && first) relicary = addRelic(relicary, 'ember-loop', 'ember-loop')
-  if (zone === 'hollow' && first) relicary = addRelic(relicary, 'hollow-loop', 'hollow-loop')
+  if (own.relic) relicary = addRelic(relicary, own.relic, `exp-${attempt.id}`, zone)
+  if (zone === 'watch' && first) relicary = addRelic(relicary, 'ember-loop', 'ember-loop', zone)
+  if (zone === 'hollow' && first) relicary = addRelic(relicary, 'hollow-loop', 'hollow-loop', zone)
   return {
     ...profile,
     pending: null,

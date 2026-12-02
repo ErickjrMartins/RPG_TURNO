@@ -2,8 +2,8 @@ import type { BalanceConfig } from './schema'
 
 // Valores da campanha atual. Null reserva um campo para uma decisão de balanceamento.
 export const balanceDefaults = {
-  schemaVersion: 2,
-  revision: '2.0.0',
+  schemaVersion: 3,
+  revision: '3.0.0',
   experience: {
     hero: { baseXp: 100, exponent: 1.8, maxLevel: 100, xpThresholds: null },
     difference: { zeroAt: 8, penaltyPerLevel: 0.12, bonusAfter: 1, bonusPerLevel: 0.05, maxBonus: 0.25 },
@@ -35,9 +35,15 @@ export const balanceDefaults = {
   equipment: {
     refinementBonuses: { hpPerRank: 2, powerPerRank: 1, ranksPerDefense: 2 },
     affinity: { minGrade: 2, perOathPin: 1 },
-    levelMultipliers: null,
-    tierMultipliers: null,
-    rarityMultipliers: null,
+    flatScaling: { levelStep: 0.06, refineBase: 1.08, maxMultiplier: 4, maxItemLevel: 100 },
+    tierMultipliers: [1, 1.14, 1.46],
+    rarityMultipliers: { Comum: 1, Incomum: 1.08, Rara: 1.18 },
+    acquisitionLevels: { ruins: 1, gate: 1, watch: 2, hollow: 2, core: 3, drowned: 3, mothvault: 3, frostpath: 4, observatory: 4, nest: 3, test: 1, craft: 2 },
+    percentScaling: {
+      criticalChance: { levelStep: 0.008, refineStep: 0.03, itemCap: 0.035, totalCap: 0.10, powerWeight: 300 },
+      damageReduction: { levelStep: 0.006, refineStep: 0.025, itemCap: 0.045, totalCap: 0.14, powerWeight: 350 },
+      speedBonus: { levelStep: 0.010, refineStep: 0.04, itemCap: 0.06, totalCap: 0.18, powerWeight: 200 },
+    },
   },
   enhancement: {
     refine: { maxRank: 10, baseAsh: 2, ichor: 1 },
@@ -48,7 +54,16 @@ export const balanceDefaults = {
     dismantleAsh: 2,
     mastery: { maxRank: 10, ashPerCurrentRank: 1 },
   },
-  crafting: { recipes: null },
+  crafting: { recipes: [
+    { id: 'forge-dawn-brooch', outputId: 'dawn-brooch', outputQuantity: 1, materials: { ash: 8, ichor: 2 }, credits: 8, successChance: null },
+    { id: 'forge-gate-insignia', outputId: 'gate-insignia', outputQuantity: 1, materials: { ash: 12, ichor: 3 }, credits: 12, successChance: null },
+    { id: 'forge-veil-edge', outputId: 'veil-edge', outputQuantity: 1, materials: { ash: 15, ichor: 3 }, credits: 14, successChance: null },
+    { id: 'forge-ash-mantle', outputId: 'ash-mantle', outputQuantity: 1, materials: { ash: 16, ichor: 4 }, credits: 16, successChance: null },
+    { id: 'forge-ember-loop', outputId: 'ember-loop', outputQuantity: 1, materials: { ash: 10, ichor: 2 }, credits: 12, successChance: null },
+    { id: 'forge-hollow-loop', outputId: 'hollow-loop', outputQuantity: 1, materials: { ash: 16, ichor: 4, 'glyph-void': 1 }, credits: 16, successChance: null },
+    { id: 'forge-veil-rosary', outputId: 'veil-rosary', outputQuantity: 1, materials: { ash: 18, ichor: 5, 'curse-core': 1 }, credits: 22, successChance: null },
+    { id: 'forge-abyss-heart', outputId: 'abyss-heart', outputQuantity: 1, materials: { ash: 22, ichor: 6, awakening: 2, 'curse-core': 1 }, credits: 28, successChance: null },
+  ] },
   loot: {
     zones: {
       watch: { rate: 0.15, marks: 2, materials: { ash: 9, ichor: 2, 'glyph-pest': 1, 'pin-life': 1, graft: 1 } },
@@ -75,7 +90,7 @@ export const balanceDefaults = {
   combatPower: { legacyRelicaryWeights: { hp: 1, power: 3, defense: 2, precision: 1, resistance: 1 }, weights: null },
   enemies: { challengeDamageMultiplier: 1.35, monsterMultiplier: null, bossMultiplier: null },
   combat: {
-    damage: { minimum: 1, defenseFactor: 0.55, ordinaryBase: 0.91, ordinarySpread: 0.18 },
+    damage: { minimum: 1, defenseFactor: 0.55, ordinaryBase: 0.91, ordinarySpread: 0.18, maxDamageReduction: 0.50 },
     critical: { baseChance: 0.10, maxChance: 0.35, precisionDivisor: 500, multiplier: 1.45 },
     resources: {
       energyCap: 100, energyInitial: 20, pestGlyphEnergy: 30, energyPerRound: 5,

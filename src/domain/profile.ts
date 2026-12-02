@@ -15,6 +15,7 @@ import { startingMageLoadout, validMageLoadout, validMageRanks, type MageLoadout
 import { isBindings, newBindings, rewardBinding, type Bindings } from './bindings'
 import { gainExperience, levelFor, migrateLegacyXp } from './experience'
 import { victoryExperience } from './experience-rewards'
+import { equipmentBlock, type GearWearer } from './equipment-scaling'
 
 export { levelFor } from './experience'
 
@@ -65,11 +66,16 @@ export function validName(name: string): boolean {
   return name.trim().length >= 2 && name.trim().length <= 24 && !/[\u0000-\u001f\u007f]/u.test(name)
 }
 
+export function heroGearWearer(hero: Hero) {
+  return { owner: 'hero' as const, classId: hero.classId, level: levelFor(hero.xp) }
+}
+
 export function attributesFor(profile: Profile) {
   const base = classes[profile.hero.classId].attributes
-  const gear = gearBonuses(profile.relicary)
+  const wearer = heroGearWearer(profile.hero)
+  const gear = gearBonuses(profile.relicary, wearer)
   const clothes = styleBonuses(profile.wardrobe)
-  const growth = levelFor(profile.hero.xp) - 1
+  const growth = wearer.level - 1
   const { heroGrowth, lineage } = balance.character
   const perLevel = heroGrowth.overrides[profile.hero.classId] ?? heroGrowth.standard
   return {
@@ -80,6 +86,9 @@ export function attributesFor(profile: Profile) {
     resistance: gear.resistance + (profile.relicary.lineage === 'void' ? lineage.voidResistance : 0),
     affinity: gear.affinity,
     speed: base.speed,
+    criticalChance: gear.criticalChance,
+    damageReduction: gear.damageReduction,
+    speedBonus: gear.speedBonus,
   }
 }
 
@@ -260,7 +269,7 @@ export function settleAttempt(profile: Profile, attempt: Attempt, result: 'victo
     completed: [...profile.completed, attempt.encounter],
     gold,
     supplies: profile.supplies + reward.supplies,
-    relicary: addStock(reward.itemId ? addRelic(profile.relicary, reward.itemId) : profile.relicary, balance.loot.fixed[attempt.encounter]),
+    relicary: addStock(reward.itemId ? addRelic(profile.relicary, reward.itemId, reward.itemId, attempt.encounter) : profile.relicary, balance.loot.fixed[attempt.encounter]),
     city: profile.city.farm.since === null ? { ...profile.city, farm: { stored: 0, since: now } } : profile.city,
   }
 }
@@ -293,9 +302,16 @@ export function equip(profile: Profile, key: string, slot?: Parameters<typeof eq
   const item = profile.relicary.relics.find((entry) => entry.key === key)
   if (!item) throw new Error('Esta relíquia está indisponível.')
   const defaultSlot = quickEquipSlot(profile.relicary, item)
-  if (!slot && profile.relicary.slots[defaultSlot] === key) return profile
   const destination = slot ?? defaultSlot
-  if (isTroop(destination) && !profile.recruits.some((entry) => entry.id === destination)) throw new Error('Recrute a tropa primeiro.')
+  let wearer: GearWearer = heroGearWearer(profile.hero)
+  if (isTroop(destination)) {
+    const recruit = profile.recruits.find((entry) => entry.id === destination)
+    if (!recruit) throw new Error('Recrute a tropa primeiro.')
+    wearer = { owner: recruit.id, level: recruit.level }
+  }
+  const blocked = equipmentBlock(item, wearer)
+  if (blocked) throw new Error(blocked)
+  if (!slot && profile.relicary.slots[defaultSlot] === key) return profile
   return { ...profile, relicary: equipRelic(profile.relicary, key, destination) }
 }
 
@@ -323,7 +339,10 @@ export function trainRecruit(profile: Profile, id: TroopId): Profile {
 export function recruitAttributes(recruit: Recruit, relicary = newRelicary()) {
   const unit = troops[recruit.id]
   const growth = recruit.level - 1
-  const gear = gearBonuses(relicary, recruit.id)
+  const gear = gearBonuses(relicary, { owner: recruit.id, level: recruit.level })
   const perLevel = balance.character.troopGrowth
-  return { hp: unit.hp + perLevel.hp * growth + gear.hp, power: unit.power + perLevel.power * growth + gear.power, defense: unit.defense + perLevel.defense * growth + gear.defense, speed: unit.speed, precision: gear.precision, resistance: gear.resistance }
+  return {
+    hp: unit.hp + perLevel.hp * growth + gear.hp, power: unit.power + perLevel.power * growth + gear.power, defense: unit.defense + perLevel.defense * growth + gear.defense,
+    speed: unit.speed, precision: gear.precision, resistance: gear.resistance, criticalChance: gear.criticalChance, damageReduction: gear.damageReduction, speedBonus: gear.speedBonus,
+  }
 }

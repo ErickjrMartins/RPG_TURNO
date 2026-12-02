@@ -1,6 +1,6 @@
 # Plano de progressão e balanceamento — Reinos da Aurora
 
-**Status** · Linha de base medida, fundação de balanceamento aprovada e curva progressiva implementada para revisão.
+**Status** · Linha de base medida, curva progressiva ativa e escalamento de equipamentos implementado para revisão.
 
 **Base analisada** · Mecânicas da `main` em `feb7516` e o cálculo exibido no HUD da prévia 0.7.0, em `a32bec8`.
 
@@ -104,3 +104,9 @@ A consolidação inicial manteve a curva linear de **100 XP por nível** do save
 - O save v10 converte XP linear preservando o nível e a fração já concluída da faixa, arredondada para baixo no novo custo. Personagens legados acima do novo teto começam no nível máximo. Perfis no teto não acumulam excedente. [Migração](../src/domain/experience.ts)
 - Missões e vitórias concedem XP na mesma gravação do progresso. Comuns, elites, chefes, conclusões de masmorra e bônus de Desafio usam diferença de nível. Missões principais, primeiras purificações, marcos da campanha e login diário têm concessão própria. O Desafio do Observatório escala inimigos e rende no mínimo 5% da faixa ao enfrentar o nível equivalente. [Recompensas de XP](../src/domain/experience-rewards.ts)
 - A bolsa permite prévia por mouse ou teclado e equipar rápido com dois cliques. O seletor de slot continua disponível nos detalhes. [Relicário](../src/ui/relicary.ts)
+
+## Etapa 4 — Escalamento de equipamentos
+
+- Os oito modelos definem categoria, slots, classes compatíveis, raridade, atributos principais, secundários e especiais, conjunto, valor de venda e vinculação. As instâncias guardam chave, tier, refino, encaixes e, nas novas recompensas, nível requerido e origem. Heróis e tropas respeitam esses requisitos ao equipar. [Catálogo](../src/content/relics.ts) · [Equipamento](../src/domain/relicary.ts)
+- O multiplicador dos atributos planos combina nível, raridade, tier e refino e para em 4×. Gemas somam depois. Os percentuais usam progressão linear e tetos separados. O Relicário, o Poder Total e o combate consomem os mesmos bônus. Os saves sem edição usam grau e refino originais. [Cálculo](../src/domain/equipment-scaling.ts) · [Balanceamento](../src/content/balance/defaults.ts)
+- A ficha exibe as receitas e os valores de referência de venda. A execução das transações de fabricação e venda segue no planejamento desses sistemas.

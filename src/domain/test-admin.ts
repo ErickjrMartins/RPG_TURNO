@@ -40,7 +40,7 @@ export function grantTestItem(profile: Profile, item: string, quantity: number):
   const [kind, id] = item.split(':', 2)
   if (kind === 'relic' && isRelicId(id)) {
     if (profile.relicary.relics.some((entry) => entry.id === id)) throw new Error('Você já tem essa relíquia.')
-    return { ...profile, relicary: addRelic(profile.relicary, id, `test-${id}`) }
+    return { ...profile, relicary: addRelic(profile.relicary, id, `test-${id}`, 'test') }
   }
   if (kind === 'stock' && isStock(id)) {
     const count = whole(quantity, 1, testLimits.material, 'Quantidade')
