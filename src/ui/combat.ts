@@ -5,7 +5,7 @@ import { regions, zone } from '../content/campaign'
 import { mageIcon } from '../content/mage'
 import { isZone } from '../domain/campaign'
 import { relicSpec, stock, type StockId } from '../content/relics'
-import { classes, heroArt } from '../content/classes'
+import { classes } from '../content/classes'
 import { abyssRounds, areaTargets, availableTargets, initiative, juraCost, shieldOf, skillBlocked, skillUsesMacula, type Battle, type Unit } from '../domain/battle'
 import { type Profile } from '../domain/profile'
 import { arenaCamera, arenaHeight, arenaWidth, pointFor } from '../game/layout'
@@ -99,11 +99,6 @@ export function battleView(display: BattleDisplay) {
   const body = `
       <div class="combat-columns">
         <section class="panel command-panel" aria-label="Comandos de combate">
-          <div class="hero-vitals">
-            <img src="${heroArt(profile.hero.classId, profile.hero.presentation)}" alt="">
-            <div><div class="vital-stats"><strong>${safe(hero.name)}</strong><span>Vida ${hero.hp}/${hero.maxHp}${shieldOf(hero) ? ` · Escudo ${shieldOf(hero)}` : ''}</span></div>
-            ${healthBar(hero, shieldOf(hero))}</div>
-          </div>
           <div class="command-heading">
             <h2>${canAct ? 'Sua vez' : paused ? 'Em pausa' : saving ? 'Salvando resultado' : arriving ? 'Entrada em cena' : 'Resolução'}</h2>
             <div class="energy" style="--energy:${battle.energy * 100 / resources.energyCap}%"><span>${ownClass.resource}</span><strong>${battle.energy} / ${resources.energyCap}</strong></div>

@@ -13,6 +13,7 @@ import '@fontsource-variable/cinzel'
 import '@fontsource-variable/dm-sans'
 import './style.css'
 import './ui/boss-hud.css'
+import './ui/player-hud.css'
 import { skillsByClass, type EncounterId } from './content/adventure'
 import { classes, classIds, type ClassId, type Presentation } from './content/classes'
 import { styleSlotsIds, type StyleSlot } from './content/wardrobe'
@@ -30,6 +31,7 @@ import type { ArenaScene } from './game/stage'
 import { SaveRepository } from './persistence/save'
 import { battleView, resultView } from './ui/combat'
 import { BossHud } from './ui/boss-hud'
+import { PlayerHud } from './ui/player-hud'
 import { eventsView, wardrobeView } from './ui/events'
 import { missionsView } from './ui/campaign'
 import { campView, updateCityView } from './ui/city'
@@ -55,9 +57,10 @@ root.innerHTML = `
         </div>
       </div>
     </header>
+    <div class="view-width player-hud-slot" data-player-hud hidden></div>
     <main id="view" aria-busy="true"><p class="loading">Carregando Reinos da Aurora…</p></main>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.6.6</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.7.0</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!
@@ -86,6 +89,7 @@ let error = ''
 let busy = false
 let battle: Battle | undefined
 const bossHud = new BossHud()
+const playerHud = new PlayerHud(root.querySelector('[data-player-hud]')!)
 let selected = ''
 let overcharge = false
 let history: string[] = []
@@ -190,6 +194,8 @@ function render(focusHeading = false, events: readonly BattleEvent[] = []): void
   const active = document.activeElement instanceof HTMLElement && view.contains(document.activeElement) ? document.activeElement : null
   stageStorage.append(stageHost)
   view.setAttribute('aria-busy', String(busy))
+  const combatant = screen === 'battle' ? battle?.units.find(({ id }) => id === 'hero') : undefined
+  playerHud.paint(screen === 'title' || screen === 'create' ? null : profile, combatant)
   if (screen === 'create') {
     view.innerHTML = createView(draft, error, busy)
     const portrait = view.querySelector<HTMLElement>('.character-portrait')
