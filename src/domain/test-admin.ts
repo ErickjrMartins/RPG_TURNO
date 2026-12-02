@@ -1,6 +1,7 @@
 import { maxBuildingLevel } from '../content/city'
+import { levelFor, xpAtLevel } from './experience'
 import { validMageRanks } from './mage'
-import { levelFor, xpPerLevel, type Profile } from './profile'
+import type { Profile } from './profile'
 import { addRelic, addStock, isRelicId, isStock } from './relicary'
 import { isAppearance, unlockAppearance } from './wardrobe'
 
@@ -23,7 +24,7 @@ interface TestProgress {
 export function setTestProgress(profile: Profile, changes: TestProgress): Profile {
   const currentLevel = levelFor(profile.hero.xp)
   const level = whole(changes.level, 1, Math.max(testLimits.hero, currentLevel), 'Nível do herói')
-  const xp = level === currentLevel ? profile.hero.xp : (level - 1) * xpPerLevel
+  const xp = level === currentLevel ? profile.hero.xp : xpAtLevel(level)
   const gold = whole(changes.gold, 0, Math.max(testLimits.balance, profile.gold), 'Créditos')
   const supplies = whole(changes.supplies, 0, Math.max(testLimits.balance, profile.supplies), 'Provisões')
   if (!validMageRanks(profile.mageRanks, xp, profile.hero.classId === 'mage')) {

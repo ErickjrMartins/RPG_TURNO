@@ -1,7 +1,8 @@
 import { assetUrl } from '../assets'
 import { heroArt } from '../content/classes'
 import type { Unit } from '../domain/battle'
-import { attributesFor, levelFor, xpPerLevel, type Profile } from '../domain/profile'
+import { experienceFor } from '../domain/experience'
+import { attributesFor, type Profile } from '../domain/profile'
 
 const number = new Intl.NumberFormat('pt-BR')
 const percentage = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 })
@@ -54,15 +55,15 @@ export class PlayerHud {
       this.portrait.src = portrait
       this.frame.dataset.hero = `${classId}-${presentation}`
     }
-    const level = levelFor(xp)
+    const experience = experienceFor(xp)
     const attributes = attributesFor(profile)
     const maxHp = combatant?.maxHp ?? attributes.hp
     const hp = combatant?.hp ?? maxHp
     this.name.textContent = name
-    this.level.textContent = number.format(level)
+    this.level.textContent = number.format(experience.level)
     this.power.textContent = number.format(combatant?.power ?? attributes.power)
     this.paintGauge(this.life, hp, maxHp)
-    this.paintGauge(this.xp, xp % xpPerLevel, xpPerLevel, true)
+    this.paintGauge(this.xp, experience.current, experience.required, true)
   }
 
   private paintGauge(gauge: HTMLElement, value: number, maximum: number, withPercent = false): void {

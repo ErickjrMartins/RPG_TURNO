@@ -274,6 +274,7 @@ async function testCampaign(browser, setup) {
     await page.reload()
     await page.getByRole('button', { name: 'Continuar' }).click()
     await page.getByText('Nível 2 · 140 XP', { exact: false }).waitFor()
+    assert.equal(await xpGauge.getAttribute('aria-valuetext'), '40 / 100 (40%)')
     assert.equal(await page.getByRole('button', { name: 'Ir ao Bloqueio' }).count(), 0)
     assert.equal(await page.locator('[data-balance=gold]').textContent(), '94')
     await verifyAbyss(page, isMobile, heavy)

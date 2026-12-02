@@ -1,6 +1,6 @@
 # Plano de progressão e balanceamento — Reinos da Aurora
 
-**Status** · Linha de base medida. Fundação de balanceamento entregue para revisão.
+**Status** · Linha de base medida, fundação de balanceamento aprovada e consolidação de XP entregue para revisão.
 
 **Base analisada** · Mecânicas da `main` em `feb7516` e o cálculo exibido no HUD da prévia 0.7.0, em `a32bec8`.
 
@@ -18,7 +18,7 @@ A estrutura proposta é **expedição → saque → escolha de equipamento ou me
 | Tropas e vínculos | Tropas treinam até o nível do Quartel, com custo de `8 × nível atual` em créditos e `2 × nível atual` em provisões. Ganham **+10 Vida, +3 Poder, +1 Defesa** por avanço, além do equipamento. O vínculo ativo recebe **24 XP por vitória de campanha**, sobe a cada **30 XP** até o nível 5 e ganha **+7 Vida, +2 Poder, +1 Defesa** por nível acima do primeiro. |
 | Progressão de habilidades | O Canalizador tem árvore, pré-requisitos e seleção de habilidades e passivas. Seu orçamento é `2 + 2 × floor(XP / 100)` menos os pontos investidos. As classes compartilham Maestria por habilidade e os sistemas de Glifos, Linhagens e Abismos. |
 
-**A desenvolver.** Curva calibrada por capítulo, pontos de chegada para builds iniciais e veteranas, uma fonte de verdade para os limites de XP e uma regra explícita para preservar o nível e o progresso dos saves se a curva mudar. Hoje o divisor de XP também aparece na árvore do Canalizador. Vanguarda e Atirador têm Maestria e habilidades próprias, com árvore específica reservada para avaliação posterior. [Classes](../src/content/classes.ts) · [Perfil](../src/domain/profile.ts) · [Canalizador](../src/domain/mage.ts) · [Vínculos](../src/domain/bindings.ts) · [Indumentárias](../src/domain/wardrobe.ts) · [HUD 0.7.0](https://github.com/ErickjrMartins/RPG_TURNO/blob/a32bec8d61d4e87fdbd8dbee7a7c108b0e387a31/src/ui/player-hud.ts)
+**A desenvolver.** Curva calibrada por capítulo, pontos de chegada para builds iniciais e veteranas e uma regra explícita para preservar o nível e o progresso dos saves se a curva mudar. Vanguarda e Atirador têm Maestria e habilidades próprias, com árvore específica reservada para avaliação posterior. [Classes](../src/content/classes.ts) · [Perfil](../src/domain/profile.ts) · [Canalizador](../src/domain/mage.ts) · [Vínculos](../src/domain/bindings.ts) · [Indumentárias](../src/domain/wardrobe.ts) · [HUD](../src/ui/player-hud.ts)
 
 ### Equipamentos, inventário, Poder Total e Ferreiro
 
@@ -91,3 +91,9 @@ A configuração ativa é uma cópia validada e imutável de `balanceDefaults`. 
 **Validação.** Os 80 testes, lint, build e campanha no Chromium desktop e móvel, incluindo offline, passaram. Os 960 registros completos da linha de base coincidiram antes e depois. [Linha de base](RPG_PROGRESSION_BASELINE.md) · [Testes de configuração](../tests/balance-config.test.ts)
 
 **Próxima etapa proposta.** Consolidar o cálculo de nível, faixa de XP e pontos do Canalizador, com casos de save antigo e limiares de nível. Curvas, limites, pesos definitivos, receitas e ajustes quantitativos ficam para suas etapas de revisão. [Registro da fase e arquivos](DEVELOPMENT_LOG.md)
+
+## Fase 2 — Nível e XP
+
+`domain/experience` concentra a conversão de XP total em nível, o limiar de entrada de cada nível e a faixa exibida no HUD. O Perfil mantém o contrato `levelFor` e usa o nível para derivar atributos. O Canalizador usa esse nível para calcular e validar seu orçamento de pontos. O painel de testes mantém o XP parcial quando o nível fica igual e usa o limiar ao mudar de nível. [Domínio de XP](../src/domain/experience.ts) · [HUD](../src/ui/player-hud.ts)
+
+A curva ativa segue linear em **100 XP por nível**. O save v9 guarda XP total e o leitor continua aceitando versões anteriores já suportadas. Testes cobrem os limiares e saltos de nível, as vitórias de 60 e 80 XP, os pontos investidos e a retomada. A futura curva por capítulo requer metas e uma regra de migração aprovadas em entrega própria. [Testes de XP](../tests/experience.test.ts) · [Registro da fase](DEVELOPMENT_LOG.md)
