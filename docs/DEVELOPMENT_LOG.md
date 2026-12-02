@@ -1,5 +1,11 @@
 # Registro de desenvolvimento
 
+## Correção · Poder total do HUD · 0.7.2
+
+- O HUD passou a usar a mesma fórmula do Índice de Calamidade do Relicário, agora em `src/domain/combat-power.ts`. Equipar ou refinar peças recalcula o número a partir dos atributos permanentes do herói.
+- O jogo preserva os cálculos de dano, os pesos do Índice de Calamidade e o formato de save. A calibração de novos pesos segue no plano de progressão.
+- Os 89 testes, o lint e a build passaram. No Chromium, equipar o Broche aumentou o Poder total em 13 mesmo após recarregar, e encaixar o Prego de Defesa acrescentou 6 ao HUD e ao Relicário. Os 960 registros da linha de base coincidiram com a Fase 2.
+
 ## Fase 2 · Nível e XP · 0.7.1
 
 - `src/domain/experience.ts` concentra nível, XP inicial do nível e faixa atual. Perfil, Canalizador, painel de testes e HUD usam essas consultas.

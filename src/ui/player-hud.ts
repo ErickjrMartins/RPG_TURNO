@@ -1,6 +1,7 @@
 import { assetUrl } from '../assets'
 import { heroArt } from '../content/classes'
 import type { Unit } from '../domain/battle'
+import { combatPowerFor } from '../domain/combat-power'
 import { experienceFor } from '../domain/experience'
 import { attributesFor, type Profile } from '../domain/profile'
 
@@ -35,7 +36,7 @@ export class PlayerHud {
         ${gauge('life', 'Vida', 'Vida do personagem')}
         ${gauge('xp', 'XP', 'Experiência do personagem')}
       </div>
-      <dl class="player-power"><dt>Poder</dt><dd data-power></dd></dl>
+      <dl class="player-power"><dt>Poder total</dt><dd data-power></dd></dl>
     </section>`
     this.frame = host.querySelector('.player-hud')!
     this.portrait = host.querySelector('[data-portrait]')!
@@ -46,7 +47,7 @@ export class PlayerHud {
     this.xp = host.querySelector('[data-gauge="xp"]')!
   }
 
-  paint(profile: Profile | null, combatant?: Pick<Unit, 'hp' | 'maxHp' | 'power'>): void {
+  paint(profile: Profile | null, combatant?: Pick<Unit, 'hp' | 'maxHp'>): void {
     this.host.hidden = !profile
     if (!profile) return
     const { name, classId, presentation, xp } = profile.hero
@@ -61,7 +62,7 @@ export class PlayerHud {
     const hp = combatant?.hp ?? maxHp
     this.name.textContent = name
     this.level.textContent = number.format(experience.level)
-    this.power.textContent = number.format(combatant?.power ?? attributes.power)
+    this.power.textContent = number.format(combatPowerFor(attributes))
     this.paintGauge(this.life, hp, maxHp)
     this.paintGauge(this.xp, experience.current, experience.required, true)
   }

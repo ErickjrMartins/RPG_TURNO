@@ -30,7 +30,7 @@ Na criação, os retratos das três classes reproduzem os vídeos de seleção c
 
 ### Ficha do personagem
 
-O painel no canto superior esquerdo acompanha o herói nas telas da campanha com o nome escolhido, retrato, nível, Vida, XP e Poder. Na arena, a Vida reflete o estado do turno. Fora do combate, a barra exibe a Vida máxima disponível. O XP mede o progresso até o próximo nível, e o Poder mostra o atributo de combate com os bônus da ficha.
+O painel no canto superior esquerdo acompanha o herói nas telas da campanha com o nome escolhido, retrato, nível, Vida, XP e Poder total. Na arena, a Vida reflete o estado do turno. Fora do combate, a barra exibe a Vida máxima disponível. O XP mede o progresso até o próximo nível. O Poder total usa o Índice de Calamidade do Relicário sobre os atributos permanentes da ficha, incluindo os bônus das peças equipadas. A fórmula atual é Vida máxima + 3 × Ataque + 2 × Defesa + Precisão + Resistência.
 
 ### Combate em formação
 
