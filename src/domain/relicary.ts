@@ -98,6 +98,11 @@ export function equipped(relicary: Relicary, key: string): boolean {
   return Object.values(relicary.slots).includes(key) || Object.values(relicary.troopGear).includes(key)
 }
 
+export function quickEquipSlot(relicary: Relicary, item: Relic): GearSlot {
+  const slots = relicSpec(item.id).slots
+  return slots.find((id) => relicary.slots[id] === item.key) ?? slots.find((id) => !relicary.slots[id]) ?? slots[0]!
+}
+
 function editRelic(relicary: Relicary, key: string, change: (item: Relic) => Relic): Relicary {
   return { ...relicary, relics: relicary.relics.map((entry) => entry.key === key ? change(entry) : entry) }
 }

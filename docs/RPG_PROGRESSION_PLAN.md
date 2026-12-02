@@ -1,6 +1,6 @@
 # Plano de progressão e balanceamento — Reinos da Aurora
 
-**Status** · Linha de base medida, fundação de balanceamento aprovada e consolidação de XP entregue para revisão.
+**Status** · Linha de base medida, fundação de balanceamento aprovada e curva progressiva implementada para revisão.
 
 **Base analisada** · Mecânicas da `main` em `feb7516` e o cálculo exibido no HUD da prévia 0.7.0, em `a32bec8`.
 
@@ -96,4 +96,11 @@ A configuração ativa é uma cópia validada e imutável de `balanceDefaults`. 
 
 `domain/experience` concentra a conversão de XP total em nível, o limiar de entrada de cada nível e a faixa exibida no HUD. O Perfil mantém o contrato `levelFor` e usa o nível para derivar atributos. O Canalizador usa esse nível para calcular e validar seu orçamento de pontos. O painel de testes mantém o XP parcial quando o nível fica igual e usa o limiar ao mudar de nível. [Domínio de XP](../src/domain/experience.ts) · [HUD](../src/ui/player-hud.ts)
 
-A curva ativa segue linear em **100 XP por nível**. O save v9 guarda XP total e o leitor continua aceitando versões anteriores já suportadas. Testes cobrem os limiares e saltos de nível, as vitórias de 60 e 80 XP, os pontos investidos e a retomada. A futura curva por capítulo requer metas e uma regra de migração aprovadas em entrega própria. [Testes de XP](../tests/experience.test.ts) · [Registro da fase](DEVELOPMENT_LOG.md)
+A consolidação inicial manteve a curva linear de **100 XP por nível** do save v9. [Testes de XP](../tests/experience.test.ts) · [Registro da fase](DEVELOPMENT_LOG.md)
+
+## Etapa 3 — Curva progressiva e bolsa
+
+- A revisão `2.0.0` de `BalanceConfig` define os coeficientes, o teto de nível, as recompensas por fonte e os multiplicadores de diferença de nível. Os limiares acumulados permitem carregar o excedente e resolver vários avanços de uma vez. [BalanceConfig](../src/content/balance/defaults.ts)
+- O save v10 converte XP linear preservando o nível e a fração já concluída da faixa, arredondada para baixo no novo custo. Personagens legados acima do novo teto começam no nível máximo. Perfis no teto não acumulam excedente. [Migração](../src/domain/experience.ts)
+- Missões e vitórias concedem XP na mesma gravação do progresso. Comuns, elites, chefes, conclusões de masmorra e bônus de Desafio usam diferença de nível. Missões principais, primeiras purificações, marcos da campanha e login diário têm concessão própria. O Desafio do Observatório escala inimigos e rende no mínimo 5% da faixa ao enfrentar o nível equivalente. [Recompensas de XP](../src/domain/experience-rewards.ts)
+- A bolsa permite prévia por mouse ou teclado e equipar rápido com dois cliques. O seletor de slot continua disponível nos detalhes. [Relicário](../src/ui/relicary.ts)

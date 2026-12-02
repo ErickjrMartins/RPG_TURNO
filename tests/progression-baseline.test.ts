@@ -151,7 +151,7 @@ it('confere as recompensas da campanha com os fixtures atuais', () => {
   const fixtures = {
     ruins: { xp: 60, credits: 60, supplies: 5, materials: { ash: 12, ichor: 3, graft: 1, 'pin-power': 1 }, relics: ['dawn-brooch'] },
     gate: { xp: 80, credits: 85, supplies: 3, materials: { ash: 18, ichor: 6, 'curse-core': 1, 'pin-guard': 1 }, relics: ['gate-insignia'] },
-    watch: { xp: 40, credits: 22, supplies: 2, materials: { ash: 9, ichor: 5, marks: 2, 'curse-core': 1, 'glyph-pest': 1, 'pin-life': 1, graft: 1, 'profaned-thread': 2 }, relics: ['veil-edge', 'ember-loop'] },
+    watch: { xp: 122, credits: 22, supplies: 2, materials: { ash: 9, ichor: 5, marks: 2, 'curse-core': 1, 'glyph-pest': 1, 'pin-life': 1, graft: 1, 'profaned-thread': 2 }, relics: ['veil-edge', 'ember-loop'] },
   }
   for (const { outcome, encounter, reward } of measure()) {
     if (outcome === 'victory') expect(reward).toMatchObject(fixtures[encounter])

@@ -64,12 +64,13 @@ export class PlayerHud {
     this.level.textContent = number.format(experience.level)
     this.power.textContent = number.format(combatPowerFor(attributes))
     this.paintGauge(this.life, hp, maxHp)
-    this.paintGauge(this.xp, experience.current, experience.required, true)
+    if (experience.atMax) this.paintGauge(this.xp, 1, 1, false, 'Nível máximo')
+    else this.paintGauge(this.xp, experience.current, experience.required, true)
   }
 
-  private paintGauge(gauge: HTMLElement, value: number, maximum: number, withPercent = false): void {
+  private paintGauge(gauge: HTMLElement, value: number, maximum: number, withPercent = false, label?: string): void {
     const fraction = Math.min(1, Math.max(0, value / maximum))
-    const text = `${number.format(value)} / ${number.format(maximum)}${withPercent ? ` (${percentage.format(fraction)})` : ''}`
+    const text = label ?? `${number.format(value)} / ${number.format(maximum)}${withPercent ? ` (${percentage.format(fraction)})` : ''}`
     gauge.style.setProperty('--fill-ratio', String(fraction))
     gauge.setAttribute('aria-valuemin', '0')
     gauge.setAttribute('aria-valuemax', String(maximum))

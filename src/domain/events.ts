@@ -2,6 +2,7 @@ import { balance } from '../content/balance'
 import { coutureCost, loginRewards, packs, rechargeGoals, seasonCost, spinCost, spinPity, spinRate, threadCost, type PackId } from '../content/events'
 import { appearance, type AppearanceId } from '../content/wardrobe'
 import type { Profile } from './profile'
+import { gainExperience } from './experience'
 import { addStock } from './relicary'
 import { unlockAppearance } from './wardrobe'
 
@@ -56,6 +57,7 @@ export function claimLogin(profile: Profile, now: number): Profile {
   if (profile.pending || events.day === 0 || events.signIns.includes(events.day)) throw new Error('Recompensa de hoje já resgatada ou indisponível.')
   return {
     ...profile, events: { ...events, signIns: [...events.signIns, events.day] },
+    hero: { ...profile.hero, xp: gainExperience(profile.hero.xp, balance.experience.rewards.dailyEvent) },
     relicary: addStock(profile.relicary, loginRewards[events.day - 1]!),
     wardrobe: events.day === 7 ? unlockAppearance(profile.wardrobe, 'watch-aura') : profile.wardrobe,
   }

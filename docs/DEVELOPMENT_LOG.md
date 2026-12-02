@@ -1,5 +1,11 @@
 # Registro de desenvolvimento
 
+## Curva progressiva de XP e bolsa · 0.8.0
+
+- O nível usa `floor(100 × nível atual^1,8)` por avanço, com teto inicial 100, bônus e penalidades de nível e recompensa efetiva exibida na vitória. O save v10 preserva nível e progresso proporcional dos saves lineares dentro do novo teto.
+- XP é creditado por vitórias sobre inimigos comuns, elites e chefes e por missões, campanha, expedições, evento diário e desafios. O Desafio do Observatório escala as lutas avançadas. Os 960 registros da campanha inicial preservaram as ações, os resultados e os demais prêmios. O XP mudou nas 384 vitórias de expedição da amostra.
+- A bolsa ganhou prévia em hover e foco, e clique duplo para equipar no slot compatível. A preparação pelo painel de detalhes continua disponível no toque.
+
 ## Ícones do inventário completo · 0.7.4
 
 - Três relíquias e 18 tipos de estoque receberam arte própria. O Relicário reaproveita o mesmo ícone na grade, nos detalhes e, para relíquias equipadas, nos slots do herói.

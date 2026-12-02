@@ -20,6 +20,6 @@ it('desbloqueia os dois mapas em sequência e carrega quatro espécies originais
     profile = settleAttempt(active, active.pending!, 'victory')
   }
   expect(discovered).toEqual(new Set(['rootbound', 'moth', 'frostcat', 'glacier']))
-  expect(profile.hero.xp).toBe(350)
+  expect(profile.hero.xp).toBe(1312)
   expect(profile.campaign.zones.observatory?.clears).toBe(1)
 })

@@ -1,11 +1,11 @@
 import { maxBuildingLevel } from '../content/city'
-import { levelFor, xpAtLevel } from './experience'
+import { levelFor, maxHeroLevel, xpAtLevel } from './experience'
 import { validMageRanks } from './mage'
 import type { Profile } from './profile'
 import { addRelic, addStock, isRelicId, isStock } from './relicary'
 import { isAppearance, unlockAppearance } from './wardrobe'
 
-export const testLimits = { hero: 100, balance: 100_000_000, material: 9999 }
+export const testLimits = { hero: maxHeroLevel, balance: 100_000_000, material: 9999 }
 
 function whole(value: number, min: number, max: number, label: string): number {
   if (!Number.isSafeInteger(value) || value < min || value > max) {
