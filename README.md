@@ -47,7 +47,7 @@ npm run test:portrait
 npm run test:offline
 ```
 
-Se o Chromium já estiver instalado, indique seu executável com `AURORA_CHROMIUM_PATH`. Para testar outro endereço, use `AURORA_URL`. A suíte verifica as três classes, Abismos em formação completa, a cidade, expedições, Relicário, eventos e retomada. A jornada do Atirador usa toque em uma viewport de 390 px, offline após o cache inicial. `test:archer` verifica o Disparo, a subida e a queda das flechas da Rajada Dupla, a Vida no impacto e os controles de apresentação nas duas aparências.
+Se o Chromium já estiver instalado, indique seu executável com `AURORA_CHROMIUM_PATH`. Para testar outro endereço, use `AURORA_URL`. A suíte verifica as três classes, Abismos em formação completa, a cidade, expedições, Relicário, eventos e retomada. A jornada do Atirador usa toque em uma viewport de 390 px, offline após o cache inicial. `test:archer` verifica trajetórias, sons e dano das flechas, a alternância das duas trilhas, a pausa e o áudio offline.
 
 `test:strike` verifica a corrida do Vanguarda, a Vida no impacto, o arco de fogo e a volta à formação nas duas aparências, em desktop e celular. A pausa e o pulo de efeitos também entram no teste.
 
@@ -60,6 +60,7 @@ A build em `dist/` pode ser servida por um host estático em HTTPS. A abertura c
 - `src/game/` usa Phaser 3 para sprites e efeitos. A interface HTML dá suporte a teclado e toque.
 - `src/persistence/` usa IndexedDB com revisão transacional, migração e cópia da última gravação íntegra.
 - `public/assets/` contém arte original provisória, otimizada em WebP. Os avisos de licença do Phaser e das fontes Cinzel e DM Sans ficam em `public/licenses/`.
+- Os créditos das gravações de guitarra, baixo e bateria usadas nas trilhas ficam em `public/licenses/aurora-audio.txt`.
 
 `GAME_DESIGN.md` registra as decisões atuais, `TECHNICAL_DESIGN.md` descreve a arquitetura planejada e `TASKS.md` acompanha os marcos.
 

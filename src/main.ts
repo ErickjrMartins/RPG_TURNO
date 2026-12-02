@@ -60,7 +60,7 @@ root.innerHTML = `
     <div class="view-width player-hud-slot" data-player-hud hidden></div>
     <main id="view" aria-busy="true"><p class="loading">Carregando Reinos da Aurora…</p></main>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.7.4</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.7.5</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!
@@ -183,7 +183,18 @@ function arrivalActive(): boolean {
   return !skip && !reducedMotion.matches && (stageLoading || !!arena?.entering)
 }
 
+function syncBattleMusic(): void {
+  const attempt = screen === 'battle' && battle && battle.phase !== 'victory' && battle.phase !== 'defeat'
+    ? battle.attempt : null
+  const track = !attempt ? null : attempt.encounter === 'ruins' ? 0
+    : attempt.encounter === 'gate' ? 1 : attempt.id % 2 === 0 ? 1 : 0
+  audio.setBattleMusic(track, paused || document.hidden)
+}
+
+document.addEventListener('visibilitychange', syncBattleMusic)
+
 function render(focusHeading = false, events: readonly BattleEvent[] = []): void {
+  syncBattleMusic()
   if (walkingMap && screen !== walkingMap) {
     mapWalk.stop()
     walkingMap = undefined
@@ -432,7 +443,9 @@ function record(events: readonly BattleEvent[]): void {
   const spell = battle?.classId === 'mage' && events.find((event) => event.actor === 'hero' && event.spell)?.spell
   const cue = spell ? mageCues[spell] : undefined
   const warriorMove = events.find((event) => event.actor === 'hero' && event.kind === 'action' && (event.spell === 'strike' || event.spell === 'charge'))?.spell
+  const archerMove = events.some((event) => event.actor === 'hero' && event.kind === 'action' && (event.spell === 'shot' || event.spell === 'barrage'))
   if (warriorMove) audio.play(warriorMove === 'charge' ? 'warrior-blast' : 'warrior-strike')
+  else if (archerMove) audio.play('archer-impact', speed)
   else if (cue) audio.play(cue)
   else if (events.some((event) => event.kind === 'heal')) audio.play('heal')
   else if (events.some((event) => event.kind === 'damage')) audio.play('hit')
@@ -503,7 +516,7 @@ function act(targetId: string): void {
           attackFinishing = false
           schedule()
         } : undefined,
-        playCue: (cue) => audio.play(cue),
+        playCue: (cue) => audio.play(cue, cue.startsWith('archer-') ? speed : 1),
       })) {
         attackImpact = impact
         attackFinishing = finishBeforeNextAction
@@ -628,6 +641,7 @@ root.addEventListener('click', (event) => {
     renderAudio()
     return
   }
+  audio.resumeBattleMusic()
   if (busy) return
   error = ''
   if (action && relicAction(action, value)) return
