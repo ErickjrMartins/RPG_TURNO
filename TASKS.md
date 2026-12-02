@@ -1,6 +1,13 @@
 # TASKS — Reinos da Aurora
 
-> Versão 0.6.6. Marque [x] após implementar e verificar no repositório.
+> Versão 0.6.7. Marque [x] após implementar e verificar no repositório.
+
+## Seleção da Canalizadora e áudio de combate
+
+- [x] Refazer a seleção animada e estática da Canalizadora em 720 px, recompondo as botas e mantendo margem para o corpo e o cajado.
+- [x] Fazer a Atiradora aguardar virada para a direita e preservar o disparo na mesma direção.
+- [x] Sincronizar os sons de carga, soltura e voo das flechas com as animações de Disparo e Rajada Dupla.
+- [x] Alternar gravações de pisadas em pedra na caminhada local, nas entradas da arena e na Investida.
 
 ## Caminhada e orientação dos heróis
 

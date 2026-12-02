@@ -105,6 +105,7 @@ try {
               assert(frame.edgeWidth <= 56, 'O topo da cabeça e os pés terminam com contornos naturais')
             }
             if (hero === 'Canalizador' && form === 'Feminina') {
+              assert(frame.padding >= 32 && frame.edgeWidth <= 60, 'A Canalizadora tem margem e uma silhueta completa')
               assert(frame.olivePixels < 180, `Contorno da Canalizadora com ${frame.olivePixels} pixels oliva`)
             }
             if (hero === 'Vanguarda' && form === 'Masculina') {

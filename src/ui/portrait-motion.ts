@@ -9,8 +9,8 @@ const filmedFrameMs = 125
 
 async function filmedPortrait(classId: ClassId, form: Presentation) {
   const sheet = new Image()
-  const refined = (classId === 'mage' && form === 'feminine') || (classId === 'warrior' && form === 'masculine')
-  const suffix = refined ? 'refined' : 'hd'
+  const suffix = classId === 'mage' && form === 'feminine' ? 'full'
+    : classId === 'warrior' && form === 'masculine' ? 'refined' : 'hd'
   sheet.src = combatantArt(`${classId}-selection-${form}-${suffix}`)
   await sheet.decode()
   return sheet

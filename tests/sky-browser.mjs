@@ -25,6 +25,15 @@ try {
       reducedMotion: 'no-preference' })
     try {
       const page = await context.newPage()
+      await page.addInitScript(() => {
+        window.mapSteps = []
+        const play = HTMLMediaElement.prototype.play
+        HTMLMediaElement.prototype.play = function () {
+          const sample = this.src.match(/warrior-step(?:-alt|-third)?\.mp3$/)?.[0]
+          if (sample) window.mapSteps.push(sample)
+          return play.call(this)
+        }
+      })
       const errors = []
       page.on('pageerror', (cause) => errors.push(cause.message))
       page.on('response', (response) => { if (response.status() >= 400) errors.push(response.url()) })
@@ -45,8 +54,10 @@ try {
       const waitX = (expected) => page.waitForFunction((x) =>
         Math.abs(parseFloat(document.querySelector('.sky-hero').style.left) - x) < 0.001, expected)
       const initial = await getX()
+      await page.evaluate(() => { window.mapSteps.length = 0 })
       await page.keyboard.press('d')
       await waitX(initial + 4)
+      assert.equal(await page.evaluate(() => window.mapSteps.length), 1, 'Um toque de tecla soa um passo ao iniciar')
       const walking = await getX()
       const step = page.getByRole('button', { name: 'Passo de Fenda' })
       await step.click()
@@ -80,6 +91,10 @@ try {
         const avatar = document.querySelector('.sky-hero')
         return avatar.style.left === '28%' && avatar.style.top === '48%' && !avatar.classList.contains('map-walking')
       })
+      const steps = await page.evaluate(() => window.mapSteps)
+      assert(new Set(steps).size >= 2, 'O percurso alterna amostras dos passos')
+      await page.waitForTimeout(500)
+      assert.deepEqual(await page.evaluate(() => window.mapSteps), steps, 'O som dos passos cessa ao chegar')
       const size = await ground.evaluate((node) => ({ width: node.clientWidth, height: node.clientHeight }))
       const chooseGround = (x, y) => {
         const point = { position: { x: size.width * x, y: size.height * y } }

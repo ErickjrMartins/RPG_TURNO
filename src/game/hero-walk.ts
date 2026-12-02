@@ -6,5 +6,5 @@ export const walkTexture = (art: string) => `walk-${art}`
 export const walkArt = (classId: ClassId, form: Presentation) => combatantArt(walkTexture(`${classId}-${form}`))
 
 export function heroRestFacesLeft(classId: ClassId, form: Presentation): boolean {
-  return classId === 'warrior' && form === 'feminine'
+  return form === 'feminine' && (classId === 'warrior' || classId === 'archer')
 }

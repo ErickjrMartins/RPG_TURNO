@@ -60,6 +60,7 @@ A build em `dist/` pode ser servida por um host estático em HTTPS. A abertura c
 - `src/game/` usa Phaser 3 para sprites e efeitos. A interface HTML dá suporte a teclado e toque.
 - `src/persistence/` usa IndexedDB com revisão transacional, migração e cópia da última gravação íntegra.
 - `public/assets/` contém arte original provisória, otimizada em WebP. Os avisos de licença do Phaser e das fontes Cinzel e DM Sans ficam em `public/licenses/`.
+- As três amostras de passos em pedra foram adaptadas de gravações de Fantozzi sob CC0. [Fantozzi’s Footsteps no OpenGameArt](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone)
 
 `GAME_DESIGN.md` registra as decisões atuais, `TECHNICAL_DESIGN.md` descreve a arquitetura planejada e `TASKS.md` acompanha os marcos.
 

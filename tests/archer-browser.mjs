@@ -1,11 +1,27 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
+import { showsMirroredRestPose } from './arena-facing.mjs'
 
 const url = process.env.AURORA_URL ?? 'http://localhost:4183/'
 const browser = await chromium.launch({ executablePath: process.env.AURORA_CHROMIUM_PATH })
 const forms = [['Masculina', 'Ari'], ['Feminina', 'Liora']]
 
 async function enterBattle(page, presentation, name) {
+  await page.addInitScript(() => {
+    window.archerSounds = []
+    const play = HTMLMediaElement.prototype.play
+    HTMLMediaElement.prototype.play = function () {
+      const name = this.src.match(/archer-(charge|flight|flight-fall)\.mp3$/)?.[1]
+      if (name) {
+        const sound = { name, rate: this.playbackRate, playing: false }
+        window.archerSounds.push(sound)
+        const playback = play.call(this)
+        void playback.then(() => { sound.playing = true }, () => {})
+        return playback
+      }
+      return play.call(this)
+    }
+  })
   await page.goto(url)
   await page.getByRole('button', { name: 'Novo jogo' }).click()
   await page.getByRole('button', { name: 'Atirador', exact: true }).click()
@@ -26,6 +42,12 @@ async function verifyAttacks(presentation, name) {
   page.on('pageerror', (error) => errors.push(error.message))
   try {
     await enterBattle(page, presentation, name)
+    if (mobile) {
+      const skip = page.getByRole('button', { name: 'Pular efeitos' })
+      await skip.click()
+      assert(await showsMirroredRestPose(page, 'archer'), 'A Atiradora repousa olhando para os adversários')
+      await skip.click()
+    }
 
     const enemy = page.getByRole('meter', { name: 'Vida de Rastejante de Concreto' })
     const before = Number(await enemy.getAttribute('aria-valuenow'))
@@ -36,6 +58,7 @@ async function verifyAttacks(presentation, name) {
     await page.getByRole('heading', { name: 'Em pausa' }).waitFor()
     assert.equal(await page.locator('.target').count(), 0)
     assert.equal(Number(await enemy.getAttribute('aria-valuenow')), before)
+    assert.deepEqual(await page.evaluate(() => window.archerSounds), [])
 
     if (presentation === 'Masculina') await page.getByRole('button', { name: 'Velocidade 1 vezes' }).click()
     // The flight crosses a clear part of the canvas before the target loses life.
@@ -59,6 +82,16 @@ async function verifyAttacks(presentation, name) {
     await page.getByText(/usou Disparo\./).first().waitFor()
     assert(Number(await enemy.getAttribute('aria-valuenow')) < before)
     await page.getByRole('heading', { name: 'Sua vez' }).waitFor()
+    const rate = mobile ? 1 : 2
+    assert.deepEqual(await page.evaluate(() => window.archerSounds), [
+      { name: 'charge', rate, playing: true }, { name: 'flight', rate, playing: true },
+    ])
+    if (mobile) {
+      const skip = page.getByRole('button', { name: 'Pular efeitos' })
+      await skip.click()
+      assert(await showsMirroredRestPose(page, 'archer'), 'A Atiradora recupera a orientação ao voltar ao repouso')
+      await skip.click()
+    }
 
     // Both flights draw in cleared lanes away from the original footage and the target.
     const wisp = page.getByRole('meter', { name: 'Vida de Vulto do Véu' })
@@ -88,6 +121,9 @@ async function verifyAttacks(presentation, name) {
     await page.getByText(/usou Rajada Dupla\./).first().waitFor()
     assert(Number(await wisp.getAttribute('aria-valuenow')) < wispBefore)
     assert.equal(Number(await enemy.getAttribute('aria-valuenow')), crawlerBefore)
+    assert.deepEqual(await page.evaluate(() => window.archerSounds.slice(2)), [
+      'charge', 'flight', 'flight', 'flight-fall', 'flight-fall',
+    ].map((name) => ({ name, rate, playing: true })))
     assert.deepEqual(errors, [])
   } finally {
     await context.close()
@@ -107,6 +143,7 @@ async function verifySkip() {
     })
     assert(Number(await enemy.getAttribute('aria-valuenow')) < before)
     await page.getByText(/usou Rajada Dupla\./).first().waitFor()
+    assert.deepEqual(await page.evaluate(() => window.archerSounds), [])
   } finally {
     await page.close()
   }
@@ -115,7 +152,7 @@ async function verifySkip() {
 try {
   for (const [form, name] of forms) await verifyAttacks(form, name)
   await verifySkip()
-  console.log('Disparo e Rajada Dupla nas duas aparências, trajetória, Vida no impacto, seletividade, pausa, 2× e pulo de efeitos verificados.')
+  console.log('Disparo e Rajada Dupla nas duas aparências, orientação, trajetória, áudio, Vida no impacto, pausa, 2× e pulo de efeitos verificados.')
 } finally {
   await browser.close()
 }
