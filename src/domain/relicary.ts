@@ -1,5 +1,9 @@
+import { balance } from '../content/balance'
 import type { TroopId } from '../content/adventure'
 import { gearSlots, pins, relics, relicSpec, stock, type Bonuses, type GearSlot, type GlyphId, type Lineage, type MasteryPath, type PinId, type RelicId, type StockId } from '../content/relics'
+
+const enhancement = balance.enhancement
+const inventory = balance.economy.inventory
 
 export interface Relic {
   key: string
@@ -29,7 +33,7 @@ export interface Relicary {
 }
 
 export function newRelicary(): Relicary {
-  return { relics: [], slots: {}, troopGear: {}, stock: {}, glyphs: [], lineage: null, unlockedLineages: [], mastery: {}, capacity: 48 }
+  return { relics: [], slots: {}, troopGear: {}, stock: {}, glyphs: [], lineage: null, unlockedLineages: [], mastery: {}, capacity: inventory.initialCapacity }
 }
 
 export function isRelicId(value: unknown): value is RelicId { return typeof value === 'string' && Object.hasOwn(relics, value) }
@@ -44,8 +48,8 @@ function isRecord(value: unknown): value is Record<string, unknown> { return !!v
 function within(value: unknown, min: number, max: number): value is number { return typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max }
 function isRelic(value: unknown): value is Relic {
   return isRecord(value) && typeof value.key === 'string' && /^[a-z0-9-]{1,60}$/.test(value.key)
-    && isRelicId(value.id) && within(value.refine, 0, 10) && within(value.grade, 1, 3)
-    && typeof value.locked === 'boolean' && Array.isArray(value.pins) && value.pins.every(isPin) && value.pins.length <= value.grade + 1
+    && isRelicId(value.id) && within(value.refine, 0, enhancement.refine.maxRank) && within(value.grade, enhancement.grade.min, enhancement.grade.max)
+    && typeof value.locked === 'boolean' && Array.isArray(value.pins) && value.pins.every(isPin) && value.pins.length <= value.grade + enhancement.pinSlotsAboveGrade
 }
 
 export function isRelicary(value: unknown): value is Relicary {
@@ -62,15 +66,15 @@ export function isRelicary(value: unknown): value is Relicary {
     && Array.isArray(value.glyphs) && value.glyphs.length <= 3 && value.glyphs.every(isGlyph)
     && Array.isArray(value.unlockedLineages) && value.unlockedLineages.every(isLineage)
     && (value.lineage === null || (isLineage(value.lineage) && value.unlockedLineages.includes(value.lineage)))
-    && Object.entries(value.mastery).every(([id, entry]) => /^[a-z][a-z-]{0,24}$/.test(id) && isRecord(entry) && within(entry.level, 1, 10)
+    && Object.entries(value.mastery).every(([id, entry]) => /^[a-z][a-z-]{0,24}$/.test(id) && isRecord(entry) && within(entry.level, 1, enhancement.mastery.maxRank)
       && (entry[5] === undefined || (entry.level >= 5 && isPath(entry[5])))
       && (entry[10] === undefined || (entry.level >= 10 && isPath(entry[10]))))
-    && within(value.capacity, 48, 120)
+    && within(value.capacity, inventory.initialCapacity, inventory.maxCapacity)
 }
 
 export function addRelic(relicary: Relicary, id: RelicId, key: string = id): Relicary {
   if (relicary.relics.some((entry) => entry.key === key)) return relicary
-  return { ...relicary, relics: [...relicary.relics, { key, id, refine: 0, grade: 1, pins: [], locked: false }] }
+  return { ...relicary, relics: [...relicary.relics, { key, id, refine: 0, grade: enhancement.grade.min, pins: [], locked: false }] }
 }
 
 export function addStock(relicary: Relicary, changes: Partial<Record<StockId, number>>): Relicary {
@@ -119,16 +123,23 @@ export function lockRelic(relicary: Relicary, key: string): Relicary {
   return editRelic(relicary, key, (entry) => ({ ...entry, locked: !entry.locked }))
 }
 
+export function refinementCost(rank: number) {
+  return { ash: enhancement.refine.baseAsh + rank, ichor: enhancement.refine.ichor }
+}
+
 export function refineRelic(relicary: Relicary, key: string): Relicary {
   const item = findRelic(relicary, key)
-  if (item.refine >= 10) throw new Error('Refinamento máximo.')
-  return editRelic(addStock(relicary, { ash: -(2 + item.refine), ichor: -1 }), key, (entry) => ({ ...entry, refine: entry.refine + 1 }))
+  if (item.refine >= enhancement.refine.maxRank) throw new Error('Refinamento máximo.')
+  const { ash, ichor } = refinementCost(item.refine)
+  return editRelic(addStock(relicary, { ash: -ash, ichor: -ichor }), key, (entry) => ({ ...entry, refine: entry.refine + 1 }))
 }
 
 export function gradeRelic(relicary: Relicary, key: string): Relicary {
   const item = findRelic(relicary, key)
-  if (item.grade >= 3) throw new Error('Grau máximo.')
-  return editRelic(addStock(relicary, { 'curse-core': -1, [item.grade === 1 ? 'ichor' : 'awakening']: -2 }), key,
+  const grade = enhancement.grade
+  if (item.grade >= grade.max) throw new Error('Grau máximo.')
+  const first = item.grade === grade.min
+  return editRelic(addStock(relicary, { 'curse-core': -grade.curseCore, [first ? 'ichor' : 'awakening']: -(first ? grade.firstIchor : grade.laterAwakening) }), key,
     (entry) => ({ ...entry, grade: entry.grade + 1 }))
 }
 
@@ -136,13 +147,13 @@ export function transferRefinement(relicary: Relicary, source: string, destinati
   const from = findRelic(relicary, source)
   const to = findRelic(relicary, destination)
   if (from.key === to.key || !from.refine || to.refine || from.locked) throw new Error('O destino precisa estar sem refinamento e a origem desbloqueada.')
-  return editRelic(editRelic(addStock(relicary, { graft: -1 }), source, (entry) => ({ ...entry, refine: 0 })), destination,
+  return editRelic(editRelic(addStock(relicary, { graft: -enhancement.transferGraft }), source, (entry) => ({ ...entry, refine: 0 })), destination,
     (entry) => ({ ...entry, refine: from.refine }))
 }
 
 export function setPin(relicary: Relicary, key: string, pin: PinId): Relicary {
   const item = findRelic(relicary, key)
-  if (item.pins.length >= item.grade + 1) throw new Error('Todos os encaixes estão ocupados.')
+  if (item.pins.length >= item.grade + enhancement.pinSlotsAboveGrade) throw new Error('Todos os encaixes estão ocupados.')
   return editRelic(addStock(relicary, { [pin]: -1 }), key, (entry) => ({ ...entry, pins: [...entry.pins, pin] }))
 }
 
@@ -162,7 +173,7 @@ export function dismantleRelics(relicary: Relicary): Relicary {
   const selected = dismantleSelection(relicary)
   if (!selected.length) throw new Error('Nenhuma peça elegível.')
   const removed = new Set(selected.map((entry) => entry.key))
-  const supplies: Partial<Record<StockId, number>> = { ash: 2 * selected.length }
+  const supplies: Partial<Record<StockId, number>> = { ash: enhancement.dismantleAsh * selected.length }
   for (const entry of selected) for (const pin of entry.pins) supplies[pin] = (supplies[pin] ?? 0) + 1
   return addStock({ ...relicary, relics: relicary.relics.filter((entry) => !removed.has(entry.key)) }, supplies)
 }
@@ -175,10 +186,11 @@ export function organizeRelics(relicary: Relicary): Relicary {
 
 export function relicBonuses(item: Relic): Required<Bonuses> {
   const base = relicSpec(item.id).bonus
+  const bonuses = balance.equipment.refinementBonuses
   const result = {
-    hp: (base.hp ?? 0) * item.grade + item.refine * 2,
-    power: (base.power ?? 0) * item.grade + item.refine,
-    defense: (base.defense ?? 0) * item.grade + Math.floor(item.refine / 2),
+    hp: (base.hp ?? 0) * item.grade + item.refine * bonuses.hpPerRank,
+    power: (base.power ?? 0) * item.grade + item.refine * bonuses.powerPerRank,
+    defense: (base.defense ?? 0) * item.grade + Math.floor(item.refine / bonuses.ranksPerDefense),
     precision: (base.precision ?? 0) * item.grade,
     resistance: (base.resistance ?? 0) * item.grade,
   }
@@ -193,6 +205,7 @@ export function gearBonuses(relicary: Relicary, troop?: TroopId) {
   const keys = troop ? [relicary.troopGear[troop]] : Object.values(relicary.slots)
   const values = relicary.relics.filter((item) => keys.includes(item.key))
   const result = { hp: 0, power: 0, defense: 0, precision: 0, resistance: 0, affinity: 0 }
+  const affinity = balance.equipment.affinity
   for (const item of values) {
     const { hp, power, defense, precision, resistance } = relicBonuses(item)
     result.hp += hp
@@ -200,8 +213,8 @@ export function gearBonuses(relicary: Relicary, troop?: TroopId) {
     result.defense += defense
     result.precision += precision
     result.resistance += resistance
-    result.affinity += (item.grade >= 2 ? relicSpec(item.id).affinity ?? 0 : 0)
-      + item.pins.filter((pin) => pin === 'pin-oath').length
+    result.affinity += (item.grade >= affinity.minGrade ? relicSpec(item.id).affinity ?? 0 : 0)
+      + item.pins.filter((pin) => pin === 'pin-oath').length * affinity.perOathPin
   }
   return result
 }
@@ -228,9 +241,9 @@ export function chooseLineage(relicary: Relicary, lineage: Lineage): Relicary {
 
 export function trainMastery(relicary: Relicary, id: string): Relicary {
   const entry = relicary.mastery[id] ?? { level: 1 }
-  if (entry.level >= 10) throw new Error('Maestria máxima.')
+  if (entry.level >= enhancement.mastery.maxRank) throw new Error('Maestria máxima.')
   return {
-    ...addStock(relicary, { ash: -entry.level }),
+    ...addStock(relicary, { ash: -entry.level * enhancement.mastery.ashPerCurrentRank }),
     mastery: { ...relicary.mastery, [id]: { ...entry, level: entry.level + 1 } },
   }
 }
@@ -242,9 +255,10 @@ export function chooseMastery(relicary: Relicary, id: string, milestone: 5 | 10,
 }
 
 export function stockPiles(relicary: Relicary) {
+  const { inventoryPileSize, inventoryPileDisplayLimit } = balance.materials
   return (Object.keys(stock) as StockId[]).flatMap((id) => {
     const total = relicary.stock[id] ?? 0
-    const piles = Math.min(Math.ceil(total / 999), 121)
-    return Array.from({ length: piles }, (_, index) => ({ id, amount: Math.min(999, total - index * 999) }))
+    const piles = Math.min(Math.ceil(total / inventoryPileSize), inventoryPileDisplayLimit)
+    return Array.from({ length: piles }, (_, index) => ({ id, amount: Math.min(inventoryPileSize, total - index * inventoryPileSize) }))
   })
 }

@@ -1,3 +1,4 @@
+import { balance } from './balance'
 import { zones } from './campaign'
 import type { ClassId } from './classes'
 
@@ -68,29 +69,29 @@ export const abyssSpecs = {
 } as const satisfies Record<ClassId, Skill & { tint: string }>
 
 export const encounters = {
-  watch: { ...zones.watch, reward: { xp: 40, gold: 22, supplies: 2, itemId: null } },
-  hollow: { ...zones.hollow, reward: { xp: 40, gold: 28, supplies: 2, itemId: null } },
-  core: { ...zones.core, reward: { xp: 40, gold: 34, supplies: 3, itemId: null } },
-  drowned: { ...zones.drowned, reward: { xp: 50, gold: 38, supplies: 3, itemId: null } },
-  mothvault: { ...zones.mothvault, reward: { xp: 55, gold: 42, supplies: 3, itemId: null } },
-  frostpath: { ...zones.frostpath, reward: { xp: 60, gold: 46, supplies: 4, itemId: null } },
-  observatory: { ...zones.observatory, reward: { xp: 65, gold: 50, supplies: 4, itemId: null } },
-  nest: { ...zones.nest, reward: { xp: 60, gold: 40, supplies: 3, itemId: null } },
+  watch: { ...zones.watch, reward: { ...balance.dungeonRewards.encounters.watch, itemId: null } },
+  hollow: { ...zones.hollow, reward: { ...balance.dungeonRewards.encounters.hollow, itemId: null } },
+  core: { ...zones.core, reward: { ...balance.dungeonRewards.encounters.core, itemId: null } },
+  drowned: { ...zones.drowned, reward: { ...balance.dungeonRewards.encounters.drowned, itemId: null } },
+  mothvault: { ...zones.mothvault, reward: { ...balance.dungeonRewards.encounters.mothvault, itemId: null } },
+  frostpath: { ...zones.frostpath, reward: { ...balance.dungeonRewards.encounters.frostpath, itemId: null } },
+  observatory: { ...zones.observatory, reward: { ...balance.dungeonRewards.encounters.observatory, itemId: null } },
+  nest: { ...zones.nest, reward: { ...balance.dungeonRewards.encounters.nest, itemId: null } },
   ruins: {
     name: 'Estação Aurora',
     intro: 'A estação está interditada. Escolha uma habilidade e indique o alvo para conter a primeira maldição.',
-    reward: { xp: 60, gold: 60, supplies: 5, itemId: 'dawn-brooch' },
+    reward: { ...balance.dungeonRewards.encounters.ruins, itemId: 'dawn-brooch' },
   },
   gate: {
     name: 'Bloqueio da Linha 7',
     boss: 'Custódio da Linha 7',
     intro: 'Um trem parou atrás da barreira. O Custódio invoca reforço e muda de ataque abaixo de metade da vida.',
-    reward: { xp: 80, gold: 85, supplies: 3, itemId: 'gate-insignia' },
+    reward: { ...balance.dungeonRewards.encounters.gate, itemId: 'gate-insignia' },
   },
   drill: {
     name: 'Simulador de Combate',
     intro: 'A Central montou um exercício com doze posições. Teste Juras e Abismos com uma formação completa.',
-    reward: { xp: 0, gold: 0, supplies: 0, itemId: null },
+    reward: { ...balance.dungeonRewards.encounters.drill, itemId: null },
   },
 } as const
 
@@ -103,8 +104,8 @@ export type ItemId = keyof typeof items
 export type EncounterId = keyof typeof encounters
 
 export const troops = {
-  sentry: { name: 'Sentinela', role: 'Absorve golpes na frente', gold: 24, supplies: 2, hp: 76, power: 16, defense: 9, speed: 5 },
-  bowman: { name: 'Besteiro', role: 'Ataca da retaguarda', gold: 27, supplies: 2, hp: 52, power: 21, defense: 4, speed: 11 },
+  sentry: { name: 'Sentinela', role: 'Absorve golpes na frente', ...balance.economy.troopHiring.sentry, hp: 76, power: 16, defense: 9, speed: 5 },
+  bowman: { name: 'Besteiro', role: 'Ataca da retaguarda', ...balance.economy.troopHiring.bowman, hp: 52, power: 21, defense: 4, speed: 11 },
 } as const
 
 export type TroopId = keyof typeof troops

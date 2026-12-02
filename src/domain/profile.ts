@@ -1,3 +1,4 @@
+import { balance } from '../content/balance'
 import { encounters, troops, type EncounterId, type TroopId } from '../content/adventure'
 import { classIds, classes, type ClassId, type Presentation } from '../content/classes'
 
@@ -14,7 +15,7 @@ import { startingMageLoadout, validMageLoadout, validMageRanks, type MageLoadout
 import { isBindings, newBindings, rewardBinding, type Bindings } from './bindings'
 
 export const schemaVersion = 9
-export const xpPerLevel = 100
+export const xpPerLevel = balance.experience.hero.xpPerLevel
 
 export interface Hero {
   name: string
@@ -70,12 +71,14 @@ export function attributesFor(profile: Profile) {
   const gear = gearBonuses(profile.relicary)
   const clothes = styleBonuses(profile.wardrobe)
   const growth = levelFor(profile.hero.xp) - 1
+  const { heroGrowth, lineage } = balance.character
+  const perLevel = heroGrowth.overrides[profile.hero.classId] ?? heroGrowth.standard
   return {
-    hp: base.hp + growth * 8 + gear.hp + clothes.hp,
-    power: base.power + growth * 2 + gear.power + clothes.power + (profile.relicary.lineage === 'pest' ? 3 : 0),
-    defense: base.defense + growth + gear.defense + clothes.defense,
+    hp: base.hp + growth * perLevel.hp + gear.hp + clothes.hp,
+    power: base.power + growth * perLevel.power + gear.power + clothes.power + (profile.relicary.lineage === 'pest' ? lineage.pestPower : 0),
+    defense: base.defense + growth * perLevel.defense + gear.defense + clothes.defense,
     precision: gear.precision,
-    resistance: gear.resistance + (profile.relicary.lineage === 'void' ? 10 : 0),
+    resistance: gear.resistance + (profile.relicary.lineage === 'void' ? lineage.voidResistance : 0),
     affinity: gear.affinity,
     speed: base.speed,
   }
@@ -251,9 +254,7 @@ export function settleAttempt(profile: Profile, attempt: Attempt, result: 'victo
     gold,
     supplies: profile.supplies + reward.supplies,
     hero: { ...profile.hero, xp: profile.hero.xp + reward.xp },
-    relicary: addStock(reward.itemId ? addRelic(profile.relicary, reward.itemId) : profile.relicary, attempt.encounter === 'ruins'
-      ? { ash: 12, ichor: 3, 'pin-power': 1, graft: 1 }
-      : { ash: 18, ichor: 6, 'pin-guard': 1, 'curse-core': 1 }),
+    relicary: addStock(reward.itemId ? addRelic(profile.relicary, reward.itemId) : profile.relicary, balance.loot.fixed[attempt.encounter]),
     city: profile.city.farm.since === null ? { ...profile.city, farm: { stored: 0, since: now } } : profile.city,
   }
 }
@@ -291,7 +292,8 @@ export function equip(profile: Profile, key: string, slot?: Parameters<typeof eq
 }
 
 export function trainingCost(level: number) {
-  return { gold: 8 * level, supplies: 2 * level }
+  const cost = balance.economy.troopTrainingPerLevel
+  return { gold: cost.gold * level, supplies: cost.supplies * level }
 }
 
 export function trainRecruit(profile: Profile, id: TroopId): Profile {
@@ -314,5 +316,6 @@ export function recruitAttributes(recruit: Recruit, relicary = newRelicary()) {
   const unit = troops[recruit.id]
   const growth = recruit.level - 1
   const gear = gearBonuses(relicary, recruit.id)
-  return { hp: unit.hp + 10 * growth + gear.hp, power: unit.power + 3 * growth + gear.power, defense: unit.defense + growth + gear.defense, speed: unit.speed, precision: gear.precision, resistance: gear.resistance }
+  const perLevel = balance.character.troopGrowth
+  return { hp: unit.hp + perLevel.hp * growth + gear.hp, power: unit.power + perLevel.power * growth + gear.power, defense: unit.defense + perLevel.defense * growth + gear.defense, speed: unit.speed, precision: gear.precision, resistance: gear.resistance }
 }

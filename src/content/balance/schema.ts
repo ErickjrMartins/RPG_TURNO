@@ -1,0 +1,212 @@
+import { stock, type StockId } from '../materials'
+
+type Reader<Value> = (value: unknown, path: string) => Value
+type Shape = Record<string, Reader<unknown>>
+type Parsed<Fields extends Shape> = { readonly [Key in keyof Fields]: ReturnType<Fields[Key]> }
+
+function invalid(path: string, reason: string): never {
+  throw new Error(`BalanceConfig.${path}: ${reason}`)
+}
+
+function record(value: unknown, path: string): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) invalid(path, 'esperava um objeto')
+  const prototype = Object.getPrototypeOf(value)
+  if (prototype !== Object.prototype && prototype !== null) invalid(path, 'esperava um objeto de dados')
+  return value as Record<string, unknown>
+}
+
+function object<Fields extends Shape>(fields: Fields): Reader<Parsed<Fields>> {
+  return (value, path) => {
+    const input = record(value, path)
+    for (const key of Object.keys(input)) {
+      if (!Object.hasOwn(fields, key)) invalid(`${path}.${key}`, 'campo desconhecido')
+    }
+    return Object.freeze(Object.fromEntries(Object.entries(fields).map(([key, read]) => {
+      if (!Object.hasOwn(input, key)) invalid(`${path}.${key}`, 'campo obrigatório')
+      return [key, read(input[key], `${path}.${key}`)]
+    }))) as Parsed<Fields>
+  }
+}
+
+function table<const Key extends string, Value>(keys: readonly Key[], read: Reader<Value>): Reader<Readonly<Record<Key, Value>>> {
+  return object(Object.fromEntries(keys.map((key) => [key, read]))) as Reader<Readonly<Record<Key, Value>>>
+}
+
+function numberIn(min: number, max: number, integer = false): Reader<number> {
+  return (value, path) => {
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max || (integer && !Number.isSafeInteger(value))) {
+      invalid(path, `esperava ${integer ? 'um inteiro' : 'um número finito'} entre ${min} e ${max}`)
+    }
+    return value
+  }
+}
+
+function nullable<Value>(read: Reader<Value>): Reader<Value | null> {
+  return (value, path) => value === null ? null : read(value, path)
+}
+
+function list<Value>(read: Reader<Value>, minimumLength = 1): Reader<readonly Value[]> {
+  return (value, path) => {
+    if (!Array.isArray(value) || value.length < minimumLength) invalid(path, `esperava uma lista com pelo menos ${minimumLength} elemento(s)`)
+    return Object.freeze(Array.from(value, (entry, index) => read(entry, `${path}.${index}`)))
+  }
+}
+
+function textMatching(pattern: RegExp): Reader<string> {
+  return (value, path) => {
+    if (typeof value !== 'string' || !pattern.test(value)) invalid(path, 'formato inválido')
+    return value
+  }
+}
+
+const count = numberIn(0, Number.MAX_SAFE_INTEGER, true)
+const positiveCount = numberIn(1, Number.MAX_SAFE_INTEGER, true)
+const nonNegative = numberIn(0, Number.MAX_SAFE_INTEGER)
+const probability = numberIn(0, 1)
+const multiplier = numberIn(Number.MIN_VALUE, Number.MAX_SAFE_INTEGER)
+const slug = textMatching(/^[a-z][a-z0-9-]{0,59}$/)
+
+type MaterialAmounts = Readonly<Partial<Record<StockId, number>>>
+const materialAmounts: Reader<MaterialAmounts> = (value, path) =>
+  Object.freeze(Object.fromEntries(Object.entries(record(value, path)).map(([id, amount]) => {
+    if (!Object.hasOwn(stock, id)) invalid(`${path}.${id}`, 'material desconhecido')
+    return [id, positiveCount(amount, `${path}.${id}`)]
+  })))
+
+const classes = ['warrior', 'archer', 'mage'] as const
+const troops = ['sentry', 'bowman'] as const
+const zones = ['watch', 'hollow', 'core', 'drowned', 'mothvault', 'frostpath', 'observatory', 'nest'] as const
+const buildings = ['council', 'barracks', 'farm', 'treasury'] as const
+const attributes = ['hp', 'power', 'defense', 'speed', 'precision', 'resistance', 'affinity'] as const
+const growth = object({ hp: count, power: count, defense: count })
+const money = object({ gold: count, supplies: count })
+const baseAttributes = object({ hp: positiveCount, power: count, defense: count, speed: positiveCount })
+
+const configReader = object({
+  schemaVersion: (value: unknown, path: string): 1 => {
+    if (value !== 1) invalid(path, 'schema incompatível')
+    return value
+  },
+  revision: textMatching(/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/),
+  experience: object({
+    hero: object({ xpPerLevel: positiveCount, maxLevel: nullable(positiveCount), xpThresholds: nullable(list(count)) }),
+    magePoints: object({ initial: count, perLevel: count }),
+    binding: object({ xpPerRank: positiveCount, maxRank: positiveCount, xpPerVictory: count }),
+  }),
+  character: object({
+    classes: table(classes, baseAttributes),
+    heroGrowth: object({ standard: growth, overrides: table(classes, nullable(growth)) }),
+    troopGrowth: growth,
+    bindingGrowth: growth,
+    lineage: object({ pestPower: count, voidResistance: count }),
+  }),
+  equipment: object({
+    refinementBonuses: object({ hpPerRank: count, powerPerRank: count, ranksPerDefense: positiveCount }),
+    affinity: object({ minGrade: positiveCount, perOathPin: count }),
+    levelMultipliers: nullable(list(multiplier)),
+    tierMultipliers: nullable(list(multiplier)),
+    rarityMultipliers: nullable(table(['Comum', 'Incomum', 'Rara'] as const, multiplier)),
+  }),
+  enhancement: object({
+    refine: object({ maxRank: positiveCount, baseAsh: positiveCount, ichor: positiveCount }),
+    grade: object({ min: positiveCount, max: positiveCount, curseCore: positiveCount, firstIchor: positiveCount, laterAwakening: positiveCount }),
+    successChance: nullable(probability),
+    pinSlotsAboveGrade: count,
+    transferGraft: positiveCount,
+    dismantleAsh: count,
+    mastery: object({ maxRank: positiveCount, ashPerCurrentRank: positiveCount }),
+  }),
+  crafting: object({
+    recipes: nullable(list(object({ id: slug, outputId: slug, outputQuantity: positiveCount, materials: materialAmounts, credits: count, successChance: nullable(probability) }))),
+  }),
+  loot: object({
+    zones: table(zones, object({ rate: probability, marks: count, materials: materialAmounts })),
+    challengeBonus: probability,
+    challengeMarksMultiplier: positiveCount,
+    voidShare: probability,
+    repeatRelicChance: probability,
+    firstClear: object({ ichor: count, 'curse-core': count }),
+    fixed: table(['ruins', 'gate'] as const, materialAmounts),
+  }),
+  materials: object({ inventoryPileSize: positiveCount, inventoryPileDisplayLimit: positiveCount }),
+  attributeCaps: nullable(table(attributes, nullable(count))),
+  combatPower: object({
+    legacyRelicaryWeights: table(['hp', 'power', 'defense', 'precision', 'resistance'] as const, nonNegative),
+    weights: nullable(table(attributes, nonNegative)),
+  }),
+  enemies: object({
+    challengeDamageMultiplier: multiplier,
+    monsterMultiplier: nullable(multiplier),
+    bossMultiplier: nullable(multiplier),
+  }),
+  combat: object({
+    damage: object({ minimum: positiveCount, defenseFactor: nonNegative, ordinaryBase: multiplier, ordinarySpread: nonNegative }),
+    critical: object({ baseChance: probability, maxChance: probability, precisionDivisor: positiveCount, multiplier }),
+    resources: object({
+      energyCap: positiveCount, energyInitial: count, pestGlyphEnergy: count, energyPerRound: count,
+      maculaCap: positiveCount, maculaInitial: count, maculaPerAction: count, maculaPerOath: count,
+    }),
+    effects: object({ resistancePerRound: positiveCount, minimumEnemyRounds: positiveCount, voidGlyphRounds: count }),
+    oath: object({ hpFraction: probability, minCost: positiveCount, discountPerMilestone: count, potencyBonus: nonNegative, maxCorrosion: positiveCount, corrosionDamage: count }),
+    mastery: object({ potencyPerRank: nonNegative, potencyPerMilestone: nonNegative }),
+    abyss: object({
+      bastionDamage: multiplier, bastionDamageRankTwo: multiplier, bastionShield: count, bastionShieldRankTwo: count,
+      hunterMark: nonNegative, hunterMarkRankTwo: nonNegative, circleDamage: multiplier, circleInitiativePenalty: count,
+      circlePulse: count, circlePulseRankTwo: count,
+    }),
+  }),
+  dungeonRewards: object({
+    encounters: table(['ruins', 'gate', 'drill', ...zones] as const, object({ xp: count, gold: count, supplies: count })),
+    expeditionRatings: table(zones, positiveCount),
+    sweep: object({ energyPerDay: positiveCount, energyPerSweep: positiveCount, ash: count }),
+    expeditionEvent: object({ threads: count, freeSpins: count, maxFreeSpins: positiveCount }),
+  }),
+  economy: object({
+    inventory: object({ initialCapacity: positiveCount, expansionSlots: positiveCount, maxCapacity: positiveCount, expansionCredits: positiveCount }),
+    coreExchangeMarks: positiveCount,
+    troopHiring: table(troops, money),
+    troopTrainingPerLevel: money,
+    city: object({
+      maxBuildingLevel: positiveCount,
+      goldLimits: list(positiveCount),
+      laboratory: list(object({ seconds: positiveCount, capacity: positiveCount })),
+      upgrades: table(buildings, list(object({ gold: count, supplies: count, seconds: positiveCount }), 0)),
+    }),
+  }),
+})
+
+export type BalanceConfig = ReturnType<typeof configReader>
+
+export function parseBalanceConfig(value: unknown): BalanceConfig {
+  const config = configReader(value, 'config')
+  const { hero } = config.experience
+  const thresholds = hero.xpThresholds
+  if (thresholds) {
+    if (thresholds[0] !== 0 || thresholds.some((xp, index) => index > 0 && xp <= thresholds[index - 1]!)) {
+      invalid('experience.hero.xpThresholds', 'os limiares devem começar em zero e crescer')
+    }
+    if (hero.maxLevel !== null && thresholds.length !== hero.maxLevel) {
+      invalid('experience.hero.maxLevel', 'deve corresponder à quantidade de limiares')
+    }
+  }
+  const { grade } = config.enhancement
+  if (grade.min > grade.max || config.equipment.affinity.minGrade > grade.max) invalid('enhancement.grade', 'intervalo de graus incompatível')
+  if (config.combat.critical.baseChance > config.combat.critical.maxChance) invalid('combat.critical', 'a chance base excede o teto')
+  const resources = config.combat.resources
+  if (resources.energyInitial > resources.energyCap || resources.pestGlyphEnergy > resources.energyCap || resources.maculaInitial > resources.maculaCap) {
+    invalid('combat.resources', 'o recurso inicial excede o teto')
+  }
+  if (config.dungeonRewards.sweep.energyPerSweep > config.dungeonRewards.sweep.energyPerDay) invalid('dungeonRewards.sweep', 'a varredura excede a energia diária')
+  const inventory = config.economy.inventory
+  if (inventory.initialCapacity > inventory.maxCapacity || (inventory.maxCapacity - inventory.initialCapacity) % inventory.expansionSlots !== 0) {
+    invalid('economy.inventory', 'a expansão deve alcançar a capacidade máxima')
+  }
+  const city = config.economy.city
+  if (city.goldLimits.length !== city.maxBuildingLevel || city.laboratory.length !== city.maxBuildingLevel
+      || Object.values(city.upgrades).some((upgrades) => upgrades.length !== city.maxBuildingLevel - 1)) {
+    invalid('economy.city', 'as tabelas devem cobrir os níveis da cidade')
+  }
+  const recipes = config.crafting.recipes
+  if (recipes && new Set(recipes.map(({ id }) => id)).size !== recipes.length) invalid('crafting.recipes', 'identificadores repetidos')
+  return config
+}

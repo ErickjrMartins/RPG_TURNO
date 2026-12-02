@@ -1,3 +1,4 @@
+import { balance } from '../content/balance'
 import { boundCurses, isBoundCurse, type BoundCurseId } from '../content/bindings'
 import type { EncounterId } from '../content/adventure'
 import type { Profile } from './profile'
@@ -7,9 +8,9 @@ export interface Bindings {
   experience: Partial<Record<BoundCurseId, number>>
 }
 
-export const bindingRankLimit = 5
-export const bindingRankExperience = 30
-export const bindingWinExperience = 24
+export const bindingRankLimit = balance.experience.binding.maxRank
+export const bindingRankExperience = balance.experience.binding.xpPerRank
+export const bindingWinExperience = balance.experience.binding.xpPerVictory
 const experienceLimit = (bindingRankLimit - 1) * bindingRankExperience
 
 export function newBindings(): Bindings {
@@ -42,7 +43,8 @@ export function bindingRank(bindings: Bindings, id: BoundCurseId): number {
 export function bindingAttributes(id: BoundCurseId, rank: number) {
   const base = boundCurses[id].attributes
   const growth = rank - 1
-  return { ...base, hp: base.hp + growth * 7, power: base.power + growth * 2, defense: base.defense + growth }
+  const perLevel = balance.character.bindingGrowth
+  return { ...base, hp: base.hp + growth * perLevel.hp, power: base.power + growth * perLevel.power, defense: base.defense + growth * perLevel.defense }
 }
 
 export function rewardBinding(bindings: Bindings): Bindings {

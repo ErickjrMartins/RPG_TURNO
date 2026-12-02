@@ -1,0 +1,37 @@
+# Registro de desenvolvimento
+
+## Fase 1 · Central de Balanceamento
+
+**Base** · motor 0.6.6 em `db42fe1`, com a linha de base do PR #23. O plano aprovado do PR #22 entrou na branch para receber o registro da fase.
+
+### Arquitetura e valores
+
+- O núcleo exporta `BalanceConfig`, a revisão imutável `balance` e `parseBalanceConfig(unknown)`. O parser valida estrutura, versão, chaves, probabilidades, multiplicadores, inteiros, materiais, limiares e intervalos relacionados.
+- A revisão `1.0.0` usa os valores atuais de XP, pontos do Canalizador, crescimento das classes, tropas e vínculos, Linhagens, refino, graus, afinidade, custos, capacidade de inventário, combate, drops, recompensas, varredura, troca de núcleos, produção e melhorias da Central.
+- Atributos e habilidades individuais dos itens e inimigos continuam nos respectivos catálogos. Os executores reutilizam as regras atuais para RNG, arredondamento, saldo e recompensa única. A configuração tem versão própria e usa o save atual.
+
+### Arquivos
+
+- **Criados** · `src/content/balance/schema.ts`, `src/content/balance/defaults.ts`, `src/content/balance/index.ts`, `src/content/materials.ts`, `tests/balance-config.test.ts` e este registro.
+- **Conteúdo integrado** · `src/content/adventure.ts`, `campaign.ts`, `city.ts`, `classes.ts` e `relics.ts`.
+- **Regras e UI** · `src/domain/battle.ts`, `bindings.ts`, `campaign.ts`, `events.ts`, `mage.ts`, `profile.ts`, `relicary.ts`, `src/main.ts`, `src/ui/combat.ts` e `src/ui/relicary.ts`.
+- **Atualizados** · `docs/RPG_PROGRESSION_PLAN.md` e `tests/progression-baseline.test.ts`. A opção `VITE_AURORA_BASELINE_SEED=all` exporta os registros completos para comparação.
+
+### Problemas encontrados
+
+- O GDD vigente está em `GAME_DESIGN.md` na raiz. O registro de desenvolvimento foi criado nesta fase. O plano estava na branch do PR #22.
+- O passo de XP aparecia no Perfil e na árvore do Canalizador. Ambos leem o mesmo valor. O Relicário já tinha pesos do Índice de Calamidade em dois cálculos. A fórmula legada passou a usar os pesos da configuração.
+- O catálogo de materiais foi separado do catálogo de relíquias para permitir validar IDs sem depender de conteúdo que consome a configuração.
+
+### Validação
+
+- `npm test` · **80 testes** passaram.
+- `npm run lint` e `npm run build` · aprovados, incluindo TypeScript.
+- `npm run test:browser` · campanha das três classes, equipamento, expedições, recompensas, Central, retomada e navegador móvel em modo offline.
+- A comparação com `db42fe1` produziu os mesmos **960 registros completos** de ações, desfechos, Vida, rodadas, baixas e recompensas. SHA-256 do relatório JSON em uma linha, sem quebra final · `1c02e3244cc656fa62377c3f1c8444d8c8d869cbfa3095b0b3a9233a57a1d853`.
+
+### Pendências e próxima etapa
+
+`null` marca teto de nível do herói, curva tabulada, escalas por nível, tier e raridade, limites de atributos, chances probabilísticas de fortalecimento, receitas, pesos definitivos de Poder Total e multiplicadores globais de monstros e chefes. O Balance Studio e a ativação de revisões em servidor pertencem a etapas posteriores. O Pátio atual mantém somente a presença online.
+
+A próxima etapa sugerida é consolidar a consulta de nível e XP no domínio, testar integrações e saves antigos e apresentar separadamente qualquer proposta de curva. [Plano e contratos](RPG_PROGRESSION_PLAN.md)

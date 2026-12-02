@@ -1,3 +1,4 @@
+import { balance } from '../content/balance'
 import { challengeBonus, coreExchange, dailyEnergy, sweepCost, zones, type ZoneId } from '../content/campaign'
 import type { RelicId, StockId } from '../content/relics'
 import type { Attempt, Profile } from './profile'
@@ -75,13 +76,13 @@ export function expeditionSpoils(attempt: Attempt, zone: ZoneId, first: boolean)
     const seat = index + 1
     const chance = Math.min(1, spec.rate + (attempt.challenge ? challengeBonus : 0))
     const roll = lootRoll(attempt.seed, seat)
-    const rewards: Spoil['rewards'] = { ...spec.loot, marks: spec.marks * (attempt.challenge ? 2 : 1) }
-    if (roll < chance) rewards[roll < chance * 0.24 ? 'core-void' : 'core-pest'] = 1
+    const rewards: Spoil['rewards'] = { ...spec.loot, marks: spec.marks * (attempt.challenge ? balance.loot.challengeMarksMultiplier : 1) }
+    if (roll < chance) rewards[roll < chance * balance.loot.voidShare ? 'core-void' : 'core-pest'] = 1
     if (first && zone !== 'nest') {
-      rewards.ichor = (rewards.ichor ?? 0) + 3
-      rewards['curse-core'] = 1
+      rewards.ichor = (rewards.ichor ?? 0) + balance.loot.firstClear.ichor
+      rewards['curse-core'] = balance.loot.firstClear['curse-core']
     }
-    const relic = first ? spec.relic : roll < 0.32 ? (seat % 2 ? 'ember-loop' : 'hollow-loop') : null
+    const relic = first ? spec.relic : roll < balance.loot.repeatRelicChance ? (seat % 2 ? 'ember-loop' : 'hollow-loop') : null
     return { seat, rewards, relic }
   })
 }
@@ -117,7 +118,7 @@ export function sweepZone(profile: Profile, zone: ZoneId, now: number): Profile 
   const sameDay = day <= profile.campaign.chargeDay
   return {
     ...profile,
-    relicary: addStock(profile.relicary, { ash: 6 }),
+    relicary: addStock(profile.relicary, { ash: balance.dungeonRewards.sweep.ash }),
     campaign: { ...profile.campaign, chargeDay: sameDay ? profile.campaign.chargeDay : day,
       usedEnergy: (sameDay ? profile.campaign.usedEnergy : 0) + sweepCost },
   }
