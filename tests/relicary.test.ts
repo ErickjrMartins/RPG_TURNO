@@ -1,9 +1,18 @@
 import 'fake-indexeddb/auto'
 import { expect, it } from 'vitest'
 import { combatPowerFor } from '../src/domain/combat-power'
-import { attributesFor, newProfile } from '../src/domain/profile'
+import { attributesFor, equip, newProfile } from '../src/domain/profile'
 import { addRelic, addStock, chooseLineage, chooseMastery, dismantleRelics, dismantleSelection, equipRelic, glyphFamily, gradeRelic, lockRelic, newRelicary, organizeRelics, refineRelic, removePin, setPin, stockPiles, toggleGlyph, trainMastery, transferRefinement } from '../src/domain/relicary'
 import { SaveRepository } from '../src/persistence/save'
+
+it('preenche o segundo anel livre no equipar rápido e mantém a posição de uma peça já equipada', () => {
+  const profile = newProfile('Ana', 'warrior', 'feminine')
+  const bag = addRelic(addRelic(profile.relicary, 'ember-loop'), 'hollow-loop')
+  const withFirst = equip({ ...profile, relicary: bag }, 'ember-loop')
+  const withBoth = equip(withFirst, 'hollow-loop')
+  expect(withBoth.relicary.slots).toEqual({ ringLeft: 'ember-loop', ringRight: 'hollow-loop' })
+  expect(equip(withBoth, 'hollow-loop')).toBe(withBoth)
+})
 
 it('soma apenas itens equipados e aumenta o poder total com melhorias defensivas', () => {
   const profile = newProfile('Ana', 'warrior', 'feminine')

@@ -8,16 +8,17 @@ import { isCampaign, isZone, newCampaign, rewardExpedition, zoneUnlocked, type B
 import { eventMission, isEvents, newEvents, type Events } from './events'
 import { isWardrobe, newWardrobe, styleBonuses, type Wardrobe } from './wardrobe'
 import { relicSpec } from '../content/relics'
-import { addRelic, addStock, equipRelic, gearBonuses, isRelicary, isRelicId, newRelicary, type Relicary } from './relicary'
+import { addRelic, addStock, equipRelic, gearBonuses, isRelicary, isRelicId, newRelicary, quickEquipSlot, type Relicary } from './relicary'
 
 import { startingMageLoadout, validMageLoadout, validMageRanks, type MageLoadout, type MageRanks } from './mage'
 
 import { isBindings, newBindings, rewardBinding, type Bindings } from './bindings'
-import { levelFor } from './experience'
+import { gainExperience, levelFor, migrateLegacyXp } from './experience'
+import { victoryExperience } from './experience-rewards'
 
 export { levelFor } from './experience'
 
-export const schemaVersion = 9
+export const schemaVersion = 10
 
 export interface Hero {
   name: string
@@ -163,22 +164,28 @@ export function isProfile(value: unknown): value is Profile {
 
 export function decodeProfile(value: unknown): Profile | null {
   if (isProfile(value)) return value
+  if (!isRecord(value) || !isHero(value.hero)) return null
+  const hero = { ...value.hero, xp: migrateLegacyXp(value.hero.xp) }
+  if (value.schemaVersion === 9) {
+    const migrated = { ...value, schemaVersion, hero }
+    return isProfile(migrated) ? migrated : null
+  }
   const bindings = newBindings()
-  if (isRecord(value) && value.schemaVersion === 8) {
-    const migrated = { ...value, schemaVersion, bindings }
+  if (value.schemaVersion === 8) {
+    const migrated = { ...value, schemaVersion, hero, bindings }
     return isProfile(migrated) ? migrated : null
   }
-  const mageLoadout = isRecord(value) && isHero(value.hero) && value.hero.classId === 'mage' ? startingMageLoadout() : null
-  if (isRecord(value) && value.schemaVersion === 7) {
-    const migrated = { ...value, schemaVersion, bindings, mageLoadout }
+  const mageLoadout = hero.classId === 'mage' ? startingMageLoadout() : null
+  if (value.schemaVersion === 7) {
+    const migrated = { ...value, schemaVersion, hero, bindings, mageLoadout }
     return isProfile(migrated) ? migrated : null
   }
-  if (isRecord(value) && (value.schemaVersion === 4 || value.schemaVersion === 5 || value.schemaVersion === 6)) {
-    const migrated = { ...value, schemaVersion, bindings, campaign: value.schemaVersion === 4 ? newCampaign() : value.campaign,
+  if (value.schemaVersion === 4 || value.schemaVersion === 5 || value.schemaVersion === 6) {
+    const migrated = { ...value, schemaVersion, hero, bindings, campaign: value.schemaVersion === 4 ? newCampaign() : value.campaign,
       wardrobe: value.schemaVersion === 6 ? value.wardrobe : newWardrobe(), events: value.schemaVersion === 6 ? value.events : newEvents(), mageRanks: {}, mageLoadout }
     return isProfile(migrated) ? migrated : null
   }
-  if (isRecord(value) && (value.schemaVersion === 2 || value.schemaVersion === 3)
+  if ((value.schemaVersion === 2 || value.schemaVersion === 3)
     && Array.isArray(value.recruits) && Array.isArray(value.inventory) && value.inventory.every(isRelicId)) {
     const { inventory, equipped, ...legacy } = value
     let relicary = inventory.reduce((bag, id) => addRelic(bag, id), newRelicary())
@@ -188,6 +195,7 @@ export function decodeProfile(value: unknown): Profile | null {
     const migrated = {
       ...legacy,
       schemaVersion,
+      hero,
       bindings,
       relicary,
       campaign: newCampaign(),
@@ -200,12 +208,12 @@ export function decodeProfile(value: unknown): Profile | null {
     }
     return isProfile(migrated) ? migrated : null
   }
-  if (isRecord(value) && value.schemaVersion === 1 && isHero(value.hero)
+  if (value.schemaVersion === 1
     && typeof value.revision === 'string' && isCount(value.gold) && isCount(value.supplies)) {
     return {
       ...newProfile(value.hero.name, value.hero.classId, value.hero.presentation),
       revision: value.revision,
-      hero: value.hero,
+      hero,
       gold: value.gold,
       supplies: value.supplies,
     }
@@ -238,12 +246,13 @@ export function settleAttempt(profile: Profile, attempt: Attempt, result: 'victo
   }
   profile = updateCity(profile, now)
   if (result === 'defeat' || attempt.encounter === 'drill') return { ...profile, pending: null }
-  profile = { ...profile, bindings: rewardBinding(profile.bindings) }
+  const xp = gainExperience(profile.hero.xp, victoryExperience(profile, active))
+  profile = { ...profile, hero: { ...profile.hero, xp }, bindings: rewardBinding(profile.bindings) }
   const reward = encounters[attempt.encounter].reward
   const gold = Math.max(profile.gold, Math.min(goldLimit(profile.city), profile.gold + reward.gold))
   if (isZone(attempt.encounter)) {
     const prepared = { ...profile, gold, supplies: profile.supplies + reward.supplies }
-    return eventMission(rewardExpedition(prepared, active, attempt.encounter, reward.xp, score), now)
+    return eventMission(rewardExpedition(prepared, active, attempt.encounter, score), now)
   }
   return {
     ...profile,
@@ -251,7 +260,6 @@ export function settleAttempt(profile: Profile, attempt: Attempt, result: 'victo
     completed: [...profile.completed, attempt.encounter],
     gold,
     supplies: profile.supplies + reward.supplies,
-    hero: { ...profile.hero, xp: profile.hero.xp + reward.xp },
     relicary: addStock(reward.itemId ? addRelic(profile.relicary, reward.itemId) : profile.relicary, balance.loot.fixed[attempt.encounter]),
     city: profile.city.farm.since === null ? { ...profile.city, farm: { stored: 0, since: now } } : profile.city,
   }
@@ -284,7 +292,9 @@ export function equip(profile: Profile, key: string, slot?: Parameters<typeof eq
   if (profile.pending) throw new Error('Equipe a relíquia na base.')
   const item = profile.relicary.relics.find((entry) => entry.key === key)
   if (!item) throw new Error('Esta relíquia está indisponível.')
-  const destination = slot ?? relicSpec(item.id).slots[0]!
+  const defaultSlot = quickEquipSlot(profile.relicary, item)
+  if (!slot && profile.relicary.slots[defaultSlot] === key) return profile
+  const destination = slot ?? defaultSlot
   if (isTroop(destination) && !profile.recruits.some((entry) => entry.id === destination)) throw new Error('Recrute a tropa primeiro.')
   return { ...profile, relicary: equipRelic(profile.relicary, key, destination) }
 }

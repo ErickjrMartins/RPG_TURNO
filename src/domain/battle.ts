@@ -1,7 +1,8 @@
 import { balance } from '../content/balance'
 import { abyssSpecs, effectNames, encounters, skillsByClass, troops, type EffectKind, type Skill, type Visual } from '../content/adventure'
 import { zone } from '../content/campaign'
-import type { BossId } from '../content/bosses'
+import { bosses, type BossId } from '../content/bosses'
+import { challengeLevelBonus, scaleChallengeEnemy } from './experience-rewards'
 import { monsters, type CoreArt, type MonsterId } from '../content/monsters'
 import { boundCurses, isBoundCurse, type BoundCurseId } from '../content/bindings'
 import { bindingAttributes, bindingRank } from './bindings'
@@ -33,6 +34,8 @@ export interface Unit extends Attributes {
   precision: number
   resistance: number
   boss?: BossId
+  level?: number
+  elite?: true
   bindingRank?: number
 }
 
@@ -46,6 +49,7 @@ export interface Abyss {
 
 export interface Battle {
   attempt: Attempt
+  challengeLevels: number
   phase: Phase
   round: number
   units: Unit[]
@@ -104,13 +108,15 @@ export function startBattle(profile: Profile): Battle {
   const attempt = profile.pending
   if (!attempt) throw new Error('Não há um encontro em andamento.')
   const heroStats = attributesFor(profile)
+  const heroLevel = levelFor(profile.hero.xp)
+  const challengeLevels = challengeLevelBonus(attempt, heroLevel)
   const hero = unit('hero', profile.hero.name, 'hero', 'allies', 1, heroStats)
   const units = [hero]
   if (attempt.encounter === 'ruins') {
     units.push(
       unit('guide', 'Agente de Alvor', 'sentry', 'allies', 0, { hp: 72, power: 15, defense: 7, speed: 8 }),
-      unit('crawler', 'Rastejante de Concreto', 'crawler', 'enemies', 1, { hp: 50, power: 14, defense: 5, speed: 6 }),
-      unit('wisp', 'Vulto do Véu', 'wisp', 'enemies', 4, { hp: 37, power: 14, defense: 3, speed: 9 }),
+      { ...unit('crawler', 'Rastejante de Concreto', 'crawler', 'enemies', 1, { hp: 50, power: 14, defense: 5, speed: 6 }), level: balance.experience.rewards.stationLevel },
+      { ...unit('wisp', 'Vulto do Véu', 'wisp', 'enemies', 4, { hp: 37, power: 14, defense: 3, speed: 9 }), level: balance.experience.rewards.stationLevel },
     )
   } else if (attempt.encounter === 'drill') {
     addBinding(units, profile)
@@ -122,16 +128,16 @@ export function startBattle(profile: Profile): Battle {
     addBinding(units, profile)
     if (isZone(attempt.encounter)) {
       const stage = zone(attempt.encounter)
+      const bossLevel = bosses[attempt.encounter].level + challengeLevels
       for (let slot = 0; slot < stage.focus; slot++) {
         const id = stage.monsters?.[slot]
         const position = [1, 4, 0][slot]!
-        if (id) {
-          const monster = monsters[id]
-          units.push(unit(`focus-${slot}`, monster.name, monster.art, 'enemies', position, monster))
-        } else {
-          units.push(unit(`focus-${slot}`, `Foco de Mácula ${slot + 1}`, slot % 2 ? 'wisp' : 'crawler', 'enemies', position,
-            { hp: 29 + slot * 8, power: 10 + slot, defense: 5, speed: 6 + slot }))
-        }
+        const monster = id ? monsters[id] : { name: `Foco de Mácula ${slot + 1}`, art: slot % 2 ? 'wisp' as const : 'crawler' as const,
+          hp: 29 + slot * 8, power: 10 + slot, defense: 5, speed: 6 + slot }
+        const elite = slot === stage.focus - 1
+        const level = elite ? bossLevel : Math.max(1, bossLevel - balance.experience.rewards.commonLevelsBelowBoss)
+        units.push({ ...unit(`focus-${slot}`, monster.name, monster.art, 'enemies', position, scaleChallengeEnemy(monster, challengeLevels)),
+          level, ...(elite ? { elite: true as const } : {}) })
       }
       for (let seat = 2; seat <= (attempt.teamSize ?? 1); seat++) {
         const slot = [0, 2, 3, 4, 5].find((spot) => !units.some((entry) => entry.team === 'allies' && entry.slot === spot))
@@ -145,7 +151,7 @@ export function startBattle(profile: Profile): Battle {
   }
   const classId = profile.hero.classId
   const jurasUnlocked = attempt.encounter !== 'ruins'
-  const abyssRank = levelFor(profile.hero.xp) >= 2 && (profile.city.buildings.council.level >= 2 || profile.completed.includes('gate')) ? 2 : 1
+  const abyssRank = heroLevel >= 2 && (profile.city.buildings.council.level >= 2 || profile.completed.includes('gate')) ? 2 : 1
   const glyph = glyphFamily(profile.relicary)
   const arcana = mageBonuses(profile.mageRanks, profile.mageLoadout)
   const baseSkills = skillsByClass[classId].map((skill): Skill => {
@@ -161,6 +167,7 @@ export function startBattle(profile: Profile): Battle {
   const abyss = { ...abyssSpecs[classId], cost: abyssSpecs[classId].cost - arcana.abyssDiscount }
   return {
     attempt,
+    challengeLevels,
     phase: 'player',
     round: 1,
     units,
@@ -325,7 +332,8 @@ function checkOutcome(state: Battle, events: BattleEvent[]): void {
       && state.units.every((entry) => entry.team === 'allies' || entry.hp === 0)) {
       const { core } = zone(state.attempt.encounter)
       state.units = state.units.filter((entry) => entry.team === 'allies')
-      state.units.push({ ...unit('nucleus', core.name, core.art, 'enemies', 1, core.stats), boss: state.attempt.encounter })
+      const level = bosses[state.attempt.encounter].level + state.challengeLevels
+      state.units.push({ ...unit('nucleus', core.name, core.art, 'enemies', 1, scaleChallengeEnemy(core.stats, state.challengeLevels)), boss: state.attempt.encounter, level })
       state.nucleus = true
       state.sealed = state.attempt.encounter === 'nest'
       events.push({ kind: 'summon', target: 'nucleus', text: state.sealed ? 'Barreira erguida. Abra um Abismo para romper o selo.' : `${core.name} emergiu.` })

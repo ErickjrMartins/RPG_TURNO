@@ -1,3 +1,4 @@
+import { balance } from '../content/balance'
 import { encounters } from '../content/adventure'
 import { baseName } from '../content/city'
 import { coreExchange, dailyEnergy, regions, zones, zonesIds, type Region } from '../content/campaign'
@@ -17,7 +18,7 @@ export function missionsView(profile: Profile, challenge: boolean, size: number,
     <section class="panel detail-panel">
       <h2>Zonas de Quarentena</h2>
       <div class="detail-actions"><button class="small-button" data-action="challenge" aria-pressed="${challenge}">Romper Selo</button>
-        <p>Calamidade Desperta: inimigos causam 35% a mais de dano. Dobra as Marcas e aumenta a chance de núcleos completos.</p>
+        <p>Calamidade Desperta: inimigos causam 35% a mais de dano. Dobra as Marcas, aumenta a chance de núcleos completos e dá XP extra contra inimigos do seu nível. No desafio ${zones[balance.experience.rewards.scalingChallenge.zone].name}, os inimigos acompanham o nível do herói.</p>
         ${bag.energy ? `<button class="small-button" data-action="energy" ${energy >= dailyEnergy ? 'disabled' : ''}>Usar Frasco de Energia · ${bag.energy}</button>` : ''}</div>
       ${(Object.keys(regions) as Region[]).map((region) => `<div class="region-chapter terrain-${region}">
       <h3>${regions[region]}</h3><div class="chapter-grid">${zonesIds.filter((id) => id !== 'nest' && zones[id].region === region).map((id) => {

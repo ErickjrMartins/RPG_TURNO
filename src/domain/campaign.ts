@@ -87,7 +87,7 @@ export function expeditionSpoils(attempt: Attempt, zone: ZoneId, first: boolean)
   })
 }
 
-export function rewardExpedition(profile: Profile, attempt: Attempt, zone: ZoneId, xp: number, score?: BattleScore): Profile {
+export function rewardExpedition(profile: Profile, attempt: Attempt, zone: ZoneId, score?: BattleScore): Profile {
   const previous = profile.campaign.zones[zone]
   const first = !previous?.clears
   const stars = 1 + Number(!!score && score.rounds <= zones[zone].ratingRounds)
@@ -101,7 +101,6 @@ export function rewardExpedition(profile: Profile, attempt: Attempt, zone: ZoneI
   return {
     ...profile,
     pending: null,
-    hero: { ...profile.hero, xp: profile.hero.xp + xp },
     relicary,
     campaign: {
       ...profile.campaign,

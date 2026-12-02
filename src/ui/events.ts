@@ -1,3 +1,4 @@
+import { balance } from '../content/balance'
 import { baseName } from '../content/city'
 import { coutureCost, loginRewards, packs, rechargeGoals, seasonCost, spinCost, spinPity, spinRate, threadCost } from '../content/events'
 import { stock, type StockId } from '../content/relics'
@@ -80,6 +81,7 @@ export function eventsView(profile: Profile, error: string, receiptChecked: bool
     <p class="form-error" role="status">${safe(error)}</p>
     <section class="panel detail-panel">
       <h2>Calendário de Login</h2>
+      <p>Cada resgate rende ${balance.experience.rewards.dailyEvent} XP até o nível máximo.</p>
       <div class="login-grid">${loginRewards.map((reward, index) => {
         const day = index + 1
         const taken = events.signIns.includes(day)

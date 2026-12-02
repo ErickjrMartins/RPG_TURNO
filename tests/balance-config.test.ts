@@ -3,11 +3,11 @@ import { balance, parseBalanceConfig } from '../src/content/balance'
 
 describe('configuração de balanceamento', () => {
   it('carrega uma revisão serializável e devolve uma cópia imutável', () => {
-    const input = { ...balance, experience: { ...balance.experience, hero: { ...balance.experience.hero, xpPerLevel: 110 } } }
+    const input = { ...balance, experience: { ...balance.experience, hero: { ...balance.experience.hero, baseXp: 110 } } }
     const candidate = parseBalanceConfig(JSON.parse(JSON.stringify(input)))
-    expect(candidate).toMatchObject({ schemaVersion: 1, revision: '1.0.0' })
-    expect(candidate.experience.hero.xpPerLevel).toBe(110)
-    expect(balance.experience.hero.xpPerLevel).toBe(100)
+    expect(candidate).toMatchObject({ schemaVersion: 2, revision: '2.0.0' })
+    expect(candidate.experience.hero.baseXp).toBe(110)
+    expect(balance.experience.hero.baseXp).toBe(100)
     expect(Object.isFrozen(candidate.experience.hero)).toBe(true)
     expect(Object.isFrozen(candidate.economy.city.upgrades.council)).toBe(true)
     expect(Object.isFrozen(candidate.economy.city.upgrades.council[0])).toBe(true)
@@ -15,7 +15,7 @@ describe('configuração de balanceamento', () => {
   })
 
   it('preserva campos pendentes e valida limiares futuros antes da ativação', () => {
-    expect(balance.experience.hero.maxLevel).toBeNull()
+    expect(balance.experience.hero.maxLevel).toBe(100)
     expect(balance.experience.hero.xpThresholds).toBeNull()
     expect(balance.crafting.recipes).toBeNull()
     expect(balance.enhancement.successChance).toBeNull()
@@ -51,7 +51,7 @@ describe('configuração de balanceamento', () => {
   })
 
   it('impede versões incompatíveis, limites contraditórios e campos desconhecidos', () => {
-    expect(() => parseBalanceConfig({ ...balance, schemaVersion: 2 })).toThrow('schemaVersion')
+    expect(() => parseBalanceConfig({ ...balance, schemaVersion: 1 })).toThrow('schemaVersion')
     expect(() => parseBalanceConfig({ ...balance, revision: 'teste' })).toThrow('revision')
     expect(() => parseBalanceConfig({ ...balance, xpPorNivel: 10 })).toThrow('xpPorNivel')
     expect(() => parseBalanceConfig({

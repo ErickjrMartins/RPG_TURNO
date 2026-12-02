@@ -35,7 +35,8 @@ import { PlayerHud } from './ui/player-hud'
 import { eventsView, wardrobeView } from './ui/events'
 import { missionsView } from './ui/campaign'
 import { campView, updateCityView } from './ui/city'
-import { filters, relicaryView, type RelicFilter } from './ui/relicary'
+import { filters, paintRelicSelection, relicaryView, type RelicFilter } from './ui/relicary'
+import { InventoryPreview } from './ui/inventory-preview'
 import { createView, titleView } from './ui/foundation'
 import { message, sigil } from './ui/html'
 import { mountPortraitMotion } from './ui/portrait-motion'
@@ -60,7 +61,7 @@ root.innerHTML = `
     <div class="view-width player-hud-slot" data-player-hud hidden></div>
     <main id="view" aria-busy="true"><p class="loading">Carregando Reinos da Aurora…</p></main>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.7.4</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.8.0</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!
@@ -80,6 +81,7 @@ let testAdminReturn: GameScreen = 'camp'
 let testAdminNotice = ''
 let restartTestBattle = false
 let profile: Profile | null = null
+const inventoryPreview = new InventoryPreview(view, () => profile)
 let repository: SaveRepository | undefined
 let arena: ArenaScene | undefined
 let stageLoading = false
@@ -100,7 +102,7 @@ let attackImpact: (() => void) | undefined
 let attackFinishing = false
 let timer: number | undefined
 let building: BuildingId = 'barracks'
-let earnedGold = 0
+let earned = { gold: 0, xp: 0 }
 let challenge = false
 let partySize = 2
 let wardrobeSlot: StyleSlot = 'mantle'
@@ -184,6 +186,7 @@ function arrivalActive(): boolean {
 }
 
 function render(focusHeading = false, events: readonly BattleEvent[] = []): void {
+  inventoryPreview.hide()
   if (walkingMap && screen !== walkingMap) {
     mapWalk.stop()
     walkingMap = undefined
@@ -228,7 +231,7 @@ function render(focusHeading = false, events: readonly BattleEvent[] = []): void
     bossHud.paint(view.querySelector<HTMLElement>('[data-boss-hud]')!, battle, events, !skip && !reducedMotion.matches, paused, speed)
     view.querySelector('[data-stage-slot]')?.append(stageHost)
   } else if (screen === 'result' && profile && battle) {
-    view.innerHTML = resultView(battle.attempt.encounter, battle.phase === 'victory', profile, earnedGold, battle.attempt.id)
+    view.innerHTML = resultView(battle.attempt.encounter, battle.phase === 'victory', profile, earned, battle.attempt.id)
   } else if (screen === 'plaza' && profile) {
     view.innerHTML = plazaView()
     paintPlaza(view, profile, plaza.state, mapWalk.pose)
@@ -444,7 +447,7 @@ function saveResult(): void {
   const fallen = units.filter((entry) => entry.team === 'allies' && entry.hp === 0).length
   void campaign((current) => {
     const result = settleAttempt(current, attempt, phase, Date.now(), { rounds: round, corrosion, fallen })
-    earnedGold = result.gold - current.gold
+    earned = { gold: result.gold - current.gold, xp: result.hero.xp - current.hero.xp }
     return result
   }, () => {
     screen = 'result'
@@ -548,7 +551,12 @@ function relicAction(action: string, value: string | undefined): boolean {
       if (next) relicState.filter = next
       break
     }
-    case 'relic-select': relicState.chosen = value ?? ''; break
+    case 'relic-select':
+      if (screen === 'relicary' && profile && value) {
+        relicState.chosen = value
+        paintRelicSelection(view, profile, value)
+      }
+      return true
     case 'relic-bulk': relicState.bulk = !relicState.bulk; break
     case 'relic-forge': {
       document.getElementById('relic-details')?.scrollIntoView({ block: 'start' })
@@ -601,6 +609,13 @@ root.addEventListener('change', (event) => {
   if (!isTroop(troop)) return
   const slot = Number(event.target.value)
   void campaign((current) => moveRecruit(current, troop, slot))
+})
+
+view.addEventListener('dblclick', (event) => {
+  if (screen !== 'relicary' || busy || event.button !== 0 || !(event.target instanceof Element)) return
+  const cell = event.target.closest<HTMLButtonElement>('.relic-cell[data-value]')
+  const key = cell?.dataset.value
+  if (key) void campaign((current) => equip(current, key))
 })
 
 root.addEventListener('submit', (event) => {

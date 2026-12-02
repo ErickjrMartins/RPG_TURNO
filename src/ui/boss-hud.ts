@@ -47,7 +47,7 @@ function markup({ unit, spec }: HudState): string {
     <div class="boss-portrait">
       <img class="boss-face" src="${combatantArt(`portrait-${unit.art}`)}" alt="">
       <img class="boss-rim" src="${assetUrl('boss-medallion.webp')}" alt="">
-      <span class="boss-level"><small aria-hidden="true">NV</small><span class="visually-hidden">Nível </span>${spec.level}</span>
+      <span class="boss-level"><small aria-hidden="true">NV</small><span class="visually-hidden">Nível </span>${unit.level ?? spec.level}</span>
     </div>
     <ul class="boss-effects" aria-label="Efeitos e habilidades do chefe" hidden></ul>
   </section>`

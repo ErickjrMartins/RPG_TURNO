@@ -9,9 +9,9 @@ describe('painel de testes', () => {
     expect(levelFor(next.hero.xp)).toBe(12)
     expect(attributesFor(next).hp).toBe(attributesFor(profile).hp + 88)
     expect(next).toMatchObject({ gold: 1200, supplies: 320, pending: profile.pending, nextAttempt: profile.nextAttempt })
-    const withXp = { ...next, hero: { ...next.hero, xp: 1127 }, recruits: [{ id: 'sentry' as const, level: 1, slot: 0 }] }
+    const withXp = { ...next, hero: { ...next.hero, xp: next.hero.xp + 27 }, recruits: [{ id: 'sentry' as const, level: 1, slot: 0 }] }
     const edit = setTestProgress(withXp, { level: 12, gold: 1250, supplies: 320, troops: { sentry: 3 } })
-    expect(edit.hero.xp).toBe(1127)
+    expect(edit.hero.xp).toBe(withXp.hero.xp)
     expect(edit.recruits[0]?.level).toBe(3)
     expect(isProfile(edit)).toBe(true)
   })

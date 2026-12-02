@@ -116,7 +116,7 @@ A paleta acompanha a invocação do reforço do Custódio e a quebra da barreira
 
 ### Inventário e equipamentos
 
-O Relicário tem seis slots de herói: arma, manto, rosário, dois anéis e talismã. Algumas relíquias podem equipar as tropas. O equipamento atualiza atributos e aparece na comparação com ganhos e perdas. A grade começa com 48 posições, seis colunas no desktop, filtros e materiais em pilhas de até 999. Excedentes entram em reserva. É possível organizar, expandir com ouro e confirmar o desmonte de peças comuns ou incomuns elegíveis. Peças equipadas, bloqueadas ou raras ficam protegidas.
+O Relicário tem seis slots de herói: arma, manto, rosário, dois anéis e talismã. Algumas relíquias podem equipar as tropas. Na grade, passar o mouse ou focar com o teclado abre uma prévia. Um clique ou toque seleciona os detalhes, onde há botões para escolher o slot. Dois cliques em uma relíquia equipam no primeiro slot compatível livre, ou no primeiro compatível quando todos estão ocupados. O equipamento atualiza atributos e aparece na comparação com ganhos e perdas. A grade começa com 48 posições, seis colunas no desktop, filtros e materiais em pilhas de até 999. Excedentes entram em reserva. É possível organizar, expandir com ouro e confirmar o desmonte de peças comuns ou incomuns elegíveis. Peças equipadas, bloqueadas ou raras ficam protegidas.
 
 Refinamento determinístico consome Cinzas de Maldição e Coágulos de Icor. A promoção de grau usa núcleos e materiais de campanha. Selos de Enxerto transferem o refinamento para outra relíquia compatível. O grau abre de dois a quatro encaixes para Pregos de Selamento, recuperáveis gratuitamente. Algumas afinidades e Pregos reduzem o custo da Jura.
 
@@ -187,6 +187,12 @@ A praça comum fica dentro da Central. O jogador pode visitar e se movimentar lo
 ## Progressão
 
 Batalhas e missões concedem XP, créditos e itens. O XP sobe o nível do herói e desbloqueia habilidades. Equipamentos alteram atributos, melhorias da Sala de Comando liberam avanços na cidade e requisitos de missão ou nível controlam a abertura de novas regiões. A dificuldade cresce com padrões de ataque, composição inimiga e efeitos de combate.
+
+O custo para subir de nível é `floor(100 × nível atual^1,8)`. Os primeiros três avanços exigem 100, 348 e 722 XP. A sobra passa para o próximo nível e uma recompensa pode conceder vários níveis. O teto inicial configurável é 100.
+
+Na vitória, o herói recebe o XP dos inimigos comuns, elites e chefes derrotados. A Estação Aurora e o Bloqueio concluem missões principais. A primeira conclusão de uma expedição concede um bônus de missão secundária. Bloqueio e Observatório são marcos da campanha. Cada expedição rende XP de masmorra e o modo Desafio adiciona bônus. O calendário de login concede XP de evento uma vez ao dia. Reforços invocados, derrotas, varreduras e o Simulador ficam fora das recompensas de XP.
+
+Inimigos inferiores reduzem o XP por nível de diferença. A oito níveis abaixo, o combate correspondente deixa de conceder XP. O Desafio do Observatório escala os atributos dos inimigos até o nível do herói e dá uma recompensa proporcional à faixa de XP nos níveis avançados.
 
 A expansão PvE prevê novas regiões, pesquisa, forja ampliada, talentos, gemas, masmorras, montaria, criatura auxiliar, desafios locais e conquistas. Um QTE acessível é uma possibilidade para experimento futuro. Conta, PvP, guildas, combate cooperativo, chat e eventos online constituem uma fase posterior independente da presença na Pátio de Alvor.
 

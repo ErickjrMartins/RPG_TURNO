@@ -38,13 +38,14 @@ function unitLabel(unit: Unit, actionable: boolean, affected: boolean, aura: boo
   const point = pointFor(unit)
   const shield = shieldOf(unit)
   const effects = unit.effects.map((effect) => effectNames[effect.kind])
+  const level = unit.bindingRank ?? (unit.boss ? undefined : unit.level)
   const tag = actionable ? 'button' : 'div'
   const control = actionable ? `type="button" data-action="target" data-value="${unit.id}" aria-label="Selecionar alvo: ${safe(unit.name)}, ${unit.hp} de ${unit.maxHp} de vida"` : ''
   return `<${tag} ${control} class="unit-label ${unit.team} ${unit.hp === 0 ? 'fallen' : ''} ${actionable ? 'actionable' : ''} ${affected ? 'area-target' : ''} ${aura ? 'abyss-unit' : ''}"
       style="--lane:${(unit.slot % 3) - 1};--x:${point.x / arenaWidth * 100}%;--y:${point.y / arenaHeight * 100}%">
     <strong${unit.boss ? ' class="visually-hidden"' : ''}>${safe(unit.name)}</strong>
     ${healthBar(unit, shield)}
-    <small>${unit.bindingRank ? `Nv. ${unit.bindingRank} · ` : ''}${unit.hp} / ${unit.maxHp}${shield > 0 ? ` · ${shield} escudo` : ''}</small>
+    <small>${level ? `Nv. ${level} · ` : ''}${unit.elite ? 'Elite · ' : ''}${unit.hp} / ${unit.maxHp}${shield > 0 ? ` · ${shield} escudo` : ''}</small>
     ${effects.length ? `<span class="condition">${effects.join(' · ')}</span>` : ''}
   </${tag}>`
 }
@@ -136,7 +137,7 @@ export function battleView(display: BattleDisplay) {
   return { heading, arenaClass, arenaStyle, arena, body }
 }
 
-export function resultView(encounter: EncounterId, victory: boolean, profile: Profile, earnedGold: number, attemptId: number): string {
+export function resultView(encounter: EncounterId, victory: boolean, profile: Profile, earned: { gold: number; xp: number }, attemptId: number): string {
   const reward = encounters[encounter].reward
   const drill = encounter === 'drill'
   const discovered = victory ? boundCurseIds.find((id) => boundCurses[id].unlock === encounter) : undefined
@@ -148,7 +149,7 @@ export function resultView(encounter: EncounterId, victory: boolean, profile: Pr
         <div class="eyebrow">${encounters[encounter].name}</div>
         <h1>${victory ? 'Vitória' : 'Derrota'}</h1>
         <p>${drill ? 'Exercício concluído. O treinamento está disponível para repetir.' : victory ? `A passagem está livre, ${safe(profile.hero.name)}. Seu progresso foi salvo.` : 'Sua formação recuou. Reagrupe-se e tente o encontro novamente.'}</p>
-        ${victory && !drill ? `<ul class="rewards"><li><strong>+${reward.xp}</strong> XP</li><li><strong>+${earnedGold}</strong> Créditos</li><li><strong>+${reward.supplies}</strong> Provisões</li>${reward.itemId ? `<li><strong>${items[reward.itemId].name}</strong></li>` : ''}</ul>` : ''}
+        ${victory && !drill ? `<ul class="rewards"><li><strong>+${earned.xp.toLocaleString('pt-BR')}</strong> XP</li><li><strong>+${earned.gold}</strong> Créditos</li><li><strong>+${reward.supplies}</strong> Provisões</li>${reward.itemId ? `<li><strong>${items[reward.itemId].name}</strong></li>` : ''}</ul>` : ''}
         ${last ? `<p>${last.stars}/3 estrelas${last.first && last.zone !== 'nest' ? ' · Primeira Purificação' : ''}</p><ul class="expedition-loot">${last.spoils.map((entry) => {
           const material = (Object.keys(entry.rewards) as StockId[]).map((id) => `${entry.rewards[id]} ${stock[id].name}`)
           if (entry.relic) material.push(relicSpec(entry.relic).name)

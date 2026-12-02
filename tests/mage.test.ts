@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { xpAtLevel } from '../src/domain/experience'
 import { mageNodeIds, type MageNodeId } from '../src/content/mage'
 import { advanceBattle, availableTargets, playerAction, skillBlocked, startBattle, type Battle } from '../src/domain/battle'
 import { magePoints, resetMageTree, toggleMageSlot, trainMageNode } from '../src/domain/mage'
@@ -8,7 +9,7 @@ const caster = (): Profile => ({ ...newProfile('Nara', 'mage', 'feminine'), comp
 
 function trainedCaster(nodes: MageNodeId[]) {
   const profile = caster()
-  return nodes.reduce(trainMageNode, { ...profile, hero: { ...profile.hero, xp: 750 } })
+  return nodes.reduce(trainMageNode, { ...profile, hero: { ...profile.hero, xp: xpAtLevel(8) + 50 } })
 }
 
 function rehearsal(profile = caster()): Battle {
@@ -29,7 +30,7 @@ it('respeita pré-requisitos e devolve os pontos redistribuídos', () => {
 
 it('migra a v7 com os 15 nós e mantém as passivas antigas equipadas', () => {
   const profile = trainedCaster(['focus', 'rift', 'oath'])
-  const legacy = { ...profile, schemaVersion: 7, mageLoadout: undefined }
+  const legacy = { ...profile, schemaVersion: 7, hero: { ...profile.hero, xp: 750 }, mageLoadout: undefined }
   const migrated = decodeProfile(legacy)!
   expect(mageNodeIds).toHaveLength(15)
   expect(migrated.mageRanks).toEqual(profile.mageRanks)

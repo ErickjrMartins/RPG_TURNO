@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { classIds, className } from '../src/content/classes'
+import { addRelic, equipRelic } from '../src/domain/relicary'
 import { isProfile, levelFor, newProfile } from '../src/domain/profile'
 import { SaveRepository } from '../src/persistence/save'
 
@@ -74,6 +75,34 @@ it('recupera a última revisão íntegra quando o registro atual é inválido', 
       database.close()
     }
   } finally {
+    repository.close()
+  }
+})
+
+it('retoma e grava um save v9 com XP parcial e relíquia equipada', async () => {
+  const repository = await SaveRepository.open()
+  const database = await new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open('reinos-da-aurora', 1)
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
+  try {
+    const profile = newProfile('Nara', 'warrior', 'feminine')
+    const old = { ...profile, schemaVersion: 9, revision: 'antigo', hero: { ...profile.hero, xp: 140 },
+      relicary: equipRelic(addRelic(profile.relicary, 'dawn-brooch'), 'dawn-brooch', 'rosary') }
+    await new Promise<void>((resolve, reject) => {
+      const transaction = database.transaction('profiles', 'readwrite')
+      transaction.objectStore('profiles').put(old, 'campaign')
+      transaction.oncomplete = () => resolve()
+      transaction.onabort = () => reject(transaction.error)
+    })
+    const migrated = (await repository.load())!
+    expect(migrated.hero.xp).toBe(239)
+    expect(migrated.relicary.slots.rosary).toBe('dawn-brooch')
+    await repository.commit(migrated.revision, (current) => ({ ...current!, gold: 5 }))
+    expect(await repository.load()).toMatchObject({ schemaVersion: 10, hero: { xp: 239 }, relicary: old.relicary, gold: 5 })
+  } finally {
+    database.close()
     repository.close()
   }
 })

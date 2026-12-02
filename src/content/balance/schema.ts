@@ -83,13 +83,27 @@ const money = object({ gold: count, supplies: count })
 const baseAttributes = object({ hp: positiveCount, power: count, defense: count, speed: positiveCount })
 
 const configReader = object({
-  schemaVersion: (value: unknown, path: string): 1 => {
-    if (value !== 1) invalid(path, 'schema incompatível')
+  schemaVersion: (value: unknown, path: string): 2 => {
+    if (value !== 2) invalid(path, 'schema incompatível')
     return value
   },
   revision: textMatching(/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/),
   experience: object({
-    hero: object({ xpPerLevel: positiveCount, maxLevel: nullable(positiveCount), xpThresholds: nullable(list(count)) }),
+    hero: object({ baseXp: positiveCount, exponent: numberIn(1, 10), maxLevel: numberIn(1, 9999, true), xpThresholds: nullable(list(count)) }),
+    difference: object({ zeroAt: positiveCount, penaltyPerLevel: probability, bonusAfter: count, bonusPerLevel: probability, maxBonus: probability }),
+    rewards: object({
+      enemyBase: object({ common: count, elite: count, boss: count }), enemyGrowthPerLevel: nonNegative,
+      stationLevel: positiveCount, commonLevelsBelowBoss: count,
+      mainQuest: object({ ruins: count, gate: count }), campaign: object({ gate: count, observatory: count }),
+      sideQuestFirstClear: count, dailyEvent: count, challengeBonus: probability,
+      dungeons: table(zones, count), scalingChallenge: object({
+        zone: (value: unknown, path: string) => {
+          const zone = zones.find((entry) => entry === value)
+          return zone ?? invalid(path, 'expedição desconhecida')
+        },
+        xpFraction: probability, statsPerLevel: growth,
+      }),
+    }),
     magePoints: object({ initial: count, perLevel: count }),
     binding: object({ xpPerRank: positiveCount, maxRank: positiveCount, xpPerVictory: count }),
   }),
@@ -156,7 +170,7 @@ const configReader = object({
     }),
   }),
   dungeonRewards: object({
-    encounters: table(['ruins', 'gate', 'drill', ...zones] as const, object({ xp: count, gold: count, supplies: count })),
+    encounters: table(['ruins', 'gate', 'drill', ...zones] as const, object({ gold: count, supplies: count })),
     expeditionRatings: table(zones, positiveCount),
     sweep: object({ energyPerDay: positiveCount, energyPerSweep: positiveCount, ash: count }),
     expeditionEvent: object({ threads: count, freeSpins: count, maxFreeSpins: positiveCount }),
@@ -185,9 +199,12 @@ export function parseBalanceConfig(value: unknown): BalanceConfig {
     if (thresholds[0] !== 0 || thresholds.some((xp, index) => index > 0 && xp <= thresholds[index - 1]!)) {
       invalid('experience.hero.xpThresholds', 'os limiares devem começar em zero e crescer')
     }
-    if (hero.maxLevel !== null && thresholds.length !== hero.maxLevel) {
+    if (thresholds.length !== hero.maxLevel) {
       invalid('experience.hero.maxLevel', 'deve corresponder à quantidade de limiares')
     }
+  } else if (!Number.isSafeInteger(Array.from({ length: hero.maxLevel - 1 }, (_, index) =>
+    Math.floor(hero.baseXp * (index + 1) ** hero.exponent)).reduce((total, xp) => total + xp, 0))) {
+    invalid('experience.hero', 'o total de XP supera a precisão do armazenamento')
   }
   const { grade } = config.enhancement
   if (grade.min > grade.max || config.equipment.affinity.minGrade > grade.max) invalid('enhancement.grade', 'intervalo de graus incompatível')

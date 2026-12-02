@@ -2,10 +2,19 @@ import type { BalanceConfig } from './schema'
 
 // Valores da campanha atual. Null reserva um campo para uma decisão de balanceamento.
 export const balanceDefaults = {
-  schemaVersion: 1,
-  revision: '1.0.0',
+  schemaVersion: 2,
+  revision: '2.0.0',
   experience: {
-    hero: { xpPerLevel: 100, maxLevel: null, xpThresholds: null },
+    hero: { baseXp: 100, exponent: 1.8, maxLevel: 100, xpThresholds: null },
+    difference: { zeroAt: 8, penaltyPerLevel: 0.12, bonusAfter: 1, bonusPerLevel: 0.05, maxBonus: 0.25 },
+    rewards: {
+      enemyBase: { common: 8, elite: 14, boss: 28 }, enemyGrowthPerLevel: 0.10,
+      stationLevel: 1, commonLevelsBelowBoss: 1,
+      mainQuest: { ruins: 44, gate: 30 }, campaign: { gate: 20, observatory: 80 },
+      sideQuestFirstClear: 25, dailyEvent: 20, challengeBonus: 0.35,
+      dungeons: { watch: 40, hollow: 40, core: 40, drowned: 50, mothvault: 55, frostpath: 60, observatory: 65, nest: 60 },
+      scalingChallenge: { zone: 'observatory', xpFraction: 0.05, statsPerLevel: { hp: 8, power: 1, defense: 1 } },
+    },
     magePoints: { initial: 2, perLevel: 2 },
     binding: { xpPerRank: 30, maxRank: 5, xpPerVictory: 24 },
   },
@@ -83,10 +92,10 @@ export const balanceDefaults = {
   },
   dungeonRewards: {
     encounters: {
-      ruins: { xp: 60, gold: 60, supplies: 5 }, gate: { xp: 80, gold: 85, supplies: 3 }, drill: { xp: 0, gold: 0, supplies: 0 },
-      watch: { xp: 40, gold: 22, supplies: 2 }, hollow: { xp: 40, gold: 28, supplies: 2 }, core: { xp: 40, gold: 34, supplies: 3 },
-      drowned: { xp: 50, gold: 38, supplies: 3 }, mothvault: { xp: 55, gold: 42, supplies: 3 }, frostpath: { xp: 60, gold: 46, supplies: 4 },
-      observatory: { xp: 65, gold: 50, supplies: 4 }, nest: { xp: 60, gold: 40, supplies: 3 },
+      ruins: { gold: 60, supplies: 5 }, gate: { gold: 85, supplies: 3 }, drill: { gold: 0, supplies: 0 },
+      watch: { gold: 22, supplies: 2 }, hollow: { gold: 28, supplies: 2 }, core: { gold: 34, supplies: 3 },
+      drowned: { gold: 38, supplies: 3 }, mothvault: { gold: 42, supplies: 3 }, frostpath: { gold: 46, supplies: 4 },
+      observatory: { gold: 50, supplies: 4 }, nest: { gold: 40, supplies: 3 },
     },
     expeditionRatings: { watch: 8, hollow: 10, core: 11, drowned: 11, mothvault: 12, frostpath: 12, observatory: 13, nest: 12 },
     sweep: { energyPerDay: 5, energyPerSweep: 1, ash: 6 },
