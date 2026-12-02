@@ -1,5 +1,10 @@
 # Registro de desenvolvimento
 
+## Ícones do inventário completo · 0.7.4
+
+- Três relíquias e 18 tipos de estoque receberam arte própria. O Relicário reaproveita o mesmo ícone na grade, nos detalhes e, para relíquias equipadas, nos slots do herói.
+- Os 26 itens do catálogo foram verificados no Chromium, incluindo as categorias e o carregamento offline em 390 px. Os 21 arquivos novos são WebPs transparentes de 128 × 128 e somam cerca de 112 KiB.
+
 ## Ícones do Relicário · 0.7.3
 
 - Broche do Alvorecer, Elo do Ocaso e Credencial da Linha 7 ganharam ícones próprios em WebP transparente de 128 × 128. Os três aparecem na grade, nos slots equipados e nos detalhes do Relicário.
