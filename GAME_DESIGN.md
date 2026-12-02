@@ -28,6 +28,10 @@ Na criação, os retratos das três classes reproduzem os vídeos de seleção c
 
 ## Mecânicas
 
+### Ficha do personagem
+
+O painel no canto superior esquerdo acompanha o herói nas telas da campanha com o nome escolhido, retrato, nível, Vida, XP e Poder. Na arena, a Vida reflete o estado do turno. Fora do combate, a barra exibe a Vida máxima disponível. O XP mede o progresso até o próximo nível, e o Poder mostra o atributo de combate com os bônus da ficha.
+
 ### Combate em formação
 
 - Cada equipe tem até seis posições em duas fileiras de três. O herói ocupa uma posição e pode levar até duas tropas aliadas no início.

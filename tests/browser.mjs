@@ -65,6 +65,8 @@ async function verifyAbyss(page, isTouch, heavyName) {
 async function finish(page, heavyName, isTouch) {
   const heavy = page.locator('[data-action="skill"]').filter({ hasText: heavyName })
   const basic = page.locator('[data-action="skill"]').first()
+  const name = await page.locator('.player-name').textContent()
+  const heroMeter = page.getByRole('meter', { name: 'Vida do personagem', exact: true })
   for (let i = 0; i < 18; i++) {
     await page.waitForFunction(() => document.querySelector('.target') || document.querySelector('.result-panel h1'))
     const outcome = page.locator('.result-panel h1')
@@ -72,6 +74,8 @@ async function finish(page, heavyName, isTouch) {
       assert.equal(await outcome.textContent(), 'Vitória')
       return
     }
+    const arenaMeter = page.locator('.unit-label.allies').getByRole('meter', { name: `Vida de ${name}`, exact: true })
+    assert.equal(await heroMeter.getAttribute('aria-valuenow'), await arenaMeter.getAttribute('aria-valuenow'), 'Vida da ficha acompanha o combate')
     const useHeavy = await heavy.getAttribute('aria-disabled') === 'false'
     const sealed = (await page.locator('.battle-brief').innerText()).startsWith('Barreira do Núcleo')
     const chosen = sealed && await page.locator('.ultimate-skill[aria-disabled="false"]').count() ? page.locator('.ultimate-skill') : useHeavy ? heavy : basic
@@ -209,6 +213,19 @@ async function testCampaign(browser, setup) {
     await page.locator('.character-art').evaluate(image => image.decode())
     await page.getByRole('button', { name: 'Começar aventura' }).click()
     await page.getByRole('heading', { name: 'Estação Aurora' }).waitFor()
+    const hud = page.getByRole('region', { name: 'Ficha do personagem' })
+    const xpGauge = hud.getByRole('meter', { name: 'Experiência do personagem' })
+    const power = hud.locator('[data-power]')
+    assert.equal(await hud.locator('[data-name]').textContent(), name)
+    assert.equal(await hud.locator('[data-level]').textContent(), '1')
+    assert.equal(await xpGauge.getAttribute('aria-valuetext'), '0 / 100 (0%)')
+    await hud.locator('[data-portrait]').evaluate(image => image.decode())
+    assert(await hud.evaluate((panel) => {
+      const { top, left, right, width } = panel.getBoundingClientRect()
+      const view = document.querySelector('#view').getBoundingClientRect()
+      return left >= 0 && left < (innerWidth - width) / 2 + 1 && right <= innerWidth && top < view.top
+    }), 'A ficha fica alinhada no canto superior esquerdo')
+    if (process.env.AURORA_SCREENSHOTS) await hud.screenshot({ path: `work/hud-${id}-${form}.png` })
     await page.locator('.arena-canvas canvas').waitFor()
     await page.waitForFunction(() => {
       const canvas = document.querySelector('.arena-canvas canvas')
@@ -228,8 +245,11 @@ async function testCampaign(browser, setup) {
     await finish(page, heavy, isMobile)
     await page.getByRole('button', { name: 'Seguir para Alvor' }).click()
     await page.getByRole('heading', { name: 'Central de Contenção' }).waitFor()
+    assert.equal(await xpGauge.getAttribute('aria-valuetext'), '60 / 100 (60%)')
+    const initialPower = Number(await power.textContent())
     await page.getByRole('button', { name: 'Equipar', exact: true }).click()
     await page.getByText('Equipado', { exact: true }).waitFor()
+    assert.equal(Number(await power.textContent()), initialPower + 3)
     await recruit(page, 'sentry')
     await recruit(page, 'bowman')
     await page.locator('#formation-bowman').selectOption('5')
@@ -248,6 +268,8 @@ async function testCampaign(browser, setup) {
     await finish(page, heavy, isMobile)
     await page.getByRole('button', { name: 'Seguir para Alvor' }).click()
     await page.getByText('Nível 2 · 140 XP', { exact: false }).waitFor()
+    assert.equal(await hud.locator('[data-level]').textContent(), '2')
+    assert.equal(await xpGauge.getAttribute('aria-valuetext'), '40 / 100 (40%)')
     assert.equal(await page.locator('[data-balance=gold]').textContent(), '94')
     await page.reload()
     await page.getByRole('button', { name: 'Continuar' }).click()
