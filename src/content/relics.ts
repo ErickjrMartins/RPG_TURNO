@@ -32,12 +32,12 @@ interface RelicSpec {
 }
 
 export const relics = {
-  'dawn-brooch': { name: items['dawn-brooch'].name, slots: ['rosary'], rarity: 'Comum', bonus: { power: 3, defense: 2 }, troop: true },
-  'gate-insignia': { name: items['gate-insignia'].name, slots: ['talisman'], rarity: 'Incomum', bonus: { power: 5, defense: 3 }, troop: true },
+  'dawn-brooch': { name: items['dawn-brooch'].name, icon: 'relic-dawn-brooch.webp', slots: ['rosary'], rarity: 'Comum', bonus: { power: 3, defense: 2 }, troop: true },
+  'gate-insignia': { name: items['gate-insignia'].name, icon: 'relic-gate-insignia.webp', slots: ['talisman'], rarity: 'Incomum', bonus: { power: 5, defense: 3 }, troop: true },
   'veil-edge': { name: 'Lâmina do Limiar', icon: 'relic-veil-edge.webp', slots: ['weapon'], rarity: 'Comum', bonus: { power: 6, precision: 2 } },
   'ash-mantle': { name: 'Manto de Vigília', icon: 'relic-ash-mantle.webp', slots: ['mantle'], rarity: 'Incomum', bonus: { hp: 18, defense: 4 } },
   'ember-loop': { name: 'Elo da Brasa', slots: ['ringLeft', 'ringRight'], rarity: 'Comum', bonus: { power: 3, precision: 1 }, troop: true },
-  'hollow-loop': { name: 'Elo do Ocaso', slots: ['ringLeft', 'ringRight'], rarity: 'Incomum', bonus: { hp: 10, resistance: 5 } },
+  'hollow-loop': { name: 'Elo do Ocaso', icon: 'relic-hollow-loop.webp', slots: ['ringLeft', 'ringRight'], rarity: 'Incomum', bonus: { hp: 10, resistance: 5 } },
   'veil-rosary': { name: 'Rosário do Limiar', slots: ['rosary'], rarity: 'Rara', bonus: { defense: 5, resistance: 8 }, affinity: 3 },
   'abyss-heart': { name: 'Coração do Abismo', slots: ['talisman'], rarity: 'Rara', bonus: { hp: 14, power: 8 }, affinity: 4 },
 } as const satisfies Record<string, RelicSpec>
