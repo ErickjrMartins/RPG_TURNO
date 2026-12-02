@@ -1,4 +1,5 @@
 import { combatantArt } from '../assets'
+import { balance } from './balance'
 
 export interface Attributes {
   hp: number
@@ -18,7 +19,7 @@ export const classes = {
     resource: 'Ímpeto',
     icon: '⚔︎',
     color: '#dcaf7a',
-    attributes: { hp: 138, power: 25, defense: 12, speed: 7 },
+    attributes: balance.character.classes.warrior,
   },
   archer: {
     name: 'Atirador',
@@ -30,7 +31,7 @@ export const classes = {
     resource: 'Concentração',
     icon: '➶',
     color: '#b9ce9d',
-    attributes: { hp: 105, power: 28, defense: 7, speed: 13 },
+    attributes: balance.character.classes.archer,
   },
   mage: {
     name: 'Canalizador',
@@ -42,7 +43,7 @@ export const classes = {
     resource: 'Foco',
     icon: '✧',
     color: '#c9aadf',
-    attributes: { hp: 112, power: 27, defense: 5, speed: 10 },
+    attributes: balance.character.classes.mage,
   },
 } as const
 

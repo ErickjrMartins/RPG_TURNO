@@ -1,3 +1,4 @@
+import { balance } from './content/balance'
 import { Plaza } from './game/plaza'
 import { isBoundCurse } from './content/bindings'
 import { bindCurse } from './domain/bindings'
@@ -551,8 +552,9 @@ function relicAction(action: string, value: string | undefined): boolean {
     case 'relic-dismantle': modifyRelicary(dismantleRelics, () => { relicState.bulk = false }); return true
     case 'relic-expand':
       void campaign((current) => {
-        if (current.gold < 25 || current.relicary.capacity >= 120) throw new Error('Espaço ou créditos insuficientes.')
-        return { ...current, gold: current.gold - 25, relicary: { ...current.relicary, capacity: current.relicary.capacity + 6 } }
+        const { expansionCredits, expansionSlots, maxCapacity } = balance.economy.inventory
+        if (current.gold < expansionCredits || current.relicary.capacity >= maxCapacity) throw new Error('Espaço ou créditos insuficientes.')
+        return { ...current, gold: current.gold - expansionCredits, relicary: { ...current.relicary, capacity: current.relicary.capacity + expansionSlots } }
       })
       return true
     case 'equip-slot': if (item && (isGearSlot(value) || isTroop(value))) void campaign((current) => equip(current, item.key, value)); return true

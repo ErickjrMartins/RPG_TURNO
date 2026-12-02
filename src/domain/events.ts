@@ -1,3 +1,4 @@
+import { balance } from '../content/balance'
 import { coutureCost, loginRewards, packs, rechargeGoals, seasonCost, spinCost, spinPity, spinRate, threadCost, type PackId } from '../content/events'
 import { appearance, type AppearanceId } from '../content/wardrobe'
 import type { Profile } from './profile'
@@ -34,7 +35,7 @@ export function isEvents(value: unknown): value is Events {
     && within(data.cash, Number.MAX_SAFE_INTEGER) && within(data.recharged, Number.MAX_SAFE_INTEGER)
     && Array.isArray(data.goals) && new Set(data.goals).size === data.goals.length && data.goals.every((goal) => within(goal, 2))
     && Array.isArray(data.receipts) && new Set(data.receipts).size === data.receipts.length && data.receipts.every((key) => typeof key === 'string' && /^[a-zA-Z0-9-]{1,100}$/.test(key))
-    && within(data.freeSpins, 99) && within(data.pity, spinPity - 1) && typeof data.season === 'boolean'
+    && within(data.freeSpins, balance.dungeonRewards.expeditionEvent.maxFreeSpins) && within(data.pity, spinPity - 1) && typeof data.season === 'boolean'
     && (data.lastSpin === null || data.lastSpin === 'aura' || data.lastSpin === 'threads')
 }
 
@@ -118,5 +119,6 @@ export function spinAltar(profile: Profile, now: number, roll: number): Profile 
 
 export function eventMission(profile: Profile, now: number): Profile {
   const events = currentEvents(profile.events, now)
-  return { ...profile, relicary: addStock(profile.relicary, { 'profaned-thread': 2 }), events: { ...events, freeSpins: Math.min(99, events.freeSpins + 1) } }
+  const { threads, freeSpins, maxFreeSpins } = balance.dungeonRewards.expeditionEvent
+  return { ...profile, relicary: addStock(profile.relicary, { 'profaned-thread': threads }), events: { ...events, freeSpins: Math.min(maxFreeSpins, events.freeSpins + freeSpins) } }
 }

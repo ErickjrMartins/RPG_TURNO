@@ -1,3 +1,4 @@
+import { balance } from '../content/balance'
 import { abyssSpecs, effectNames, encounters, skillsByClass, troops, type EffectKind, type Skill, type Visual } from '../content/adventure'
 import { zone } from '../content/campaign'
 import type { BossId } from '../content/bosses'
@@ -86,6 +87,11 @@ interface Transition {
   events: BattleEvent[]
 }
 
+const {
+  damage: damageConfig, critical: criticalConfig, resources, effects: effectConfig,
+  oath, mastery: masteryConfig, abyss: abyssConfig,
+} = balance.combat
+
 const basicNpcSkill: Skill = {
   id: 'npc-attack', name: 'Ataque', icon: '', description: '', cost: 0, cooldown: 0, target: 'front', damage: 1,
 }
@@ -158,7 +164,7 @@ export function startBattle(profile: Profile): Battle {
     phase: 'player',
     round: 1,
     units,
-    energy: (glyph === 'pest' ? 30 : 20) + styleBonuses(profile.wardrobe).energy + arcana.focus,
+    energy: (glyph === 'pest' ? resources.pestGlyphEnergy : resources.energyInitial) + styleBonuses(profile.wardrobe).energy + arcana.focus,
     cooldowns: {},
     skills: jurasUnlocked ? [...readySkills, abyss] : baseSkills.filter((skill) => skill.id !== 'chorus'),
     seed: attempt.seed,
@@ -168,7 +174,7 @@ export function startBattle(profile: Profile): Battle {
     jurasUnlocked,
     abyssRank,
     abyss: null,
-    macula: jurasUnlocked ? 24 + arcana.macula : 0,
+    macula: jurasUnlocked ? resources.maculaInitial + arcana.macula : 0,
     corrosion: 0,
     affinity: heroStats.affinity + arcana.affinity,
     glyph,
@@ -257,7 +263,7 @@ function damage(state: Battle, target: Unit, amount: number, source: string, eve
     return
   }
   if (state.abyss?.classId === 'warrior' && target.team === 'allies') {
-    amount = Math.max(1, Math.round(amount * (state.abyss.rank === 2 ? 0.64 : 0.7)))
+    amount = Math.max(damageConfig.minimum, Math.round(amount * (state.abyss.rank === 2 ? abyssConfig.bastionDamageRankTwo : abyssConfig.bastionDamage)))
   }
   const shield = target.effects.find((effect) => effect.kind === 'shield')
   const absorbed = Math.min(amount, shield?.strength ?? 0)
@@ -285,13 +291,15 @@ function applySkill(state: Battle, actor: Unit, targets: Unit[], skill: Skill, e
   for (const target of targets) {
     if (skill.damage) {
       const hunter = state.abyss?.classId === 'archer' && state.abyss.target === target.id && actor.team === 'allies'
-      const mark = (target.effects.find((effect) => effect.kind === 'marked')?.strength ?? 0) + (hunter ? (state.abyss?.rank === 2 ? 0.5 : 0.4) : 0)
+      const mark = (target.effects.find((effect) => effect.kind === 'marked')?.strength ?? 0) + (hunter ? (state.abyss?.rank === 2 ? abyssConfig.hunterMarkRankTwo : abyssConfig.hunterMark) : 0)
       const weak = actor.effects.find((effect) => effect.kind === 'weakened')?.strength ?? 0
       const roll = random(state)
-      const critical = roll < Math.min(0.35, 0.1 + actor.precision / 500)
-      const power = actor.power * skill.damage * powerUp * (state.attempt.challenge && actor.team === 'enemies' ? 1.35 : 1) * (1 - weak) * (critical ? 1.45 : 0.91 + roll * 0.18)
+      const critical = roll < Math.min(criticalConfig.maxChance, criticalConfig.baseChance + actor.precision / criticalConfig.precisionDivisor)
+      const challenge = state.attempt.challenge && actor.team === 'enemies' ? balance.enemies.challengeDamageMultiplier : 1
+      const rollFactor = critical ? criticalConfig.multiplier : damageConfig.ordinaryBase + roll * damageConfig.ordinarySpread
+      const power = actor.power * skill.damage * powerUp * challenge * (1 - weak) * rollFactor
       const inCircle = actor.id === 'hero' && state.abyss?.classId === 'mage' && (target.slot >= 3) === state.abyss.rear
-      const amount = Math.max(1, Math.round((power - target.defense * 0.55) * (1 + mark) * (inCircle ? 1.2 : 1)))
+      const amount = Math.max(damageConfig.minimum, Math.round((power - target.defense * damageConfig.defenseFactor) * (1 + mark) * (inCircle ? abyssConfig.circleDamage : 1)))
       damage(state, target, amount, actor.id, events)
       if (critical) events.push({ kind: 'effect', target: target.id, text: 'Acerto crítico!' })
     }
@@ -301,8 +309,8 @@ function applySkill(state: Battle, actor: Unit, targets: Unit[], skill: Skill, e
       const friendly = effect.kind === 'shield' || effect.kind === 'mending'
       const scaled = effect.strength * (effect.kind === 'mending' ? healingPower : powerUp)
       const strength = effect.kind === 'shield' || effect.kind === 'burning' ? Math.round(scaled) : scaled
-      const rounds = friendly ? effect.rounds : Math.max(1, effect.rounds - Math.floor(target.resistance / 10))
-        + (state.glyph === 'void' && actor.id === 'hero' ? 1 : 0)
+      const rounds = friendly ? effect.rounds : Math.max(effectConfig.minimumEnemyRounds, effect.rounds - Math.floor(target.resistance / effectConfig.resistancePerRound))
+        + (state.glyph === 'void' && actor.id === 'hero' ? effectConfig.voidGlyphRounds : 0)
       target.effects = [...target.effects.filter((entry) => entry.kind !== effect.kind), { kind: effect.kind, strength, rounds }]
       events.push({ kind: 'effect', target: target.id, text: `${target.name} recebeu ${effectNames[effect.kind]}.` })
     }
@@ -351,7 +359,7 @@ export function juraCost(state: Battle, skillId: string): number {
   const hero = state.units.find((entry) => entry.id === 'hero')!
   const mastery = state.mastery[skillId]
   const branch = Number(mastery?.[5] === 'oath') + Number(mastery?.[10] === 'oath')
-  return Math.max(1, Math.ceil(hero.maxHp * 0.1) - state.affinity - branch * 2)
+  return Math.max(oath.minCost, Math.ceil(hero.maxHp * oath.hpFraction) - state.affinity - branch * oath.discountPerMilestone)
 }
 
 export function abyssRounds(state: Battle): number {
@@ -369,13 +377,13 @@ function openAbyss(state: Battle, actor: Unit, target: Unit, targets: Unit[], sk
   }
   events.push({ kind: 'abyss-start', actor: actor.id, targets: targets.map((entry) => entry.id), visual: 'abyss', spell: skill.id, text: `${skill.name} aberto por ${rounds} rodadas.` })
   if (classId === 'warrior') {
-    applySkill(state, actor, targets, { ...skill, visual: 'ward', effect: { kind: 'shield', strength: rank === 2 ? 30 : 20, rounds } }, events)
+    applySkill(state, actor, targets, { ...skill, visual: 'ward', effect: { kind: 'shield', strength: rank === 2 ? abyssConfig.bastionShieldRankTwo : abyssConfig.bastionShield, rounds } }, events)
   }
 }
 
 export function initiative(state: Battle): Unit[] {
   const effective = (unit: Unit) => unit.speed - (state.abyss?.classId === 'mage'
-    && unit.team === 'enemies' && (unit.slot >= 3) === state.abyss.rear ? 4 : 0)
+    && unit.team === 'enemies' && (unit.slot >= 3) === state.abyss.rear ? abyssConfig.circleInitiativePenalty : 0)
   return state.units.filter((entry) => entry.id !== 'hero' && entry.hp > 0)
     .sort((first, second) => effective(second) - effective(first) || first.id.localeCompare(second.id, 'en'))
 }
@@ -391,10 +399,10 @@ export function playerAction(previous: Battle, skillId: string, targetId: string
   const events: BattleEvent[] = []
   if (overcharge) {
     const cost = juraCost(state, skillId)
-    if (!state.jurasUnlocked || skillUsesMacula(skill) || !skill.cost || actor.hp <= cost || state.corrosion >= 3) throw new Error('Jura Profana indisponível.')
+    if (!state.jurasUnlocked || skillUsesMacula(skill) || !skill.cost || actor.hp <= cost || state.corrosion >= oath.maxCorrosion) throw new Error('Jura Profana indisponível.')
     actor.hp -= cost
     state.corrosion++
-    events.push({ kind: 'jura', actor: actor.id, target: actor.id, text: `Jura Profana: −${cost} Vida, Corrosão Interna ${state.corrosion}/3.` })
+    events.push({ kind: 'jura', actor: actor.id, target: actor.id, text: `Jura Profana: −${cost} Vida, Corrosão Interna ${state.corrosion}/${oath.maxCorrosion}.` })
   }
   state.phase = 'resolution'
   if (skill.cooldown) state.cooldowns[skill.id] = skill.cooldown + 1
@@ -403,13 +411,13 @@ export function playerAction(previous: Battle, skillId: string, targetId: string
   } else {
     if (skillUsesMacula(skill)) state.macula -= skill.cost
     else {
-      state.energy = Math.min(100, state.energy - skill.cost + (skill.energy ?? 0))
-      if (state.jurasUnlocked) state.macula = Math.min(100, state.macula + (overcharge ? 38 : 24))
+      state.energy = Math.min(resources.energyCap, state.energy - skill.cost + (skill.energy ?? 0))
+      if (state.jurasUnlocked) state.macula = Math.min(resources.maculaCap, state.macula + (overcharge ? resources.maculaPerOath : resources.maculaPerAction))
     }
     const mastery = state.mastery[skillId]
     const chosenPath = overcharge ? 'oath' : 'safe'
     const branch = Number(mastery?.[5] === chosenPath) + Number(mastery?.[10] === chosenPath)
-    const potency = 1 + (overcharge ? 0.3 : 0) + ((mastery?.level ?? 1) - 1) * 0.02 + branch * 0.06
+    const potency = 1 + (overcharge ? oath.potencyBonus : 0) + ((mastery?.level ?? 1) - 1) * masteryConfig.potencyPerRank + branch * masteryConfig.potencyPerMilestone
     applySkill(state, actor, targets, skill, events, potency)
   }
   checkOutcome(state, events)
@@ -492,7 +500,7 @@ export function advanceBattle(previous: Battle): Transition {
     if (state.abyss.classId === 'mage') {
       const affected = state.units.filter((entry) => entry.hp > 0 && entry.team === 'enemies' && (entry.slot >= 3) === state.abyss?.rear)
       if (affected.length) events.push({ kind: 'action', actor: 'hero', visual: 'blast', spell: 'void-pulse', targets: affected.map((entry) => entry.id), text: 'O Círculo do Vazio pulsa.' })
-      for (const entry of affected) damage(state, entry, (state.abyss.rank === 2 ? 12 : 9) + state.magePulse, 'hero', events)
+      for (const entry of affected) damage(state, entry, (state.abyss.rank === 2 ? abyssConfig.circlePulseRankTwo : abyssConfig.circlePulse) + state.magePulse, 'hero', events)
     }
     state.abyss.rounds--
     if (state.abyss.rounds === 0) {
@@ -502,14 +510,14 @@ export function advanceBattle(previous: Battle): Transition {
   }
   const hero = state.units.find((entry) => entry.id === 'hero')!
   if (state.corrosion > 0) {
-    const harm = Math.min(hero.hp, state.corrosion * 2)
+    const harm = Math.min(hero.hp, state.corrosion * oath.corrosionDamage)
     hero.hp -= harm
     events.push({ kind: 'damage', target: 'hero', amount: harm, text: `Corrosão Interna causou ${harm} de dano.` })
   }
   checkOutcome(state, events)
   if (state.phase === 'resolution') {
     state.round++
-    state.energy = Math.min(100, state.energy + 5)
+    state.energy = Math.min(resources.energyCap, state.energy + resources.energyPerRound)
     for (const key of Object.keys(state.cooldowns)) state.cooldowns[key] = Math.max(0, (state.cooldowns[key] ?? 0) - 1)
     state.phase = 'player'
     events.push({ kind: 'round', text: `Rodada ${state.round}. Escolha sua habilidade.` })

@@ -142,7 +142,7 @@ it('reproduz a linha de base por semente e preserva o registro de ações', () =
   expect(measure()).toEqual(first)
   if (import.meta.env.VITE_AURORA_BASELINE_REPORT === '1') {
     const selected = import.meta.env.VITE_AURORA_BASELINE_SEED
-    const replay = selected === undefined ? undefined : first.filter(({ seed }) => seed === Number(selected))
+    const replay = selected === 'all' ? first : selected === undefined ? undefined : first.filter(({ seed }) => seed === Number(selected))
     console.log(JSON.stringify({ scenarios: report(first), replay }))
   }
 })

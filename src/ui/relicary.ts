@@ -1,17 +1,20 @@
+import { balance } from '../content/balance'
 import { baseName } from '../content/city'
 import { skillsByClass, troops } from '../content/adventure'
 import { assetUrl } from '../assets'
 import { styledHero } from './events'
 import { gearSlots, masteryPaths, pins, relicSpec, stock, type GearSlot, type GlyphId, type Lineage, type PinId } from '../content/relics'
 import { attributesFor, type Profile } from '../domain/profile'
-import { dismantleSelection, equipped, glyphFamily, relicBonuses, stockPiles, type Relic } from '../domain/relicary'
+import { dismantleSelection, equipped, glyphFamily, refinementCost, relicBonuses, stockPiles, type Relic } from '../domain/relicary'
 import { safe } from './html'
 
 export const filters = ['Tudo', 'Relíquias', 'Selos & Núcleos', 'Materiais', 'Consumíveis / Baús'] as const
 export type RelicFilter = typeof filters[number]
 const stats = { hp: 'Vida', power: 'Ataque', defense: 'Defesa', precision: 'Precisão', resistance: 'Resistência' } as const
 const slots = Object.keys(gearSlots) as GearSlot[]
-const weights = { hp: 1, power: 3, defense: 2, precision: 1, resistance: 1 }
+const weights = balance.combatPower.legacyRelicaryWeights
+const enhancement = balance.enhancement
+const inventory = balance.economy.inventory
 const keys = Object.keys(stats) as (keyof typeof stats)[]
 
 function gearIndex(bonus: ReturnType<typeof relicBonuses>): number {
@@ -36,6 +39,10 @@ function detail(profile: Profile, item: Relic): string {
   const previous = current && relicBonuses(current)
   const next = relicBonuses(item)
   const deltas = keys.map((key) => ({ name: stats[key], amount: next[key] - (previous?.[key] ?? 0) })).filter((diff) => diff.amount)
+  const refine = refinementCost(item.refine)
+  const { grade } = enhancement
+  const firstGrade = item.grade === grade.min
+  const pinSlots = item.grade + enhancement.pinSlotsAboveGrade
   const selectedPins = (Object.keys(pins) as PinId[]).filter((id) => (relicary.stock[id] ?? 0) > 0)
   const transfers = relicary.relics.filter((entry) => !entry.refine && item.refine && !item.locked && entry.key !== item.key)
   return `<section class="panel detail-panel" aria-labelledby="relic-details">
@@ -47,7 +54,7 @@ function detail(profile: Profile, item: Relic): string {
       <div><small>${gearSlots[slot]}</small><b>${current ? relicSpec(current.id).name : 'Slot vazio'}</b><span>${current ? bonusText(current) : 'Sem bônus'}</span></div>
     </div>
     <p class="relic-delta">${deltas.length ? deltas.map(({ name, amount }) => `<span class="${amount > 0 ? 'gain' : 'loss'}">${amount > 0 ? '+' : ''}${amount} ${name}</span>`).join('') : 'Atributos equivalentes.'}</p>
-    <p>${spec.affinity && item.grade >= 2 ? `Efeito de Jura: reduz o custo de Vida em ${spec.affinity}.` : 'Efeito de Jura: nenhum.'}</p>
+    <p>${spec.affinity && item.grade >= balance.equipment.affinity.minGrade ? `Efeito de Jura: reduz o custo de Vida em ${spec.affinity}.` : 'Efeito de Jura: nenhum.'}</p>
     <div class="detail-actions">
       ${spec.slots.map((id) => `<button class="small-button" data-action="equip-slot" data-value="${id}" ${relicary.slots[id] === item.key ? 'disabled' : ''}>Equipar · ${gearSlots[id]}</button>`).join('')}
       ${spec.troop ? profile.recruits.map(({ id }) => `<button class="small-button" data-action="equip-slot" data-value="${id}" ${relicary.troopGear[id] === item.key ? 'disabled' : ''}>Equipar · ${troops[id].name}</button>`).join('') : ''}
@@ -55,14 +62,14 @@ function detail(profile: Profile, item: Relic): string {
     </div>
     <h3>Forja e Enxerto</h3>
     <div class="detail-actions">
-      <button class="small-button" data-action="relic-refine" ${item.refine >= 10 ? 'disabled' : ''}>Refinar · ${2 + item.refine} cinzas + 1 icor</button>
-      <button class="small-button" data-action="relic-grade" ${item.grade >= 3 ? 'disabled' : ''}>Promover · 1 núcleo + 2 ${item.grade === 1 ? 'icor' : 'despertar'}</button>
-      ${transfers.length ? `<label for="relic-transfer">Destino do refinamento</label><select id="relic-transfer">${transfers.map((entry) => `<option value="${entry.key}">${relicSpec(entry.id).name}</option>`).join('')}</select><button class="small-button" data-action="relic-transfer">Transferir · 1 Selo de Enxerto</button>` : ''}
+      <button class="small-button" data-action="relic-refine" ${item.refine >= enhancement.refine.maxRank ? 'disabled' : ''}>Refinar · ${refine.ash} cinzas + ${refine.ichor} icor</button>
+      <button class="small-button" data-action="relic-grade" ${item.grade >= grade.max ? 'disabled' : ''}>Promover · ${grade.curseCore} núcleo + ${firstGrade ? grade.firstIchor : grade.laterAwakening} ${firstGrade ? 'icor' : 'despertar'}</button>
+      ${transfers.length ? `<label for="relic-transfer">Destino do refinamento</label><select id="relic-transfer">${transfers.map((entry) => `<option value="${entry.key}">${relicSpec(entry.id).name}</option>`).join('')}</select><button class="small-button" data-action="relic-transfer">Transferir · ${enhancement.transferGraft} Selo de Enxerto</button>` : ''}
     </div>
-    <h3>Pregos de Selamento · ${item.pins.length}/${item.grade + 1}</h3>
+    <h3>Pregos de Selamento · ${item.pins.length}/${pinSlots}</h3>
     <div class="detail-actions">
       ${item.pins.map((pin, index) => `<button class="small-button" data-action="pin-remove" data-value="${index}">Remover ${stock[pin].name}</button>`).join('')}
-      ${item.pins.length < item.grade + 1 ? selectedPins.map((pin) => `<button class="small-button" data-action="pin-place" data-value="${pin}">Encaixar ${stock[pin].name}</button>`).join('') : ''}
+      ${item.pins.length < pinSlots ? selectedPins.map((pin) => `<button class="small-button" data-action="pin-place" data-value="${pin}">Encaixar ${stock[pin].name}</button>`).join('') : ''}
     </div>
   </section>`
 }
@@ -81,7 +88,7 @@ function systems(profile: Profile): string {
         <button class="small-button" data-action="glyph-remove" data-value="${id}" ${installed === 0 ? 'disabled' : ''}>Remover</button></div></div>`
     }).join('')}
     <h3>Linhagens Amaldiçoadas</h3>
-    <div class="detail-actions">${(['pest', 'void'] as Lineage[]).map((id) => `<button class="small-button" data-action="lineage" data-value="${id}" aria-pressed="${relicary.lineage === id}" ${relicary.lineage === id ? 'disabled' : ''}>${relicary.unlockedLineages.includes(id) ? 'Ativar' : 'Forjar'} ${id === 'pest' ? 'Peste · +3 Ataque' : 'Vazio · +10 Resistência'}</button>`).join('')}</div>
+    <div class="detail-actions">${(['pest', 'void'] as Lineage[]).map((id) => `<button class="small-button" data-action="lineage" data-value="${id}" aria-pressed="${relicary.lineage === id}" ${relicary.lineage === id ? 'disabled' : ''}>${relicary.unlockedLineages.includes(id) ? 'Ativar' : 'Forjar'} ${id === 'pest' ? `Peste · +${balance.character.lineage.pestPower} Ataque` : `Vazio · +${balance.character.lineage.voidResistance} Resistência`}</button>`).join('')}</div>
     <p>Forjar custa 1 núcleo da linhagem e 1 Núcleo de Maldição.</p>
   </section>
   <section class="panel detail-panel"><h2>Maestria</h2>
@@ -89,8 +96,8 @@ function systems(profile: Profile): string {
       const mastery = relicary.mastery[skill.id]
       const level = mastery?.level ?? 1
       return `<div class="mastery-row">
-        <div class="management-row"><div><strong>${skill.name}</strong><span>Nível ${level}/10</span></div>
-        <button class="small-button" data-action="mastery-train" data-value="${skill.id}" ${level >= 10 ? 'disabled' : ''}>Treinar · ${level} cinzas</button></div>
+        <div class="management-row"><div><strong>${skill.name}</strong><span>Nível ${level}/${enhancement.mastery.maxRank}</span></div>
+        <button class="small-button" data-action="mastery-train" data-value="${skill.id}" ${level >= enhancement.mastery.maxRank ? 'disabled' : ''}>Treinar · ${level * enhancement.mastery.ashPerCurrentRank} cinzas</button></div>
         ${([5, 10] as const).filter((rank) => level >= rank).map((rank) => `<div class="detail-actions"><small>Nível ${rank}</small>${Object.entries(masteryPaths).map(([path, label]) => `<button class="small-button" data-action="mastery-choose" data-value="${skill.id}:${rank}:${path}" aria-pressed="${mastery?.[rank] === path}">${label}</button>`).join('')}</div>`).join('')}
       </div>`
     }).join('')}
@@ -109,7 +116,7 @@ export function relicaryView(profile: Profile, state: { chosen: string; filter: 
   const shownPiles = storedPiles.filter(({ id }) => filter === 'Tudo' || stock[id].category === filter)
   const entry = relicary.relics.find((item) => item.key === chosen) ?? shownRelics[0]
   const stockItem = (Object.keys(stock) as (keyof typeof stock)[]).find((id) => chosen === `stock:${id}`)
-  const strength = attr.power * 3 + attr.defense * 2 + attr.hp + attr.precision + attr.resistance
+  const strength = gearIndex(attr)
   const eligible = dismantleSelection(relicary)
   return `<section class="view-width base-screen" aria-labelledby="relic-title">
     <button class="back" data-action="${fromSky ? 'sky' : 'camp'}">← &nbsp; ${fromSky ? 'Reino dos Céus' : baseName}</button>
@@ -147,7 +154,7 @@ export function relicaryView(profile: Profile, state: { chosen: string; filter: 
           <button class="small-button" data-action="relic-organize">Organizar</button>
           <button class="small-button" data-action="relic-bulk">Expurgar / Desmontar em Massa</button>
           <button class="small-button" data-action="relic-forge" ${!entry ? 'disabled' : ''}>Forja / Enxerto Rápido</button>
-          <button class="small-button" data-action="relic-expand" ${relicary.capacity >= 120 ? 'disabled' : ''}>Expandir Espaço · 25 créditos</button>
+          <button class="small-button" data-action="relic-expand" ${relicary.capacity >= inventory.maxCapacity ? 'disabled' : ''}>Expandir Espaço · ${inventory.expansionCredits} créditos</button>
         </div>
         ${bulk ? `<div class="bulk-confirm"><strong>Prévia do desmonte</strong>
           <p>${eligible.length ? eligible.map((item) => relicSpec(item.id).name).join(', ') : 'Nenhuma relíquia comum ou incomum elegível.'}</p>

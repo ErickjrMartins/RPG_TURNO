@@ -1,3 +1,4 @@
+import { balance } from '../content/balance'
 import { abyssSpecs, effectNames, encounters, items, type EncounterId, type Skill } from '../content/adventure'
 import { boundCurses, boundCurseIds } from '../content/bindings'
 import { regions, zone } from '../content/campaign'
@@ -62,8 +63,9 @@ export function battleView(display: BattleDisplay) {
   const active = battle.abyss
   const hero = battle.units[0]!
   const cost = juraCost(battle, selected.id)
+  const { resources, oath } = balance.combat
   const canJura = !skillUsesMacula(selected) && selected.cost > 0
-  const canOvercharge = canAct && canJura && !selectedBlocked && hero.hp > cost && battle.corrosion < 3
+  const canOvercharge = canAct && canJura && !selectedBlocked && hero.hp > cost && battle.corrosion < oath.maxCorrosion
   const area = selected.target === 'allies' || selected.target === 'enemies' || selected.target === 'row'
     ? new Set(targets.flatMap((entry) => areaTargets(battle, selected, entry).map((target) => target.id)))
     : new Set()
@@ -104,7 +106,7 @@ export function battleView(display: BattleDisplay) {
           </div>
           <div class="command-heading">
             <h2>${canAct ? 'Sua vez' : paused ? 'Em pausa' : saving ? 'Salvando resultado' : arriving ? 'Entrada em cena' : 'Resolução'}</h2>
-            <div class="energy" style="--energy:${battle.energy}%"><span>${ownClass.resource}</span><strong>${battle.energy} / 100</strong></div>
+            <div class="energy" style="--energy:${battle.energy * 100 / resources.energyCap}%"><span>${ownClass.resource}</span><strong>${battle.energy} / ${resources.energyCap}</strong></div>
           </div>
           <div class="skill-list">
             ${battle.skills.map((skill, index) => {
@@ -118,10 +120,10 @@ export function battleView(display: BattleDisplay) {
           </div>
           <p class="skill-info">${selected.description}${selected.abyss ? ` Nível ${battle.abyssRank} · ${abyssRounds(battle)} rodadas.` : ''}</p>
           ${battle.jurasUnlocked ? `<div class="jura-controls">
-            <span>Mácula <strong>${battle.macula}/100</strong></span>
-            <span>Corrosão Interna <strong>${battle.corrosion}/3</strong></span>
+            <span>Mácula <strong>${battle.macula}/${resources.maculaCap}</strong></span>
+            <span>Corrosão Interna <strong>${battle.corrosion}/${oath.maxCorrosion}</strong></span>
             <button class="small-button" data-action="jura" aria-pressed="${overcharge}" ${!canOvercharge && !overcharge ? 'disabled' : ''}>Jura Profana</button>
-            ${canJura ? `<small>+30% de potência · −${cost} Vida · +1 Corrosão (2 de dano por acúmulo no fim da rodada)</small>` : ''}
+            ${canJura ? `<small>+${Math.round(oath.potencyBonus * 100)}% de potência · −${cost} Vida · +1 Corrosão (${oath.corrosionDamage} de dano por acúmulo no fim da rodada)</small>` : ''}
           </div>` : ''}
           <div class="target-list">
             ${canAct && !selectedBlocked ? `<span class="field-label">${selected.target === 'row' ? 'Escolha uma fileira' : selected.target === 'allies' ? 'Área aliada' : selected.target === 'lowest-ally' ? 'Aliado com menor porcentagem de Vida' : 'Escolha o alvo'}</span>${targets.map((target) => `<button class="small-button target" data-action="target" data-value="${target.id}">${selected.target === 'allies' ? (selected.abyss ? 'Abrir Abismo' : 'Toda a formação') : safe(target.name)}</button>`).join('')}` : ''}
