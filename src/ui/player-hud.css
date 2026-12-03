@@ -145,6 +145,12 @@
   font-variant-numeric: tabular-nums;
   text-shadow: 0 1px 2px #24120b, 0 0 9px #eb7a3370;
 }
+.player-power .player-power-temporary {
+  margin-top: 5px;
+  font: 700 clamp(9px, 1.15vw, 12px) / 1.1 var(--sans, sans-serif);
+  color: #aff7bf;
+}
+.player-power .player-power-temporary[data-direction='loss'] { color: #ffbda7; }
 
 @media (max-width: 470px) {
   .player-hud { grid-template-columns: 60px minmax(0, 1fr) minmax(56px, max-content); }

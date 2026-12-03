@@ -1,11 +1,12 @@
 import { assetUrl } from '../assets'
 import { heroArt } from '../content/classes'
-import type { Unit } from '../domain/battle'
-import { combatPowerFor } from '../domain/combat-power'
+import type { Battle } from '../domain/battle'
+import { combatPowerFor, temporaryPowerFor } from '../domain/combat-power'
 import { experienceFor } from '../domain/experience'
 import { attributesFor, type Profile } from '../domain/profile'
 
 const number = new Intl.NumberFormat('pt-BR')
+const signedNumber = new Intl.NumberFormat('pt-BR', { signDisplay: 'always' })
 const percentage = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 })
 
 function gauge(kind: 'life' | 'xp', label: string, description: string): string {
@@ -21,6 +22,8 @@ export class PlayerHud {
   private readonly name: HTMLElement
   private readonly level: HTMLElement
   private readonly power: HTMLElement
+  private readonly temporaryLabel: HTMLElement
+  private readonly temporaryPower: HTMLElement
   private readonly life: HTMLElement
   private readonly xp: HTMLElement
 
@@ -36,18 +39,22 @@ export class PlayerHud {
         ${gauge('life', 'Vida', 'Vida do personagem')}
         ${gauge('xp', 'XP', 'Experiência do personagem')}
       </div>
-      <dl class="player-power"><dt>Poder total</dt><dd data-power></dd></dl>
+      <dl class="player-power"><dt title="Poder permanente da ficha">Poder total</dt><dd data-power></dd>
+        <dt class="visually-hidden" data-temporary-label hidden>Poder temporário em combate</dt><dd class="player-power-temporary" data-temporary-power hidden></dd>
+      </dl>
     </section>`
     this.frame = host.querySelector('.player-hud')!
     this.portrait = host.querySelector('[data-portrait]')!
     this.name = host.querySelector('[data-name]')!
     this.level = host.querySelector('[data-level]')!
     this.power = host.querySelector('[data-power]')!
+    this.temporaryLabel = host.querySelector('[data-temporary-label]')!
+    this.temporaryPower = host.querySelector('[data-temporary-power]')!
     this.life = host.querySelector('[data-gauge="life"]')!
     this.xp = host.querySelector('[data-gauge="xp"]')!
   }
 
-  paint(profile: Profile | null, combatant?: Pick<Unit, 'hp' | 'maxHp'>): void {
+  paint(profile: Profile | null, battle?: Battle): void {
     this.host.hidden = !profile
     if (!profile) return
     const { name, classId, presentation, xp } = profile.hero
@@ -58,11 +65,20 @@ export class PlayerHud {
     }
     const experience = experienceFor(xp)
     const attributes = attributesFor(profile)
+    const combatant = battle?.units.find(({ id }) => id === 'hero')
     const maxHp = combatant?.maxHp ?? attributes.hp
     const hp = combatant?.hp ?? maxHp
     this.name.textContent = name
     this.level.textContent = number.format(experience.level)
-    this.power.textContent = number.format(combatPowerFor(attributes))
+    const power = combatPowerFor(profile, attributes)
+    const temporary = battle && combatant ? temporaryPowerFor(battle, combatant, classId) : 0
+    this.power.textContent = number.format(power)
+    this.power.dataset.power = String(power)
+    this.temporaryPower.hidden = temporary === 0
+    this.temporaryLabel.hidden = temporary === 0
+    this.temporaryPower.dataset.temporaryPower = String(temporary)
+    this.temporaryPower.dataset.direction = temporary > 0 ? 'gain' : 'loss'
+    this.temporaryPower.textContent = temporary ? `Temporário ${signedNumber.format(temporary)}` : ''
     this.paintGauge(this.life, hp, maxHp)
     if (experience.atMax) this.paintGauge(this.xp, 1, 1, false, 'Nível máximo')
     else this.paintGauge(this.xp, experience.current, experience.required, true)

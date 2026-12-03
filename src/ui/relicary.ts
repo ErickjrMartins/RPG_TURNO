@@ -11,7 +11,7 @@ import { combatPowerFor } from '../domain/combat-power'
 import { craftMethodFor, craftingDetails } from '../domain/crafting'
 import { equipmentBlock, equipmentDetails, rarityFor } from '../domain/equipment-scaling'
 import { attributesFor, heroGearWearer, type Profile } from '../domain/profile'
-import { activeGearSets, dismantleSelection, equipped, glyphFamily, isStock, quickEquipSlot, relicBonuses, stockPiles, type Relic } from '../domain/relicary'
+import { activeGearSets, dismantleSelection, equipRelic, equipped, glyphFamily, isStock, quickEquipSlot, relicBonuses, stockPiles, type Relic } from '../domain/relicary'
 import { safe } from './html'
 import { equipmentSetsView, setMarkView } from './equipment-sets'
 import { rarityLabel } from './rarity'
@@ -26,6 +26,7 @@ const enhancement = balance.enhancement
 const inventory = balance.economy.inventory
 const keys = Object.keys(stats) as (keyof typeof stats)[]
 const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 2 })
+const integer = new Intl.NumberFormat('pt-BR')
 
 function bonusText(item: Relic): string { return attributeSummary(relicBonuses(item)) }
 
@@ -199,7 +200,7 @@ export function relicaryView(profile: Profile, state: { chosen: string; filter: 
   const shownPiles = storedPiles.filter(({ id }) => filter === 'Tudo' || materialSpec(id).category === filter)
   const entry = relicary.relics.find((item) => item.key === chosen) ?? shownRelics[0]
   const stockItem = stockKey(chosen)
-  const strength = combatPowerFor(attr)
+  const strength = combatPowerFor(profile, attr)
   const activeSets = activeGearSets(relicary, wearer)
   const eligible = dismantleSelection(relicary)
   return `<section class="view-width base-screen" aria-labelledby="relic-title">
@@ -209,7 +210,7 @@ export function relicaryView(profile: Profile, state: { chosen: string; filter: 
     <div class="relic-layout">
       <section class="panel relic-character" aria-label="Equipamentos do herói">
         ${styledHero(profile)}
-        <div><h2>${safe(hero.name)}</h2><p>Índice de Calamidade <b>${strength}</b></p><p>Estabilidade de Mácula <b>${attr.affinity}</b></p>${activeSets.length ? `<p>Ressonância ativa · ${activeSets.map((id) => relicSets[id]).join(' · ')}</p>` : ''}</div>
+        <div><h2>${safe(hero.name)}</h2><p>Índice de Calamidade <b data-relicary-power="${strength}">${integer.format(strength)}</b></p><p>Estabilidade de Mácula <b>${attr.affinity}</b></p>${activeSets.length ? `<p>Ressonância ativa · ${activeSets.map((id) => relicSets[id]).join(' · ')}</p>` : ''}</div>
         <div class="detail-actions style-nav"><button class="small-button" data-action="wardrobe" data-value="mantle">Traje de Clã</button><button class="small-button" data-action="wardrobe" data-value="aura">Manifestação</button></div>
         <div class="hero-slot-list">${slots.map((id) => {
           const item = relicary.relics.find((entry) => entry.key === relicary.slots[id])
@@ -224,12 +225,10 @@ export function relicaryView(profile: Profile, state: { chosen: string; filter: 
           ${shownRelics.map((item) => {
             const spec = relicSpec(item.id)
             const slot = quickEquipSlot(relicary, item)
-            const wearing = relicary.relics.find((other) => other.key === relicary.slots[slot])
-            const bonus = relicBonuses(item)
-            const current = wearing && relicBonuses(wearing)
             const worn = equipped(relicary, item.key)
             const blocked = equipmentBlock(item, wearer)
-            const better = !worn && (!current || combatPowerFor(bonus) > combatPowerFor(current))
+            const better = !worn && !blocked && !item.locked
+              && combatPowerFor({ ...profile, relicary: equipRelic(relicary, item.key, slot) }) > strength
             const status = item.locked ? 'Bloqueada' : worn ? 'Equipada' : blocked ?? (better ? '<em>↑ Melhora</em>' : '')
             return `<button class="inventory-cell relic-cell" data-action="relic-select" data-value="${item.key}" aria-pressed="${entry?.key === item.key && !stockItem}">${itemIcon(spec.icon)}<b>${spec.name}</b><small>T${spec.family ?? 1} · ${rarityLabel(rarityFor(item))}</small>${status ? `<small>${status}</small>` : ''}</button>`
           }).join('')}

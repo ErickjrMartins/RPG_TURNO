@@ -30,7 +30,11 @@ Na criação, os retratos das três classes reproduzem os vídeos de seleção c
 
 ### Ficha do personagem
 
-O painel no canto superior esquerdo acompanha o herói nas telas da campanha com o nome escolhido, retrato, nível, Vida, XP e Poder total. Na arena, a Vida reflete o estado do turno. Fora do combate, a barra exibe a Vida máxima disponível. O XP mede o progresso até o próximo nível. O Poder total usa o Índice de Calamidade do Relicário sobre os atributos permanentes da ficha. Vida máxima + 3 × Ataque + 2 × Defesa + Precisão + Resistência formam a base. Os bônus percentuais dos equipamentos acrescentam pontos com pesos próprios.
+O painel no canto superior esquerdo acompanha o herói com o nome escolhido, retrato, nível, Vida, XP e Poder Total. Na arena, a Vida reflete o estado do turno. Fora do combate, a barra exibe a Vida máxima disponível. O XP mede o progresso até o próximo nível.
+
+O Poder Total e o Índice de Calamidade do Relicário mostram a mesma pontuação permanente. Cada unidade de Vida vale 1 ponto, Ataque vale 15 e Defesa vale 10. O ataque pertence ao tipo da classe e a defesa geral é contada uma vez. Cada ponto percentual de chance crítica vale 300 e cada ponto percentual de dano crítico adicional vale 100. A Precisão entra pela chance crítica efetiva, já limitada pelo teto do combate. O limite do recurso de classe vale 0,5 ponto por unidade. Penetração, velocidade de ataque e defesas especializadas têm pesos de referência para quando houver atributos próprios. A iniciativa da formação tem peso próprio.
+
+Equipamento, níveis, talentos, maestrias, glifos, indumentárias e passivas alimentam o cálculo. Habilidades preparadas e passivas são avaliadas pelos ganhos efetivos sobre a versão básica em uma referência curta de combate. O HUD mostra separadamente um valor temporário para escudos ativos, regeneração, Bastião e penalidades. A resolução de dano continua usando as regras de combate e os atributos da ficha.
 
 ### Combate em formação
 

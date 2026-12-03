@@ -29,7 +29,7 @@ it('preserva peças antigas com grau, refino, gemas e poder do save', () => {
   const saved = restored.relicary.relics[0]!
   expect(saved.edition).toBeUndefined()
   expect(equipmentBonuses(saved)).toMatchObject({ hp: 6, power: 16, defense: 7, criticalChance: 0 })
-  expect(combatPowerFor(attributesFor(restored))).toBe(combatPowerFor(attributesFor(equipped)))
+  expect(combatPowerFor(restored)).toBe(combatPowerFor(equipped))
 })
 
 it('resolve uma ficha completa para cada modelo e mantém a origem de recompensas reais', () => {
@@ -59,7 +59,9 @@ it('distingue as sete raridades sem inverter todas as comparações de qualidade
   expect(organizeRelics(bag).relics.map(rarityFor)).toEqual([...rarities].reverse())
   expect(dismantleSelection(bag).map(rarityFor)).toEqual(['Comum', 'Incomum'])
   const refinedCommon = { ...bag.relics[0]!, grade: 3, refine: 10, pins: ['pin-power' as const] }
-  expect(combatPowerFor(equipmentBonuses(refinedCommon))).toBeGreaterThan(combatPowerFor(equipmentBonuses(bag.relics[6]!)))
+  const hero = newProfile('Iara', 'warrior', 'feminine')
+  const equipRating = (item: Relic) => combatPowerFor(equip({ ...hero, relicary: { ...bag, relics: [item] } }, item.key))
+  expect(equipRating(refinedCommon)).toBeGreaterThan(equipRating(bag.relics[6]!))
 })
 
 it('salva uma sintonia por peça e aplica ressonância apenas com dois modelos distintos', () => {

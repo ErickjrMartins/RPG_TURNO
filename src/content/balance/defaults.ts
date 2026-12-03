@@ -2,8 +2,8 @@ import type { BalanceConfig } from './schema'
 
 // Valores da campanha atual. Null reserva um campo para uma decisão de balanceamento.
 export const balanceDefaults = {
-  schemaVersion: 12,
-  revision: '12.0.0',
+  schemaVersion: 13,
+  revision: '13.0.0',
   experience: {
     hero: { baseXp: 100, exponent: 1.8, maxLevel: 100, xpThresholds: null },
     difference: { zeroAt: 8, penaltyPerLevel: 0.12, bonusAfter: 1, bonusPerLevel: 0.05, maxBonus: 0.25 },
@@ -60,9 +60,9 @@ export const balanceDefaults = {
     },
     acquisitionLevels: { ruins: 1, gate: 1, watch: 2, hollow: 2, core: 3, drowned: 3, mothvault: 3, frostpath: 4, observatory: 4, nest: 3, test: 1, craft: 2, evolution: 1 },
     percentScaling: {
-      criticalChance: { levelStep: 0.008, refineStep: 0.03, itemCap: 0.035, totalCap: 0.10, powerWeight: 300 },
-      damageReduction: { levelStep: 0.006, refineStep: 0.025, itemCap: 0.045, totalCap: 0.14, powerWeight: 350 },
-      speedBonus: { levelStep: 0.010, refineStep: 0.04, itemCap: 0.06, totalCap: 0.18, powerWeight: 200 },
+      criticalChance: { levelStep: 0.008, refineStep: 0.03, itemCap: 0.035, totalCap: 0.10 },
+      damageReduction: { levelStep: 0.006, refineStep: 0.025, itemCap: 0.045, totalCap: 0.14 },
+      speedBonus: { levelStep: 0.010, refineStep: 0.04, itemCap: 0.06, totalCap: 0.18 },
     },
     attunementBonuses: { criticalChance: 0.012, damageReduction: 0.012, speedBonus: 0.018 },
     setBonuses: {
@@ -282,7 +282,17 @@ export const balanceDefaults = {
     },
   },
   attributeCaps: null,
-  combatPower: { legacyRelicaryWeights: { hp: 1, power: 3, defense: 2, precision: 1, resistance: 1 }, weights: null },
+  combatPower: {
+    weights: {
+      maxHealth: 1, physicalAttack: 15, magicAttack: 15, generalDefense: 10, physicalDefense: 10, magicDefense: 10,
+      criticalChance: 300, bonusCriticalDamage: 100, attackSpeed: 250, penetration: 12, maxMana: 0.5,
+      formationSpeed: 45, damageReduction: 18, resistance: 2, affinity: 1,
+    },
+    benchmark: {
+      rounds: 3, juraShare: 0.25, executeShare: 0.30, shieldShare: 0.40, abyssShare: 0.25,
+      attackPerSkillDamage: 0.35, supportPerHealth: 1, resource: 0.5, hostileEffectPerRound: 8,
+    },
+  },
   enemies: { challengeDamageMultiplier: 1.35, monsterMultiplier: null, bossMultiplier: null },
   combat: {
     damage: { minimum: 1, defenseFactor: 0.55, ordinaryBase: 0.91, ordinarySpread: 0.18, maxDamageReduction: 0.50 },

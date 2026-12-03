@@ -5,7 +5,7 @@ describe('configuração de balanceamento', () => {
   it('carrega uma revisão serializável e devolve uma cópia imutável', () => {
     const input = { ...balance, experience: { ...balance.experience, hero: { ...balance.experience.hero, baseXp: 110 } } }
     const candidate = parseBalanceConfig(JSON.parse(JSON.stringify(input)))
-    expect(candidate).toMatchObject({ schemaVersion: 12, revision: '12.0.0' })
+    expect(candidate).toMatchObject({ schemaVersion: 13, revision: '13.0.0' })
     expect(candidate.experience.hero.baseXp).toBe(110)
     expect(balance.experience.hero.baseXp).toBe(100)
     expect(Object.isFrozen(candidate.experience.hero)).toBe(true)
@@ -19,7 +19,7 @@ describe('configuração de balanceamento', () => {
     expect(balance.experience.hero.xpThresholds).toBeNull()
     expect(balance.crafting.recipes).toHaveLength(8)
     expect(balance.enhancement.successChance).toBeNull()
-    expect(balance.combatPower.weights).toBeNull()
+    expect(balance.combatPower.weights).toMatchObject({ criticalChance: 300, maxHealth: 1, maxMana: 0.5 })
     const candidate = (xpThresholds: number[], maxLevel: number) => ({
       ...balance, experience: { ...balance.experience, hero: { ...balance.experience.hero, xpThresholds, maxLevel } },
     })
