@@ -2,8 +2,8 @@ import type { BalanceConfig } from './schema'
 
 // Valores da campanha atual. Null reserva um campo para uma decisão de balanceamento.
 export const balanceDefaults = {
-  schemaVersion: 8,
-  revision: '8.0.0',
+  schemaVersion: 9,
+  revision: '9.0.0',
   experience: {
     hero: { baseXp: 100, exponent: 1.8, maxLevel: 100, xpThresholds: null },
     difference: { zeroAt: 8, penaltyPerLevel: 0.12, bonusAfter: 1, bonusPerLevel: 0.05, maxBonus: 0.25 },
@@ -94,9 +94,18 @@ export const balanceDefaults = {
     { id: 'forge-veil-rosary', outputId: 'veil-rosary', outputQuantity: 1, materials: { ash: 18, ichor: 5, 'curse-core': 1 }, credits: 22, successChance: null },
     { id: 'forge-abyss-heart', outputId: 'abyss-heart', outputQuantity: 1, materials: { ash: 22, ichor: 6, awakening: 2, 'curse-core': 1 }, credits: 28, successChance: null },
   ], tierRecipes: { residue: 6, ash: 12, ichor: 3, baseCredits: 14, creditsPerTier: 4 },
+  scaling: {
+    tierBase: 1.30,
+    rarity: { Comum: 1, Incomum: 1.08, Raro: 1.18, 'Épico': 1.28, 'Lendário': 1.40, 'Mítico': 1.55, Divino: 1.72 },
+    category: { weapon: 1.10, armor: 1, accessory: 0.90 },
+    materials: { common: 1, rare: 0.80, boss: 0.55 },
+    budget: { standard: 8, regional: 8, fragments: 9, signature: 10 },
+    effort: { normal: 1, challenge: 1.25, tierChallenge: 1.25, tierStep: 0.03 },
+    bossBudgetFraction: 0.40,
+  },
   fragmentRecipe: { fragments: 6, ash: 12 },
   signature: { tier: 4, rarity: 'Lendário', blueprint: 'abyssal-weapon-plan', credits: 100,
-    materials: { ore: 12, essence: 6, soul: 4, 'monster-core': 3, 'boss-core': 3 } } },
+    materials: { ore: 4, essence: 2, soul: 2, 'monster-core': 2, 'boss-core': 2 } } },
   loot: {
     zones: {
       watch: { rate: 0.15, marks: 2, materials: { ash: 9, ichor: 2, 'glyph-pest': 1, 'pin-life': 1, graft: 1 } },

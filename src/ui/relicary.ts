@@ -80,12 +80,11 @@ function detail(profile: Profile, item: Relic, smith: RelicSmithViewState): stri
   const rarity = balance.equipment.rarities[spec.rarity]
   const resonance = relicSetBonuses[spec.setId]!
   const active = activeGearSets(relicary, wearer).includes(spec.setId)
-  const craftedRecipe = spec.source === 'craft' ? craftingDetails(profile, item.id, craftMethodFor(spec.recipeId)).recipe : undefined
+  const recipe = craftingDetails(profile, item.id, craftMethodFor(spec.recipeId)).recipe
   const sourceName = spec.source === 'legacy' ? 'Acervo anterior' : spec.source === 'test' ? 'Painel de testes'
-    : spec.source === 'craft' ? craftedRecipe?.origin ?? 'Forja de Selamento' : encounters[spec.source].name
+    : spec.source === 'craft' ? recipe?.origin ?? 'Forja de Selamento' : encounters[spec.source].name
   const binding = spec.boundTo ? (spec.boundTo === 'hero' ? 'Vinculada ao herói' : `Vinculada a ${troops[spec.boundTo].name}`)
     : spec.binding === 'on-equip' ? 'Vincula ao equipar' : 'Livre'
-  const recipe = craftedRecipe ?? spec.recipe
   const ingredients = recipe ? (Object.keys(recipe.materials) as StockId[]).map((id) => `${recipe.materials[id]} ${materialSpec(id).name}`) : []
   if (recipe?.credits) ingredients.push(`${recipe.credits} créditos`)
   const selectedPins = (Object.keys(pins) as PinId[]).filter((id) => (relicary.stock[id] ?? 0) > 0)

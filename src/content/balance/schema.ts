@@ -103,8 +103,8 @@ const gearTable = object({ chance: probability, maxRarity: rarity })
 const enemyIds = ['crawler', 'wisp', ...monsterIds] as const
 
 const configReader = object({
-  schemaVersion: (value: unknown, path: string): 8 => {
-    if (value !== 8) invalid(path, 'schema incompatível')
+  schemaVersion: (value: unknown, path: string): 9 => {
+    if (value !== 9) invalid(path, 'schema incompatível')
     return value
   },
   revision: textMatching(/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/),
@@ -171,6 +171,15 @@ const configReader = object({
     recipes: nullable(list(object({ id: slug, outputId: slug, outputQuantity: positiveCount, materials: materialAmounts, credits: count, successChance: nullable(probability) }))),
     tierRecipes: object({ residue: positiveCount, ash: count, ichor: count, baseCredits: count, creditsPerTier: count }),
     fragmentRecipe: object({ fragments: positiveCount, ash: count }),
+    scaling: object({
+      tierBase: numberIn(1, 2),
+      rarity: table(rarities, numberIn(0.1, 10)),
+      category: table(['weapon', 'armor', 'accessory'] as const, numberIn(0.1, 10)),
+      materials: table(['common', 'rare', 'boss'] as const, numberIn(0.1, 10)),
+      budget: table(['standard', 'regional', 'fragments', 'signature'] as const, numberIn(1, 30)),
+      effort: object({ normal: numberIn(1, 10), challenge: numberIn(1, 10), tierChallenge: numberIn(1, 10), tierStep: probability }),
+      bossBudgetFraction: numberIn(0.1, 1),
+    }),
     signature: object({ tier: positiveCount, rarity, blueprint: stockItem, credits: count,
       materials: object({ ore: positiveCount, essence: positiveCount, soul: positiveCount, 'monster-core': positiveCount, 'boss-core': positiveCount }) }),
   }),
@@ -317,6 +326,11 @@ export function parseBalanceConfig(value: unknown): BalanceConfig {
     invalid('equipment.gradeMultipliers', 'os multiplicadores devem cobrir todos os graus e ser crescentes')
   }
   const tiers = equipment.tiers
+  const scaling = config.crafting.scaling
+  if (scaling.materials.common < scaling.materials.rare || scaling.materials.rare < scaling.materials.boss
+    || rarities.some((rarity, index) => index > 0 && scaling.rarity[rarity] < scaling.rarity[rarities[index - 1]!])) {
+    invalid('crafting.scaling', 'os multiplicadores devem acompanhar a raridade da peça e a disponibilidade dos ingredientes')
+  }
   const signature = config.crafting.signature
   if (signature.tier < 2 || !tiers[signature.tier - 1] || lootCategory(signature.blueprint) !== 'recipe'
     || signature.blueprint === 'watch-blueprint'

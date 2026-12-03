@@ -3,13 +3,18 @@ import { balance } from './balance'
 import { regions, zones, type ZoneId } from './campaign'
 import { equipmentTiers, tierChallengeZone } from './equipment-tiers'
 import type { BaseStockId } from './base-materials'
-import { familyMaterial, type StockId } from './materials'
+import { familyMaterialId } from './material-families'
+import { familyMaterial, materialSpec, type StockId } from './materials'
 
 export function materialOrigins(id: StockId): string[] {
   const material = familyMaterial(id)
   const tower = zones[tierChallengeZone].name
-  if (material) return material.tier > 1 ? [`Desafio T${material.tier} da ${tower}`]
-    : balance.materials.families[material.family].drop.regions.map((region) => regions[region])
+  if (material) {
+    if (material.tier === 1) return balance.materials.families[material.family].drop.regions.map((region) => regions[region])
+    const lower = materialSpec(familyMaterialId(material.tier - 1, material.family)).name
+    return [`Desafio T${material.tier} da ${tower}`, `Fundição de ${lower} na Oficina`,
+      ...(material.family === 'ore' ? [`Concentração de resíduos T${material.tier} na Oficina`] : [])]
+  }
   const residue = equipmentTiers.find(({ materialId }) => materialId === id)
   if (residue && residue.id > 1) return [`Desafio T${residue.id} da ${tower}`]
   if (id === balance.crafting.signature.blueprint) return [`Primeira vitória com o projeto ainda por obter no Desafio T${balance.crafting.signature.tier} da ${tower}`]

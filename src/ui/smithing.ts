@@ -46,6 +46,7 @@ function recipeView(profile: Profile, id: RelicId, method: CraftMethod): string 
     <p>Desbloqueio após a primeira missão · ${price} · Sucesso garantido</p>
     ${blueprint ? `<p>Projeto reutilizável</p><ul>${ingredient(blueprint)}</ul>` : ''}
     <ul aria-label="Materiais exigidos">${plan.materials.map(ingredient).join('')}</ul>
+    ${plan.materials.some(({ limited }) => limited) ? '<p>Custos limitados pelo rendimento das expedições.</p>' : ''}
     ${restrictions.length ? `<p>${restrictions.join(' ')}</p>` : ''}
     <button class="small-button" data-action="${action}" data-value="${id}" ${restrictions.length ? 'disabled' : ''}>${label}</button>
   </div>`

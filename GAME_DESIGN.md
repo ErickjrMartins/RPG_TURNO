@@ -134,7 +134,7 @@ A primeira conclusão de cada expedição entrega a relíquia de raridade base. 
 
 As famílias vão de T1 Recruta (níveis 1–9) a T10 Divino (90–100). O tier da família define requisito de entrada, orçamento de atributos e conjunto. O grau de promoção vai de 1 a 3 dentro da peça. Refino, gemas e transferência de refinamento permitem aproveitar peças de uma família anterior.
 
-Recruta reúne a campanha inicial, as expedições, as relíquias e materiais existentes. Cada família de T2 a T10 tem uma arma, uma armadura, um conjunto, um resíduo de fabricação e um desafio na Torre das Cinzas. Os inimigos desses desafios acompanham o nível do herói dentro da faixa escolhida. A vitória garante dois resíduos e, depois da primeira Purificação da Torre, pode render uma peça da família. Cada receita avançada consome seis resíduos, cinzas, icor e créditos. Os nomes e os coeficientes podem ser editados no BalanceConfig.
+Recruta reúne a campanha inicial, as expedições, as relíquias e materiais existentes. Cada família de T2 a T10 tem uma arma, uma armadura, um conjunto, um resíduo de fabricação e um desafio na Torre das Cinzas. Os inimigos desses desafios acompanham o nível do herói dentro da faixa escolhida. A vitória garante dois resíduos e, depois da primeira Purificação da Torre, pode render uma peça da família. As receitas padrão avançadas usam resíduos, cinzas, icor e créditos. Os nomes e os coeficientes podem ser editados no BalanceConfig.
 
 ### Espólios
 
@@ -152,9 +152,11 @@ Na Oficina, uma pilha pode ser refinada para a família do próximo tier quando 
 
 ### Ferreiro de Selamento
 
-O Ferreiro fica no Relicário. Cada receita exibe peça, nível, tier, raridade, origem, desbloqueio, custo em créditos, saldo e falta por ingrediente. A prévia usa os mesmos atributos e encaixes da peça fabricada. A fabricação é garantida com os requisitos atendidos. O projeto reutilizável da Lâmina Abissal lendária vem da vitória no desafio T4 da Torre das Cinzas. A receita usa 12 Minérios Abissais, 6 Essências Mágicas, 4 Fragmentos de Alma, 3 Núcleos de Monstro, 3 Núcleos de Chefe e 100 Créditos.
+O Ferreiro fica no Relicário. Cada receita exibe peça, nível, tier, raridade, origem, desbloqueio, custo em créditos, saldo e falta por ingrediente. A prévia usa os mesmos atributos e encaixes da peça fabricada. A fabricação é garantida com os requisitos atendidos. O projeto reutilizável da Lâmina Abissal lendária vem da vitória no desafio T4 da Torre das Cinzas. A receita usa 14 Minérios Abissais, 6 Essências Mágicas, 6 Fragmentos de Alma, 3 Núcleos de Monstro, 3 Núcleos de Chefe e 100 Créditos.
 
 O fortalecimento chega a +10 e a evolução chega ao grau 3. O refino escolhe um atributo de base e soma 12% antes das gemas, com aumento mínimo de um ponto. Um encantamento ativo por peça é permitido a partir do grau 2. A ascensão eleva a raridade em uma categoria uma vez por peça, a partir de Raro, grau 3 e fortalecimento +5. Encaixar, remover e recuperar gemas usam os Pregos de Selamento. O desmonte individual exige confirmação e devolve as gemas. A fundição usa as receitas da Oficina.
+
+O custo de cada ingrediente começa em `ceil(base × 1,30^(tier − 1) × raridade da receita × categoria da peça × classe do material)`. O rendimento esperado de fontes repetíveis limita o resultado. O orçamento considera a dificuldade da rota e as alternativas de fundição, conversão e concentração de resíduos. Materiais comuns entram em maior volume, raros têm peso menor e núcleos de chefe recebem um teto próprio. O Ferreiro mostra e cobra as mesmas quantidades calculadas.
 
 Refinamento determinístico consome Cinzas de Maldição e Coágulos de Icor. A promoção de grau usa núcleos e materiais de campanha. Selos de Enxerto transferem o refinamento para outra relíquia compatível. O grau abre de dois a quatro encaixes para Pregos de Selamento, recuperáveis gratuitamente. Algumas afinidades e Pregos reduzem o custo da Jura.
 

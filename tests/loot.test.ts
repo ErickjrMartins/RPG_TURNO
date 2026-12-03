@@ -110,7 +110,7 @@ it('garante a sexta vitória elegível, preserva outros contadores e registra um
   const guaranteed = startAttempt(profile, 'watch', missSeed)
   const won = settleAttempt(guaranteed, guaranteed.pending!, 'victory', now)
   expect(won.loot?.misses[key]).toBeUndefined()
-  expect(won.loot?.history[0]).toMatchObject({ id: `battle-${guaranteed.pending?.id}`, protected: true, revision: '8.0.0' })
+  expect(won.loot?.history[0]).toMatchObject({ id: `battle-${guaranteed.pending?.id}`, protected: true, revision: '9.0.0' })
   expect(won.loot?.history[0]?.awards).toEqual(expect.arrayContaining([
     expect.objectContaining({ kind: 'equipment' }), expect.objectContaining({ kind: 'gold' }), expect.objectContaining({ kind: 'xp' }),
   ]))
@@ -144,7 +144,7 @@ it('audita o evento diário, aplica a pedra ao refino e recompõe uma peça com 
   expect(daily.loot?.history[0]).toMatchObject({ id: expect.stringMatching(/^login-/), awards: expect.arrayContaining([expect.objectContaining({ kind: 'xp' })]) })
   expect(() => claimLogin(daily, now)).toThrow('já resgatada')
   const profile = ready()
-  const relicary = addStock(addRelic(profile.relicary, 'veil-edge'), { 'refinement-stone': 1, ash: 14, 'relic-fragment': 6 })
+  const relicary = addStock(addRelic(profile.relicary, 'veil-edge'), { 'refinement-stone': 1, ash: 15, 'relic-fragment': 6 })
   const refined = refineRelic(relicary, 'veil-edge')
   expect(refined.relics[0]?.refine).toBe(1)
   expect(refined.stock['refinement-stone']).toBeUndefined()

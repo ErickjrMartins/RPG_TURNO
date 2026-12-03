@@ -87,18 +87,24 @@ export function tierChallengeBlock(profile: Profile, id: number): string | undef
   return undefined
 }
 
+export function repeatableExpeditionAwards(zone: ZoneId, challenge: boolean, tierId?: number) {
+  const spec = zones[zone]
+  const tier = tierId === undefined ? undefined : equipmentTier(tierId)
+  const awards = stockAwards({ ...spec.loot, marks: spec.marks * (challenge ? balance.loot.challengeMarksMultiplier : 1) },
+    `dungeon:${zone}:guaranteed`)
+  if (tier) awards.push(...stockAwards({ [tier.materialId]: balance.loot.tierResiduePerClear }, `tier:${tier.id}`))
+  return awards
+}
+
 function resolveSpoils(attempt: Attempt, zone: ZoneId, first: boolean, heroLevel: number, misses: number) {
   const spec = zones[zone]
   const tables = battleLootTables(attempt, heroLevel)
-  const tier = attempt.tier === undefined ? undefined : equipmentTier(attempt.tier)
   const key = gearStreak(zone, !!attempt.challenge, attempt.tier)
   return Array.from({ length: zone === 'nest' ? attempt.teamSize ?? 2 : 1 }, (_, index) => {
     const seat = index + 1
     const chance = Math.min(1, spec.rate + (attempt.challenge ? challengeBonus : 0))
     const coreRoll = lootRandom(attempt.seed, seat, 'boss:core')
-    const awards = stockAwards({ ...spec.loot, marks: spec.marks * (attempt.challenge ? balance.loot.challengeMarksMultiplier : 1) },
-      `dungeon:${zone}:guaranteed`)
-    if (tier) awards.push(...stockAwards({ [tier.materialId]: balance.loot.tierResiduePerClear }, `tier:${tier.id}`))
+    const awards = repeatableExpeditionAwards(zone, !!attempt.challenge, attempt.tier)
     if (coreRoll < chance) awards.push(...stockAwards({
       [coreRoll < chance * balance.loot.voidShare ? 'core-void' : 'core-pest']: 1,
     }, `boss:${zone}:core`))

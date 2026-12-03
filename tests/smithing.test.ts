@@ -28,11 +28,12 @@ it('mostra requisitos, faltas, locais, origem e atributos mesmo com a receita in
   expect(plan).toMatchObject({ level: 30, tier: { id: 4 }, rarity: 'Lendário', blueprint: { available: 0, missing: 1 },
     recipe: { credits: 100, outputId: blade, outputQuantity: 1 } })
   expect(plan.restrictions).toEqual(['Requer nível 30.', 'Desbloqueio necessário · Projeto da Lâmina Abissal.', 'Materiais insuficientes.'])
-  expect(plan.materials).toContainEqual(expect.objectContaining({ id: 'material-4-ore', amount: 12, missing: 12, sources: ['Desafio T4 da Torre das Cinzas'] }))
+  expect(plan.materials).toContainEqual(expect.objectContaining({ id: 'material-4-ore', amount: 14, missing: 14,
+    sources: expect.arrayContaining(['Desafio T4 da Torre das Cinzas', 'Fundição de Obsidiana na Oficina']) }))
   expect(materialOrigins('glyph-void')).toContain('Túnel do Silêncio')
   expect(materialOrigins('tier-4-residue')).toContain('Desafio T4 da Torre das Cinzas')
   const view = forgeView(profile, 4, '')
-  for (const label of ['Atributos previstos', 'Origem da receita', 'Projeto reutilizável', 'Minério Abissal 0/12', 'faltam 12', 'Sucesso garantido']) {
+  for (const label of ['Atributos previstos', 'Origem da receita', 'Projeto reutilizável', 'Minério Abissal 0/14', 'faltam 14', 'Sucesso garantido']) {
     expect(view).toContain(label)
   }
 })

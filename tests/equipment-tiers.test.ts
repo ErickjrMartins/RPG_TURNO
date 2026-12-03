@@ -71,17 +71,21 @@ it('persiste a seleção, escala o combate dentro da faixa e concede o material 
 it('fabrica, cobra os materiais corretos, equipa com nível válido e mantém a ressonância dentro da família', () => {
   const tier = equipmentTier(2)!
   const profile = ready(10)
+  const plan = craftingDetails(profile, tier.weapon)
+  const ingredients = Object.fromEntries(plan.materials.map(({ id, amount }) => [id, amount * 2]))
+  const residue = plan.recipe!.materials[tier.materialId]!
+  expect(residue).toBe(9)
   const bag = addStock(addRelic(profile.relicary, tier.armor, 'legend', tierChallengeZone, 'Lendário'),
-    { [tier.materialId]: 12, ash: 24, ichor: 6 })
+    ingredients)
   const supplied = { ...profile, relicary: bag }
   expect(() => craftRelic({ ...supplied, hero: ready(9).hero }, tier.weapon)).toThrow('Requer nível 10')
   expect(() => craftRelic({ ...supplied, gold: 0 }, tier.weapon)).toThrow('Créditos insuficientes')
-  expect(() => craftRelic({ ...supplied, relicary: addStock(bag, { [tier.materialId]: -12 }) }, tier.weapon)).toThrow('Materiais insuficientes')
+  expect(() => craftRelic({ ...supplied, relicary: addStock(bag, { [tier.materialId]: -(residue * 2) }) }, tier.weapon)).toThrow('Materiais insuficientes')
   expect(craftingDetails(profile, 'veil-edge').recipe?.outputId).toBe('veil-edge')
   const made = craftRelic(supplied, tier.weapon)
   const again = craftRelic(made, tier.weapon)
   expect(made.gold).toBe(82)
-  expect(made.relicary.stock[tier.materialId]).toBe(6)
+  expect(made.relicary.stock[tier.materialId]).toBe(residue)
   expect(new Set(again.relicary.relics.map(({ key }) => key)).size).toBe(3)
   expect(decodeProfile(JSON.parse(JSON.stringify(again)))?.relicary.relics.at(-1)?.edition).toMatchObject({
     level: 10, source: 'craft', recipeId: `forge-${tier.weapon}`,
@@ -116,5 +120,5 @@ it('apresenta os desafios bloqueados e o material da família selecionada na For
   const forge = relicaryView(ready(10), { chosen: '', filter: 'Tudo', bulk: false, family: 2, crafted: '' }, '')
   expect(forge).toContain('Lâmina · Guardião')
   expect(forge).toContain('Manto · Guardião')
-  expect(forge).toContain('Resíduo · Guardião 0/6')
+  expect(forge).toContain('Resíduo · Guardião 0/9')
 })
