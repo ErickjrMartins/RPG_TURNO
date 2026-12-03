@@ -95,6 +95,8 @@ async function verifyProgression(page, heavy) {
   await page.getByRole('button', { name: /^Transferir/ }).click()
   await relic('gate-insignia')
   await page.getByText('Incomum · GRAU 1 · REFINO +1', { exact: true }).waitFor()
+  await page.getByText('Receita da Forja', { exact: true }).waitFor()
+  await page.getByText('Bloqueio da Linha 7', { exact: true }).waitFor()
   await page.getByRole('button', { name: 'Encaixar Prego de Ataque' }).click()
   await page.getByRole('button', { name: 'Remover Prego de Ataque' }).click()
   await page.getByRole('button', { name: 'Equipar · Talismã de Domínio' }).click()

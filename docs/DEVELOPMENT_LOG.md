@@ -1,5 +1,11 @@
 # Registro de desenvolvimento
 
+## Escalamento de equipamentos · 0.9.0
+
+- As novas recompensas usam o cálculo determinístico de `BalanceConfig` 3.0.0 por nível, raridade, tier e refino. Os itens existentes mantêm o cálculo legado sem conversão. A ficha exibe nível, classes, conjunto, origem, vinculação, receita e valor de venda.
+- O multiplicador plano tem teto de 4×. Gemas somam depois. Crítico, mitigação e iniciativa usam curvas lineares separadas com tetos por peça e conjunto equipado.
+- Em 960 replays da campanha inicial, ações, rodadas, desfechos e recompensas coincidiram com 0.8.0. As 192 tentativas com a Credencial refinada no Posto passaram a usar o novo cálculo de Vida. No Observatório, as três classes venceram as simulações até o nível 99 usando peças obtidas nas respectivas zonas, no tier 3, refino +10 e com gemas.
+
 ## Curva progressiva de XP e bolsa · 0.8.0
 
 - O nível usa `floor(100 × nível atual^1,8)` por avanço, com teto inicial 100, bônus e penalidades de nível e recompensa efetiva exibida na vitória. O save v10 preserva nível e progresso proporcional dos saves lineares dentro do novo teto.

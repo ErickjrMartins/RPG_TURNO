@@ -81,10 +81,13 @@ const attributes = ['hp', 'power', 'defense', 'speed', 'precision', 'resistance'
 const growth = object({ hp: count, power: count, defense: count })
 const money = object({ gold: count, supplies: count })
 const baseAttributes = object({ hp: positiveCount, power: count, defense: count, speed: positiveCount })
+const rarities = ['Comum', 'Incomum', 'Rara'] as const
+const equipmentRates = ['criticalChance', 'damageReduction', 'speedBonus'] as const
+const equipmentRate = object({ levelStep: probability, refineStep: probability, itemCap: probability, totalCap: probability, powerWeight: nonNegative })
 
 const configReader = object({
-  schemaVersion: (value: unknown, path: string): 2 => {
-    if (value !== 2) invalid(path, 'schema incompatível')
+  schemaVersion: (value: unknown, path: string): 3 => {
+    if (value !== 3) invalid(path, 'schema incompatível')
     return value
   },
   revision: textMatching(/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/),
@@ -117,9 +120,11 @@ const configReader = object({
   equipment: object({
     refinementBonuses: object({ hpPerRank: count, powerPerRank: count, ranksPerDefense: positiveCount }),
     affinity: object({ minGrade: positiveCount, perOathPin: count }),
-    levelMultipliers: nullable(list(multiplier)),
-    tierMultipliers: nullable(list(multiplier)),
-    rarityMultipliers: nullable(table(['Comum', 'Incomum', 'Rara'] as const, multiplier)),
+    flatScaling: object({ levelStep: probability, refineBase: numberIn(1, 1.5), maxMultiplier: numberIn(1, 10), maxItemLevel: numberIn(1, 9999, true) }),
+    tierMultipliers: list(numberIn(1, 10)),
+    rarityMultipliers: table(rarities, numberIn(1, 10)),
+    acquisitionLevels: table(['ruins', 'gate', ...zones, 'test', 'craft'] as const, positiveCount),
+    percentScaling: table(equipmentRates, equipmentRate),
   }),
   enhancement: object({
     refine: object({ maxRank: positiveCount, baseAsh: positiveCount, ichor: positiveCount }),
@@ -154,7 +159,7 @@ const configReader = object({
     bossMultiplier: nullable(multiplier),
   }),
   combat: object({
-    damage: object({ minimum: positiveCount, defenseFactor: nonNegative, ordinaryBase: multiplier, ordinarySpread: nonNegative }),
+    damage: object({ minimum: positiveCount, defenseFactor: nonNegative, ordinaryBase: multiplier, ordinarySpread: nonNegative, maxDamageReduction: probability }),
     critical: object({ baseChance: probability, maxChance: probability, precisionDivisor: positiveCount, multiplier }),
     resources: object({
       energyCap: positiveCount, energyInitial: count, pestGlyphEnergy: count, energyPerRound: count,
@@ -208,6 +213,18 @@ export function parseBalanceConfig(value: unknown): BalanceConfig {
   }
   const { grade } = config.enhancement
   if (grade.min > grade.max || config.equipment.affinity.minGrade > grade.max) invalid('enhancement.grade', 'intervalo de graus incompatível')
+  const equipment = config.equipment
+  if (equipment.tierMultipliers.length !== grade.max - grade.min + 1
+      || equipment.tierMultipliers.some((value, index) => index > 0 && value < equipment.tierMultipliers[index - 1]!)) {
+    invalid('equipment.tierMultipliers', 'os multiplicadores devem cobrir todos os graus e ser crescentes')
+  }
+  if (Object.values(equipment.acquisitionLevels).some((level) => level > equipment.flatScaling.maxItemLevel)) {
+    invalid('equipment.acquisitionLevels', 'a origem supera o nível máximo da peça')
+  }
+  if (Object.values(equipment.percentScaling).some(({ itemCap, totalCap }) => itemCap > totalCap)
+      || equipment.percentScaling.damageReduction.totalCap > config.combat.damage.maxDamageReduction) {
+    invalid('equipment.percentScaling', 'os tetos da peça, do equipamento e do combate são incompatíveis')
+  }
   if (config.combat.critical.baseChance > config.combat.critical.maxChance) invalid('combat.critical', 'a chance base excede o teto')
   const resources = config.combat.resources
   if (resources.energyInitial > resources.energyCap || resources.pestGlyphEnergy > resources.energyCap || resources.maculaInitial > resources.maculaCap) {
