@@ -1,9 +1,10 @@
+import { transferEquipment } from '../src/domain/equipment-migration'
 import { expect, it, vi } from 'vitest'
 import { balance, parseBalanceConfig } from '../src/content/balance'
 import { combatPowerFor } from '../src/domain/combat-power'
 import { equipmentBonuses } from '../src/domain/equipment-scaling'
 import { attributesFor, decodeProfile, equip, newProfile, startAttempt } from '../src/domain/profile'
-import { addRelic, addStock, transferRefinement } from '../src/domain/relicary'
+import { addRelic, addStock } from '../src/domain/relicary'
 import { strengtheningCosts, strengtheningDetails, strengthenRelic } from '../src/domain/strengthening'
 
 function prepared(rank: number) {
@@ -77,7 +78,7 @@ it('valida saldo e disponibilidade antes de rolar e zera proteção ao transferi
   expect(roll).not.toHaveBeenCalled()
   const failed = strengthenRelic(profile, 'blade', () => 0.99).profile
   const bag = addRelic(failed.relicary, 'veil-edge', 'other', 'test')
-  const transferred = transferRefinement(bag, 'blade', 'other')
+  const transferred = transferEquipment({ ...failed, completed: ['ruins'], relicary: bag }, 'blade', 'other').relicary
   expect(transferred.relics.map(({ refine, strengtheningFailures }) => [refine, strengtheningFailures]))
     .toEqual([[0, undefined], [3, undefined]])
 })

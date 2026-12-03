@@ -101,10 +101,11 @@ const lootRows = list(object({
 }), 0)
 const gearTable = object({ chance: probability, maxRarity: rarity })
 const enemyIds = ['crawler', 'wisp', ...monsterIds] as const
+const preservedUpgrades = object({ strengthening: boolean, grade: boolean, gems: boolean, polishedAttribute: boolean, enchantment: boolean, attunement: boolean })
 
 const configReader = object({
-  schemaVersion: (value: unknown, path: string): 10 => {
-    if (value !== 10) invalid(path, 'schema incompatível')
+  schemaVersion: (value: unknown, path: string): 11 => {
+    if (value !== 11) invalid(path, 'schema incompatível')
     return value
   },
   revision: textMatching(/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/),
@@ -147,7 +148,7 @@ const configReader = object({
       multiplier: numberIn(1, 10), color: textMatching(/^#[0-9a-fA-F]{6}$/), extraSockets: numberIn(0, 6, true),
       attunement: boolean, resonance: boolean,
     })),
-    acquisitionLevels: table(['ruins', 'gate', ...zones, 'test', 'craft'] as const, positiveCount),
+    acquisitionLevels: table(['ruins', 'gate', ...zones, 'test', 'craft', 'evolution'] as const, positiveCount),
     percentScaling: table(equipmentRates, equipmentRate),
     attunementBonuses: table(equipmentRates, probability),
     setBonuses: table(relicSetIds, object({
@@ -164,7 +165,12 @@ const configReader = object({
     grade: object({ min: positiveCount, max: positiveCount, curseCore: positiveCount, firstIchor: positiveCount, laterAwakening: positiveCount }),
     successChance: nullable(probability),
     pinSlotsAboveGrade: count,
-    transferGraft: positiveCount,
+    evolution: object({
+      firstTier: numberIn(2, Number.MAX_SAFE_INTEGER, true), categories: object({ weapon: boolean, armor: boolean }),
+      minGrade: positiveCount, minStrengthening: count, residue: positiveCount, graft: positiveCount,
+      baseCredits: count, creditsPerTier: count, preserve: preservedUpgrades,
+    }),
+    transfer: object({ graft: positiveCount, credits: count, preserve: preservedUpgrades }),
     dismantleAsh: count,
     polish: object({ stone: positiveCount, crystal: positiveCount, fraction: numberIn(0.01, 0.25) }),
     enchant: object({ grade: positiveCount, essence: positiveCount, catalyst: positiveCount, bonuses: table(equipmentRates, probability) }),
@@ -296,13 +302,21 @@ export function parseBalanceConfig(value: unknown): BalanceConfig {
   const { grade } = config.enhancement
   if (grade.min > grade.max || config.equipment.affinity.minGrade > grade.max) invalid('enhancement.grade', 'intervalo de graus incompatível')
   const equipment = config.equipment
-  const { enchant, ascend, refine } = config.enhancement
+  const { enchant, ascend, refine, evolution, transfer } = config.enhancement
+  const goldLimit = Math.max(...config.economy.city.goldLimits)
+  if (evolution.firstTier >= equipment.tiers.length || evolution.minGrade < grade.min || evolution.minGrade > grade.max
+    || evolution.minStrengthening > refine.maxRank || evolution.baseCredits + evolution.creditsPerTier * (equipment.tiers.length - 1) > goldLimit) {
+    invalid('enhancement.evolution', 'tier, requisitos ou custo fora dos limites')
+  }
+  if (transfer.credits > goldLimit || !Object.values(transfer.preserve).some(Boolean)) {
+    invalid('enhancement.transfer', 'configure pelo menos uma melhoria e um custo compatível com a tesouraria')
+  }
   if (refine.successByRank.length !== refine.maxRank
     || refine.successByRank.some((chance, index, chances) => !chance || (index > 0 && chance > chances[index - 1]!))) {
     invalid('enhancement.refine.successByRank', 'informe chances positivas e não crescentes para todos os graus de fortalecimento')
   }
   if (!Number.isSafeInteger(refine.baseAsh + refine.ashPerRank * (refine.maxRank - 1))
-    || refine.baseCredits + refine.creditsPerRank * (refine.maxRank - 1) > Math.max(...config.economy.city.goldLimits)) {
+    || refine.baseCredits + refine.creditsPerRank * (refine.maxRank - 1) > goldLimit) {
     invalid('enhancement.refine', 'custos fora dos limites do estoque ou da tesouraria')
   }
   if (enchant.grade < grade.min || enchant.grade > grade.max || ascend.strengthening > config.enhancement.refine.maxRank

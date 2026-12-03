@@ -1,9 +1,10 @@
+import { transferEquipment } from '../src/domain/equipment-migration'
 import { strengthenRelic } from '../src/domain/strengthening'
 import 'fake-indexeddb/auto'
 import { expect, it } from 'vitest'
 import { combatPowerFor } from '../src/domain/combat-power'
 import { attributesFor, equip, newProfile } from '../src/domain/profile'
-import { addRelic, addStock, chooseLineage, chooseMastery, dismantleRelics, dismantleSelection, equipRelic, glyphFamily, gradeRelic, lockRelic, newRelicary, organizeRelics, removePin, setPin, stockPiles, toggleGlyph, trainMastery, transferRefinement } from '../src/domain/relicary'
+import { addRelic, addStock, chooseLineage, chooseMastery, dismantleRelics, dismantleSelection, equipRelic, glyphFamily, gradeRelic, lockRelic, newRelicary, organizeRelics, removePin, setPin, stockPiles, toggleGlyph, trainMastery } from '../src/domain/relicary'
 import { SaveRepository } from '../src/persistence/save'
 
 it('preenche o segundo anel livre no equipar rápido e mantém a posição de uma peça já equipada', () => {
@@ -37,10 +38,11 @@ it('soma apenas itens equipados e aumenta o poder total com melhorias defensivas
 })
 
 it('refina, transfere, eleva o grau, encaixa e devolve o Prego', () => {
+  const owner = { ...newProfile('Ana', 'warrior', 'feminine'), completed: ['ruins' as const], gold: 10 }
   let bag = addStock(newRelicary(), { ash: 20, ichor: 6, graft: 1, 'pin-power': 1, 'curse-core': 1 })
   bag = addRelic(addRelic(bag, 'dawn-brooch'), 'gate-insignia')
-  bag = strengthenRelic({ ...newProfile('Ana', 'warrior', 'feminine'), gold: 10, relicary: bag }, 'dawn-brooch', () => 0).profile.relicary
-  bag = transferRefinement(bag, 'dawn-brooch', 'gate-insignia')
+  bag = strengthenRelic({ ...owner, relicary: bag }, 'dawn-brooch', () => 0).profile.relicary
+  bag = transferEquipment({ ...owner, relicary: bag }, 'dawn-brooch', 'gate-insignia').relicary
   expect(bag.relics.map((entry) => entry.refine)).toEqual([0, 1])
   expect(bag.stock.graft).toBeUndefined()
   bag = gradeRelic(bag, 'gate-insignia')

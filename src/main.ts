@@ -32,7 +32,8 @@ import { isAppearance, wearAppearance } from './domain/wardrobe'
 import { harvestFarm, improveBuilding, isBuildingId, updateCity } from './domain/city'
 import { equip, hire, levelFor, isTroop, moveRecruit, newProfile, settleAttempt, startAttempt, trainRecruit, type Profile } from './domain/profile'
 import { grantTestItem, setTestProgress } from './domain/test-admin'
-import { attuneRelic, chooseLineage, chooseMastery, dismantleRelic, dismantleRelics, gradeRelic, isGearSlot, isGlyph, isLineage, isPath, isPin, isRelicId, lockRelic, organizeRelics, removePin, setPin, toggleGlyph, trainMastery, transferRefinement, type Relicary } from './domain/relicary'
+import { attuneRelic, chooseLineage, chooseMastery, dismantleRelic, dismantleRelics, gradeRelic, isGearSlot, isGlyph, isLineage, isPath, isPin, isRelicId, lockRelic, organizeRelics, removePin, setPin, toggleGlyph, trainMastery, type Relicary } from './domain/relicary'
+import { evolveEquipment, transferEquipment } from './domain/equipment-migration'
 import { strengthenRelic } from './domain/strengthening'
 import { GameAudio, type Cue } from './game/audio'
 import type { ArenaScene } from './game/stage'
@@ -70,7 +71,7 @@ root.innerHTML = `
     <div class="view-width player-hud-slot" data-player-hud hidden></div>
     <main id="view" aria-busy="true"><p class="loading">Carregando Reinos da Aurora…</p></main>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.16.0</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.17.0</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!
@@ -688,9 +689,19 @@ function relicAction(action: string, value: string | undefined): boolean {
     }
     case 'relic-grade': if (item) modifyRelicary((bag) => gradeRelic(bag, item.key)); return true
     case 'relic-attune': if (item && isEquipmentRate(value)) modifyRelicary((bag) => attuneRelic(bag, item.key, value)); return true
+    case 'relic-evolve': {
+      if (!item || !isRelicId(value)) return true
+      relicState.smith.migration = { key: item.key, kind: 'evolution' }
+      void campaign((current) => evolveEquipment(current, item.key, value), () => {
+        relicState.smith.migration = { key: item.key, kind: 'evolution', feedback: 'Evolução de tier concluída.' }
+      })
+      return true
+    }
     case 'relic-transfer': {
-      const target = view.querySelector<HTMLSelectElement>('#relic-transfer')?.value
-      if (item && target) modifyRelicary((bag) => transferRefinement(bag, item.key, target))
+      if (!item || !value || value !== relicState.smith.transferTarget) return true
+      void campaign((current) => transferEquipment(current, item.key, value), () => {
+        relicState.smith.migration = { key: item.key, kind: 'transfer', feedback: 'Melhorias transferidas.' }
+      })
       return true
     }
     case 'pin-place': if (item && isPin(value)) modifyRelicary((bag) => setPin(bag, item.key, value)); return true
@@ -718,7 +729,15 @@ root.addEventListener('input', (event) => {
 })
 
 root.addEventListener('change', (event) => {
-  if (screen !== 'camp' || !(event.target instanceof HTMLSelectElement)) return
+  if (!(event.target instanceof HTMLSelectElement) || busy) return
+  if (screen === 'relicary' && event.target.id === 'relic-transfer') {
+    relicState.smith.transferTarget = event.target.value
+    const item = profile?.relicary.relics.find(({ key }) => key === relicState.chosen) ?? profile?.relicary.relics[0]
+    if (item) relicState.smith.migration = { key: item.key, kind: 'transfer' }
+    render()
+    return
+  }
+  if (screen !== 'camp') return
   const { troop } = event.target.dataset
   if (!isTroop(troop)) return
   const slot = Number(event.target.value)
