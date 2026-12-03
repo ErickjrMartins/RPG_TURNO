@@ -8,22 +8,57 @@ import { baseRelicAttributes, equipmentBonuses, rarityFor } from '../domain/equi
 import type { Profile } from '../domain/profile'
 import { dismantleRewards, equipped, type Relic } from '../domain/relicary'
 import { smithingDetails, type SmithingAction } from '../domain/smithing'
+import { strengtheningCosts, strengtheningDetails } from '../domain/strengthening'
 import { safe } from './html'
 import { rarityLabel } from './rarity'
 
 export interface RelicSmithViewState {
   mode?: SmithingAction['kind']
   dismantle?: string
+  strengthening?: { key: string; feedback: string }
 }
 
 export const gearStatNames = { hp: 'Vida', power: 'Ataque', defense: 'Defesa', precision: 'Precisão', resistance: 'Resistência', affinity: 'Afinidade' } as const
 const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 2 })
+export const gearAmount = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 })
 
 export function attributeSummary(bonus: ReturnType<typeof equipmentBonuses>): string {
   return [
-    ...[...relicAttributes, 'affinity' as const].filter((key) => bonus[key]).map((key) => `+${bonus[key]} ${gearStatNames[key]}`),
+    ...[...relicAttributes, 'affinity' as const].filter((key) => bonus[key]).map((key) => `+${gearAmount.format(bonus[key])} ${gearStatNames[key]}`),
     ...equipmentRateKeys.filter((key) => bonus[key]).map((key) => `+${percent.format(bonus[key])} ${equipmentRateNames[key]}`),
   ].join(' · ')
+}
+
+function averageStrengtheningCost({ attempts, average }: ReturnType<typeof strengtheningCosts>): string {
+  return `${gearAmount.format(attempts)} tentativa(s) · ${gearAmount.format(average.credits)} Créditos · ${gearAmount.format(average.ash)} Cinzas · ${gearAmount.format(average.catalyst)} Icor ou Pedras`
+}
+
+export function strengtheningView(profile: Profile, item: Relic, state: RelicSmithViewState): string {
+  const plan = strengtheningDetails(profile, item)
+  const feedback = state.strengthening?.key === item.key ? state.strengthening.feedback : ''
+  const config = balance.enhancement.refine
+  const tiers = config.successByRank.map((chance, index) => `<li><b>+${index + 1} · ${percent.format(chance)}</b>
+    <span>${averageStrengtheningCost(strengtheningCosts(index + 1))}</span></li>`).join('')
+  return `<div class="strengthening-panel">
+    <div role="status">${feedback ? `<p>${safe(feedback)}</p>` : ''}</div>
+    ${plan ? `
+    <p><strong>+${item.refine} → +${plan.next.refine} · ${percent.format(plan.chance)} de sucesso</strong> · Chance inicial ${percent.format(plan.baseChance)}</p>
+    <p>${plan.chance === 1 ? 'Próxima tentativa garantida.' : `Proteção de azar da peça · ${plan.failures}/${config.pity.guaranteeAfter} falhas · +${gearAmount.format(config.pity.chancePerFailure * 100)} pontos percentuais por falha.`} Em caso de falha, você gasta somente o custo da tentativa.</p>
+    <div class="comparison">
+      <div><small>Antes · +${item.refine}</small><span>${attributeSummary(plan.before)}</span></div>
+      <div><small>Após o sucesso · +${plan.next.refine}</small><span>${attributeSummary(plan.after)}</span></div>
+    </div>
+    <p><b>Custo por tentativa</b> · ${plan.credits} Créditos (${gearAmount.format(profile.gold)} no saldo) ·
+      ${plan.materials.map(({ name, amount, available }) => `${amount} ${name} (${gearAmount.format(available)} na bolsa)`).join(' · ')}</p>
+    <p><b>Média a partir desta tentativa</b> · ${averageStrengtheningCost(plan)}</p>
+    ${plan.restriction ? `<p>${plan.restriction}</p>` : ''}
+    <button class="small-button" data-action="relic-refine" ${plan.restriction ? 'disabled' : ''}>Fortalecer para +${plan.next.refine}</button>`
+    : `<p><strong>Fortalecimento máximo · +${config.maxRank}</strong></p>`}
+    <details class="strengthening-costs"><summary>Chances iniciais e custos médios por nível</summary>
+      <p>Médias com a proteção de azar a partir de zero falhas em cada nível.</p>
+      <ol>${tiers}</ol>
+    </details>
+  </div>`
 }
 
 function recipeView(profile: Profile, id: RelicId, method: CraftMethod): string {

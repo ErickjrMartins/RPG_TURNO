@@ -103,8 +103,8 @@ const gearTable = object({ chance: probability, maxRarity: rarity })
 const enemyIds = ['crawler', 'wisp', ...monsterIds] as const
 
 const configReader = object({
-  schemaVersion: (value: unknown, path: string): 9 => {
-    if (value !== 9) invalid(path, 'schema incompatível')
+  schemaVersion: (value: unknown, path: string): 10 => {
+    if (value !== 10) invalid(path, 'schema incompatível')
     return value
   },
   revision: textMatching(/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/),
@@ -156,7 +156,11 @@ const configReader = object({
     })),
   }),
   enhancement: object({
-    refine: object({ maxRank: positiveCount, baseAsh: positiveCount, ichor: positiveCount }),
+    refine: object({
+      maxRank: numberIn(1, 30, true), baseAsh: positiveCount, ashPerRank: count, ichor: positiveCount,
+      baseCredits: positiveCount, creditsPerRank: count, successByRank: list(probability),
+      pity: object({ chancePerFailure: probability, guaranteeAfter: numberIn(1, 30, true) }),
+    }),
     grade: object({ min: positiveCount, max: positiveCount, curseCore: positiveCount, firstIchor: positiveCount, laterAwakening: positiveCount }),
     successChance: nullable(probability),
     pinSlotsAboveGrade: count,
@@ -292,7 +296,15 @@ export function parseBalanceConfig(value: unknown): BalanceConfig {
   const { grade } = config.enhancement
   if (grade.min > grade.max || config.equipment.affinity.minGrade > grade.max) invalid('enhancement.grade', 'intervalo de graus incompatível')
   const equipment = config.equipment
-  const { enchant, ascend } = config.enhancement
+  const { enchant, ascend, refine } = config.enhancement
+  if (refine.successByRank.length !== refine.maxRank
+    || refine.successByRank.some((chance, index, chances) => !chance || (index > 0 && chance > chances[index - 1]!))) {
+    invalid('enhancement.refine.successByRank', 'informe chances positivas e não crescentes para todos os graus de fortalecimento')
+  }
+  if (!Number.isSafeInteger(refine.baseAsh + refine.ashPerRank * (refine.maxRank - 1))
+    || refine.baseCredits + refine.creditsPerRank * (refine.maxRank - 1) > Math.max(...config.economy.city.goldLimits)) {
+    invalid('enhancement.refine', 'custos fora dos limites do estoque ou da tesouraria')
+  }
   if (enchant.grade < grade.min || enchant.grade > grade.max || ascend.strengthening > config.enhancement.refine.maxRank
     || ascend.minRarity === 'Divino' || equipmentRates.some((rate) => enchant.bonuses[rate] > equipment.percentScaling[rate].itemCap)) {
     invalid('enhancement', 'requisitos de encantamento ou ascensão fora dos limites')

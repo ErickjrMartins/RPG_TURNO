@@ -18,6 +18,8 @@ export interface Relic {
   refinedAttribute?: RelicAttribute
   enchantment?: EquipmentRate
   ascended?: true
+  strengtheningStart?: number
+  strengtheningFailures?: number
 }
 
 export interface Mastery {
@@ -67,6 +69,9 @@ function isEdition(value: unknown, id: RelicId): value is EquipmentEdition {
 function isRelic(value: unknown): value is Relic {
   return isRecord(value) && typeof value.key === 'string' && /^[a-z0-9-]{1,60}$/.test(value.key)
     && isRelicId(value.id) && within(value.refine, 0, enhancement.refine.maxRank) && within(value.grade, enhancement.grade.min, enhancement.grade.max)
+    && (value.strengtheningStart === undefined || within(value.strengtheningStart, 0, value.refine - 1))
+    && (value.strengtheningFailures === undefined
+      || (value.refine < enhancement.refine.maxRank && within(value.strengtheningFailures, 1, Number.MAX_SAFE_INTEGER)))
     && (value.edition !== undefined || !relicSpec(value.id).family)
     && (value.edition === undefined || isEdition(value.edition, value.id))
     && (value.refinedAttribute === undefined || relicAttributes.some((key) => key === value.refinedAttribute && !!baseRelicAttributes(value.id as RelicId)[key]))
@@ -180,19 +185,6 @@ export function lockRelic(relicary: Relicary, key: string): Relicary {
   return editRelic(relicary, key, (entry) => ({ ...entry, locked: !entry.locked }))
 }
 
-export function refinementCost(rank: number, stock?: Relicary['stock']) {
-  const missing = stock ? Math.max(0, enhancement.refine.ichor - (stock.ichor ?? 0)) : 0
-  const stones = stock && (stock['refinement-stone'] ?? 0) >= missing ? missing : 0
-  return { ash: enhancement.refine.baseAsh + rank, ichor: enhancement.refine.ichor - stones, stones }
-}
-
-export function refineRelic(relicary: Relicary, key: string): Relicary {
-  const item = findRelic(relicary, key)
-  if (item.refine >= enhancement.refine.maxRank) throw new Error('Refinamento máximo.')
-  const { ash, ichor, stones } = refinementCost(item.refine, relicary.stock)
-  return editRelic(addStock(relicary, { ash: -ash, ichor: -ichor, 'refinement-stone': -stones }), key, (entry) => ({ ...entry, refine: entry.refine + 1 }))
-}
-
 export function gradeRelic(relicary: Relicary, key: string): Relicary {
   const item = findRelic(relicary, key)
   const grade = enhancement.grade
@@ -206,8 +198,15 @@ export function transferRefinement(relicary: Relicary, source: string, destinati
   const from = findRelic(relicary, source)
   const to = findRelic(relicary, destination)
   if (from.key === to.key || !from.refine || to.refine || from.locked) throw new Error('O destino precisa estar sem refinamento e a origem desbloqueada.')
-  return editRelic(editRelic(addStock(relicary, { graft: -enhancement.transferGraft }), source, (entry) => ({ ...entry, refine: 0 })), destination,
-    (entry) => ({ ...entry, refine: from.refine }))
+  const paid = addStock(relicary, { graft: -enhancement.transferGraft })
+  return {
+    ...paid,
+    relics: paid.relics.map((entry) => {
+      if (entry.key === source) return { ...entry, refine: 0, strengtheningStart: undefined, strengtheningFailures: undefined }
+      if (entry.key === destination) return { ...entry, refine: from.refine, strengtheningStart: from.strengtheningStart, strengtheningFailures: undefined }
+      return entry
+    }),
+  }
 }
 
 export function setPin(relicary: Relicary, key: string, pin: PinId): Relicary {
@@ -293,6 +292,7 @@ export function gearBonuses(relicary: Relicary, wearer: GearWearer) {
     result[rate] += amount
   }
   for (const key of equipmentRateKeys) result[key] = Math.min(balance.equipment.percentScaling[key].totalCap, result[key])
+  for (const key of relicAttributes) result[key] = Math.round(result[key])
   return result
 }
 

@@ -1,5 +1,12 @@
 # Registro de desenvolvimento
 
+## Fortalecimento de equipamentos · 0.16.0
+
+- Base no PR #38 mesclado. O BalanceConfig 10.0.0 define custos, probabilidades por nível e proteção de azar. O +15 começa com 25% de chance. A proteção acrescenta dez pontos percentuais por falha, com garantia na sexta tentativa da mesma peça.
+- O Ferreiro prevê atributos, chance e custo por tentativa, e divulga a média de cada nível. Falhas gravam o custo e a proteção na mesma transação do save. Peças já fortalecidas preservam os atributos históricos e recebem 8% compostos sobre os atributos planos a cada novo sucesso.
+- Passaram 139 testes, lint, build e a campanha no Chromium. A tentativa de +15 foi validada em 1440 px e 390 px com falha, recarga do save, garantia, custo e saldo. O teste de 390 px usou toque e modo offline.
+- Pendente de calibragem com dados de jogadores o fluxo de Cinzas, Icor e Créditos até +15. O custo inicial reaproveita os materiais do Ferreiro e adiciona Créditos na mesma quantidade das Cinzas.
+
 ## Escalamento das receitas · 0.15.0
 
 - Base no PR #37 mesclado. A configuração usa a curva de tier com base 1,30, pesos de fabricação por raridade e categoria, classes de material e limites calculados a partir das tabelas reais de saque.

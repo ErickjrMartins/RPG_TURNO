@@ -1,3 +1,4 @@
+import { strengthenRelic } from '../src/domain/strengthening'
 import { expect, it } from 'vitest'
 import { balance } from '../src/content/balance'
 import { equipmentTier, tierChallengeZone } from '../src/content/equipment-tiers'
@@ -7,7 +8,7 @@ import { craftRelic, craftingDetails } from '../src/domain/crafting'
 import { xpAtLevel } from '../src/domain/experience'
 import { battleLootTables, rollStock } from '../src/domain/loot'
 import { decodeProfile, equip, newProfile, settleAttempt, startAttempt, type Profile } from '../src/domain/profile'
-import { addRelic, addStock, dismantleRelic, dismantleRewards, findRelic, gradeRelic, lockRelic, refineRelic, removePin, setPin } from '../src/domain/relicary'
+import { addRelic, addStock, dismantleRelic, dismantleRewards, findRelic, gradeRelic, lockRelic, removePin, setPin } from '../src/domain/relicary'
 import { smithingDetails, smithRelic } from '../src/domain/smithing'
 import { forgeView } from '../src/ui/smithing'
 
@@ -96,7 +97,7 @@ it('fortalece, evolui, refina atributo e encanta respeitando a previsão e os re
     ash: 2, ichor: 3, 'curse-core': 1, 'material-1-stone': 2, 'material-1-crystal': 2,
     'material-1-essence': 3, 'material-1-catalyst': 2,
   })
-  bag = refineRelic(bag, 'test-blade')
+  bag = strengthenRelic({ ...profile, relicary: bag }, 'test-blade', () => 0).profile.relicary
   bag = gradeRelic(bag, 'test-blade')
   const item = findRelic(bag, 'test-blade')
   expect(item).toMatchObject({ grade: 2, refine: 1 })

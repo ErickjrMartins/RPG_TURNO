@@ -1,3 +1,4 @@
+import { strengthenRelic } from '../src/domain/strengthening'
 import 'fake-indexeddb/auto'
 import { expect, it } from 'vitest'
 import { balance, parseBalanceConfig } from '../src/content/balance'
@@ -9,7 +10,7 @@ import { claimLogin } from '../src/domain/events'
 import { xpAtLevel } from '../src/domain/experience'
 import { battleLootTables, enemyGearOdds, gearOdds, gearStreak, lootRandom, rollEnemyEquipment, rollEquipment, rollStock, stockOdds } from '../src/domain/loot'
 import { decodeProfile, newProfile, settleAttempt, startAttempt, type Profile } from '../src/domain/profile'
-import { addRelic, addStock, refineRelic } from '../src/domain/relicary'
+import { addRelic, addStock } from '../src/domain/relicary'
 import { SaveRepository } from '../src/persistence/save'
 import { expeditionLootOdds } from '../src/ui/loot'
 
@@ -110,7 +111,7 @@ it('garante a sexta vitória elegível, preserva outros contadores e registra um
   const guaranteed = startAttempt(profile, 'watch', missSeed)
   const won = settleAttempt(guaranteed, guaranteed.pending!, 'victory', now)
   expect(won.loot?.misses[key]).toBeUndefined()
-  expect(won.loot?.history[0]).toMatchObject({ id: `battle-${guaranteed.pending?.id}`, protected: true, revision: '9.0.0' })
+  expect(won.loot?.history[0]).toMatchObject({ id: `battle-${guaranteed.pending?.id}`, protected: true, revision: '10.0.0' })
   expect(won.loot?.history[0]?.awards).toEqual(expect.arrayContaining([
     expect.objectContaining({ kind: 'equipment' }), expect.objectContaining({ kind: 'gold' }), expect.objectContaining({ kind: 'xp' }),
   ]))
@@ -145,7 +146,7 @@ it('audita o evento diário, aplica a pedra ao refino e recompõe uma peça com 
   expect(() => claimLogin(daily, now)).toThrow('já resgatada')
   const profile = ready()
   const relicary = addStock(addRelic(profile.relicary, 'veil-edge'), { 'refinement-stone': 1, ash: 15, 'relic-fragment': 6 })
-  const refined = refineRelic(relicary, 'veil-edge')
+  const refined = strengthenRelic({ ...profile, gold: 10, relicary }, 'veil-edge', () => 0).profile.relicary
   expect(refined.relics[0]?.refine).toBe(1)
   expect(refined.stock['refinement-stone']).toBeUndefined()
   expect(() => craftRelic({ ...profile, relicary: refined }, 'ash-mantle', 'fragments')).toThrow('Diagrama de Vigília')

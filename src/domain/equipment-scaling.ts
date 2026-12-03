@@ -87,6 +87,8 @@ export function baseRelicAttributes(id: RelicId): Bonuses {
 export function equipmentBonuses(item: Relic): Required<Bonuses> & EquipmentRates & { affinity: number } {
   const spec = relicSpec(item.id)
   const base = baseRelicAttributes(item.id)
+  const historicalRank = item.strengtheningStart ?? item.refine
+  const rankMultiplier = equipment.flatScaling.refineBase ** (item.refine - historicalRank)
   const result = { hp: 0, power: 0, defense: 0, precision: 0, resistance: 0, criticalChance: 0, damageReduction: 0, speedBonus: 0,
     affinity: item.grade >= equipment.affinity.minGrade ? spec.special.affinity ?? 0 : 0 }
 
@@ -97,7 +99,7 @@ export function equipmentBonuses(item: Relic): Required<Bonuses> & EquipmentRate
     const grade = equipment.gradeMultipliers[item.grade - balance.enhancement.grade.min]!
     const levelsInTier = Math.max(0, levels + 1 - tier.minLevel)
     const multiplier = tier.statBudget * Math.min(maxMultiplier,
-      (1 + levelStep * levelsInTier) * equipment.rarities[rarityFor(item)].multiplier * grade * refineBase ** item.refine)
+      (1 + levelStep * levelsInTier) * equipment.rarities[rarityFor(item)].multiplier * grade * refineBase ** historicalRank)
     for (const key of relicAttributes) result[key] = Math.round((base[key] ?? 0) * multiplier)
     for (const key of equipmentRateKeys) {
       const curve = equipment.percentScaling[key]
@@ -108,11 +110,12 @@ export function equipmentBonuses(item: Relic): Required<Bonuses> & EquipmentRate
   } else {
     const bonuses = equipment.refinementBonuses
     for (const key of relicAttributes) result[key] = (base[key] ?? 0) * item.grade
-    result.hp += item.refine * bonuses.hpPerRank
-    result.power += item.refine * bonuses.powerPerRank
-    result.defense += Math.floor(item.refine / bonuses.ranksPerDefense)
+    result.hp += historicalRank * bonuses.hpPerRank
+    result.power += historicalRank * bonuses.powerPerRank
+    result.defense += Math.floor(historicalRank / bonuses.ranksPerDefense)
   }
 
+  for (const key of relicAttributes) result[key] = Math.round(result[key] * rankMultiplier * 100) / 100
   if (item.refinedAttribute) {
     result[item.refinedAttribute] += Math.max(1, Math.round(result[item.refinedAttribute] * balance.enhancement.polish.fraction))
   }
