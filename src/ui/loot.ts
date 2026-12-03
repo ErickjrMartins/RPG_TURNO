@@ -33,8 +33,11 @@ export function expeditionLootOdds(profile: Profile, id: ZoneId, challenge: bool
   const voidChance = coreChance * balance.loot.voidShare
   const amounts = (Object.entries(spec.loot) as [StockId, number][]).map(([item, amount]) => `${amount} ${materialSpec(item).name}`)
   const marks = spec.marks * (challenge ? balance.loot.challengeMarksMultiplier : 1)
+  const signature = balance.crafting.signature
+  const project = tier === signature.tier && !profile.relicary.stock[signature.blueprint] ? materialSpec(signature.blueprint).name : undefined
   return `<details class="loot-details"><summary>Recompensas e chances</summary>
     <p>Garantidos · até ${encounters[id].reward.gold} créditos, XP por nível, ${marks} Marcas de Expurgo · ${amounts.join(' · ')}</p>
+    ${project ? `<p>Projeto garantido ao vencer · ${project}</p>` : ''}
     <p>Núcleo da Peste ${formatChance.format(coreChance - voidChance)} · Núcleo do Vazio ${formatChance.format(voidChance)}</p>
     ${first ? `<p>Primeira conclusão · 100% de ${relicSpec(spec.relic).name} (${relicSpec(spec.relic).rarity}).</p>` :
       `<p>Equipamento · ${formatChance.format(gear.chance)} nesta tentativa${gear.protectedDrop ? ' (proteção ativa)' : ''}</p>

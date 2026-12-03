@@ -83,7 +83,9 @@ it('fabrica, cobra os materiais corretos, equipa com nível válido e mantém a 
   expect(made.gold).toBe(82)
   expect(made.relicary.stock[tier.materialId]).toBe(6)
   expect(new Set(again.relicary.relics.map(({ key }) => key)).size).toBe(3)
-  expect(decodeProfile(JSON.parse(JSON.stringify(again)))?.relicary.relics.at(-1)?.edition).toEqual({ level: 10, source: 'craft' })
+  expect(decodeProfile(JSON.parse(JSON.stringify(again)))?.relicary.relics.at(-1)?.edition).toMatchObject({
+    level: 10, source: 'craft', recipeId: `forge-${tier.weapon}`,
+  })
   const weapon = made.relicary.relics.at(-1)!
   expect(() => equip({ ...made, hero: ready(9).hero }, weapon.key)).toThrow('Requer nível 10')
   const equipped = equip(equip(made, weapon.key), 'legend')

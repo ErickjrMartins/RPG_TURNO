@@ -14,6 +14,7 @@ const categories: Record<BaseStockId, MaterialCategory> = {
   'glyph-pest': 'rare', 'glyph-void': 'rare', 'core-pest': 'rare', 'core-void': 'rare', 'curse-core': 'crafting',
   awakening: 'crafting', marks: 'common', energy: 'common', 'profaned-thread': 'crafting',
   'refinement-stone': 'enhancement', 'relic-fragment': 'fragment', 'watch-blueprint': 'recipe',
+  'abyssal-weapon-plan': 'recipe',
   'warden-trophy': 'boss', 'rift-trophy': 'boss', 'ice-trophy': 'boss',
 }
 

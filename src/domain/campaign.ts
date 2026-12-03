@@ -135,6 +135,11 @@ export function rewardExpedition(profile: Profile, attempt: Attempt, zone: ZoneI
   const resolved = resolveSpoils(attempt, zone, first, heroLevel, misses)
   const spoils = resolved.map(({ spoil }) => spoil)
   const own = resolved[0]!
+  const signature = balance.crafting.signature
+  if (zone === tierChallengeZone && attempt.tier === signature.tier && !profile.relicary.stock[signature.blueprint]) {
+    own.spoil.rewards[signature.blueprint] = 1
+    own.awards.push(...stockAwards({ [signature.blueprint]: 1 }, `dungeon:${zone}:project`))
+  }
   const { relic, rarity } = own.spoil
   let relicary = addStock(profile.relicary, own.spoil.rewards)
   const awards: LootAward[] = [...currency, ...own.awards,

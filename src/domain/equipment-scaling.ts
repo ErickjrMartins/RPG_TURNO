@@ -3,12 +3,11 @@ import type { TroopId } from '../content/adventure'
 import type { ClassId } from '../content/classes'
 import { equipmentTier } from '../content/equipment-tiers'
 import type { EquipmentRate, Rarity } from '../content/rarities'
-import { equipmentRateKeys, pins, relicSpec, type Bonuses, type EquipmentRates, type StockId } from '../content/relics'
+import { equipmentRateKeys, pins, relicAttributes, relicSpec, type Bonuses, type EquipmentRates, type RelicId, type StockId } from '../content/relics'
 import type { Relic } from './relicary'
 
 const equipment = balance.equipment
 const recipes = new Map(balance.crafting.recipes?.map((recipe) => [recipe.outputId, recipe]))
-const flatKeys = ['hp', 'power', 'defense', 'precision', 'resistance'] as const
 
 export type EquipmentSource = keyof typeof equipment.acquisitionLevels
 export type EquipmentOwner = 'hero' | TroopId
@@ -18,6 +17,7 @@ export interface EquipmentEdition {
   rarity?: Rarity
   attunement?: EquipmentRate
   boundTo?: EquipmentOwner
+  recipeId?: string
 }
 
 export type GearWearer = { owner: 'hero'; classId: ClassId; level: number } | { owner: TroopId; level: number }
@@ -75,12 +75,18 @@ export function equipmentDetails(item: Relic) {
     source: item.edition?.source ?? ('legacy' as const),
     binding: item.edition ? spec.binding : ('free' as const),
     boundTo: item.edition?.boundTo,
+    recipeId: item.edition?.recipeId,
   }
+}
+
+export function baseRelicAttributes(id: RelicId): Bonuses {
+  const { primary, secondary } = relicSpec(id)
+  return { ...primary, ...secondary }
 }
 
 export function equipmentBonuses(item: Relic): Required<Bonuses> & EquipmentRates & { affinity: number } {
   const spec = relicSpec(item.id)
-  const base = { ...spec.primary, ...spec.secondary }
+  const base = baseRelicAttributes(item.id)
   const result = { hp: 0, power: 0, defense: 0, precision: 0, resistance: 0, criticalChance: 0, damageReduction: 0, speedBonus: 0,
     affinity: item.grade >= equipment.affinity.minGrade ? spec.special.affinity ?? 0 : 0 }
 
@@ -92,7 +98,7 @@ export function equipmentBonuses(item: Relic): Required<Bonuses> & EquipmentRate
     const levelsInTier = Math.max(0, levels + 1 - tier.minLevel)
     const multiplier = tier.statBudget * Math.min(maxMultiplier,
       (1 + levelStep * levelsInTier) * equipment.rarities[rarityFor(item)].multiplier * grade * refineBase ** item.refine)
-    for (const key of flatKeys) result[key] = Math.round((base[key] ?? 0) * multiplier)
+    for (const key of relicAttributes) result[key] = Math.round((base[key] ?? 0) * multiplier)
     for (const key of equipmentRateKeys) {
       const curve = equipment.percentScaling[key]
       const attunement = item.edition.attunement === key ? equipment.attunementBonuses[key] : 0
@@ -101,15 +107,23 @@ export function equipmentBonuses(item: Relic): Required<Bonuses> & EquipmentRate
     }
   } else {
     const bonuses = equipment.refinementBonuses
-    for (const key of flatKeys) result[key] = (base[key] ?? 0) * item.grade
+    for (const key of relicAttributes) result[key] = (base[key] ?? 0) * item.grade
     result.hp += item.refine * bonuses.hpPerRank
     result.power += item.refine * bonuses.powerPerRank
     result.defense += Math.floor(item.refine / bonuses.ranksPerDefense)
   }
 
+  if (item.refinedAttribute) {
+    result[item.refinedAttribute] += Math.max(1, Math.round(result[item.refinedAttribute] * balance.enhancement.polish.fraction))
+  }
+  if (item.enchantment) {
+    const rate = item.enchantment
+    result[rate] = Math.min(equipment.percentScaling[rate].itemCap,
+      Math.round((result[rate] + balance.enhancement.enchant.bonuses[rate]) * 10_000) / 10_000)
+  }
   for (const pin of item.pins) {
     const bonus: Bonuses = pins[pin]
-    for (const key of flatKeys) result[key] += bonus[key] ?? 0
+    for (const key of relicAttributes) result[key] += bonus[key] ?? 0
     if (pin === 'pin-oath') result.affinity += equipment.affinity.perOathPin
   }
   return result

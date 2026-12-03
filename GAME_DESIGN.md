@@ -150,6 +150,12 @@ Cada tier possui minérios, couros, tecidos, essências mágicas, cristais, frag
 
 Na Oficina, uma pilha pode ser refinada para a família do próximo tier quando o herói atingir o nível correspondente. A conversão fornece componentes usados no jogo, incluindo Cinzas, Icor, Selos, Fragmentos, Pedras de Fortalecimento, Matéria de Despertar e Frascos de Energia. Resíduos de um tier também rendem minério do próprio tier. A venda respeita o teto da Tesouraria. Armas podem ser forjadas com minério, cristal e catalisador. Armaduras usam couro, tecido e catalisador. Essas receitas convivem com as receitas de resíduos.
 
+### Ferreiro de Selamento
+
+O Ferreiro fica no Relicário. Cada receita exibe peça, nível, tier, raridade, origem, desbloqueio, custo em créditos, saldo e falta por ingrediente. A prévia usa os mesmos atributos e encaixes da peça fabricada. A fabricação é garantida com os requisitos atendidos. O projeto reutilizável da Lâmina Abissal lendária vem da vitória no desafio T4 da Torre das Cinzas. A receita usa 12 Minérios Abissais, 6 Essências Mágicas, 4 Fragmentos de Alma, 3 Núcleos de Monstro, 3 Núcleos de Chefe e 100 Créditos.
+
+O fortalecimento chega a +10 e a evolução chega ao grau 3. O refino escolhe um atributo de base e soma 12% antes das gemas, com aumento mínimo de um ponto. Um encantamento ativo por peça é permitido a partir do grau 2. A ascensão eleva a raridade em uma categoria uma vez por peça, a partir de Raro, grau 3 e fortalecimento +5. Encaixar, remover e recuperar gemas usam os Pregos de Selamento. O desmonte individual exige confirmação e devolve as gemas. A fundição usa as receitas da Oficina.
+
 Refinamento determinístico consome Cinzas de Maldição e Coágulos de Icor. A promoção de grau usa núcleos e materiais de campanha. Selos de Enxerto transferem o refinamento para outra relíquia compatível. O grau abre de dois a quatro encaixes para Pregos de Selamento, recuperáveis gratuitamente. Algumas afinidades e Pregos reduzem o custo da Jura.
 
 Três Glifos da Peste dão +10 recurso inicial. Três Glifos do Vazio prolongam penalidades aplicadas pelo herói. Núcleos montam Linhagens Amaldiçoadas, que podem ser reativadas sem pagar novamente. A maestria progride do nível 1 ao 10. As escolhas do Caminho Seguro e do Caminho da Jura nos níveis 5 e 10 podem ser trocadas a qualquer momento na base sem perda do progresso.

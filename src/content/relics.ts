@@ -25,6 +25,9 @@ export interface Bonuses {
   resistance?: number
 }
 
+export const relicAttributes = ['hp', 'power', 'defense', 'precision', 'resistance'] as const
+export type RelicAttribute = typeof relicAttributes[number]
+
 export const equipmentRateNames = {
   criticalChance: 'Chance crítica', damageReduction: 'Redução de dano', speedBonus: 'Velocidade da formação',
 } as const satisfies Record<keyof EquipmentRates, string>
