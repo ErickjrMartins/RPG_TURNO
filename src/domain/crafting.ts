@@ -1,56 +1,94 @@
 import { materialSpec, relicSpec, type RelicId, type StockId } from '../content/relics'
 import { balance } from '../content/balance'
+import { zones } from '../content/campaign'
+import { equipmentTier, tierChallengeZone } from '../content/equipment-tiers'
 import { familyMaterialId, type MaterialFamily } from '../content/material-families'
-import { equipmentEdition, equipmentRecipe } from './equipment-scaling'
+import { materialOrigins } from '../content/material-sources'
+import type { Rarity } from '../content/rarities'
+import { equipmentBonuses, equipmentEdition, equipmentRecipe, gemSlotsFor } from './equipment-scaling'
 import { levelFor } from './experience'
 import type { Profile } from './profile'
-import { addRelic, addStock } from './relicary'
+import { addStock, createRelic } from './relicary'
 
-export type CraftMethod = 'standard' | 'fragments' | 'regional'
+export type CraftMethod = 'standard' | 'fragments' | 'regional' | 'signature'
+type BaseRecipe = NonNullable<ReturnType<typeof equipmentRecipe>>
+type RecipeVariant = BaseRecipe & { blueprint?: StockId; rarity?: Rarity; origin: string }
 
-function recipeFor(id: RelicId, method: CraftMethod): ReturnType<typeof equipmentRecipe> {
+export function craftMethodFor(recipeId?: string): CraftMethod {
+  if (recipeId === 'forge-watch-blueprint') return 'fragments'
+  if (recipeId?.startsWith('forge-regional-')) return 'regional'
+  if (recipeId?.startsWith('forge-legendary-')) return 'signature'
+  return 'standard'
+}
+
+function familyIngredients(tier: number, inputs: Partial<Record<MaterialFamily, number>>): BaseRecipe['materials'] {
+  return Object.fromEntries((Object.entries(inputs) as [MaterialFamily, number][]).map(([family, amount]) => [familyMaterialId(tier, family), amount]))
+}
+
+function recipeFor(id: RelicId, method: CraftMethod): RecipeVariant | undefined {
   const original = equipmentRecipe(id)
-  if (!original || method === 'standard') return original
+  if (!original) return undefined
+  if (method === 'standard') return { ...original, origin: 'Catálogo da Forja de Selamento' }
   if (method === 'fragments') {
     if (id !== 'ash-mantle') return undefined
     const conversion = balance.crafting.fragmentRecipe
-    return {
-      ...original, id: 'forge-watch-blueprint', credits: 0,
-      materials: { 'relic-fragment': conversion.fragments, ...(conversion.ash ? { ash: conversion.ash } : {}) },
-    }
+    return { ...original, id: 'forge-watch-blueprint', credits: 0, blueprint: 'watch-blueprint', origin: 'Diagrama de Vigília · Torre das Cinzas',
+      materials: { 'relic-fragment': conversion.fragments, ...(conversion.ash ? { ash: conversion.ash } : {}) } }
+  }
+  if (method === 'signature') {
+    const signature = balance.crafting.signature
+    const tier = equipmentTier(signature.tier)!
+    if (id !== tier.weapon) return undefined
+    return { ...original, id: `forge-legendary-${id}`, credits: signature.credits, blueprint: signature.blueprint, rarity: signature.rarity,
+      origin: `Projeto obtido ao vencer o Desafio T${tier.id} da ${zones[tierChallengeZone].name}`,
+      materials: familyIngredients(tier.id, signature.materials) }
   }
   const spec = relicSpec(id)
   if (spec.category === 'accessory') return undefined
-  const inputs = balance.materials.regionalGear[spec.category]
-  const materials = Object.fromEntries((Object.entries(inputs) as [MaterialFamily, number][]).map(([family, quantity]) =>
-    [familyMaterialId(spec.family ?? 1, family), quantity]))
-  return { ...original, id: `forge-regional-${id}`, materials }
+  return { ...original, id: `forge-regional-${id}`, origin: 'Catálogo de materiais da Forja de Selamento',
+    materials: familyIngredients(spec.family ?? 1, balance.materials.regionalGear[spec.category]) }
+}
+
+function ingredient(profile: Profile, id: StockId, amount: number) {
+  const available = profile.relicary.stock[id] ?? 0
+  return { id, amount, available, missing: Math.max(0, amount - available), name: materialSpec(id).name, sources: materialOrigins(id) }
 }
 
 export function craftingDetails(profile: Profile, id: RelicId, method: CraftMethod = 'standard') {
   const recipe = recipeFor(id, method)
+  const spec = relicSpec(id)
   const level = equipmentEdition(id, 'craft').level
-  const materials = recipe ? Object.entries(recipe.materials) as [StockId, number][] : []
-  let restriction: string | undefined
-  if (!recipe) restriction = 'Receita indisponível.'
-  else if (profile.pending || !profile.completed.includes('ruins')) restriction = 'A Forja abre na base após a primeira missão.'
-  else if (levelFor(profile.hero.xp) < level) restriction = `Requer nível ${level}.`
-  else if (method === 'fragments' && !profile.relicary.stock['watch-blueprint']) restriction = 'Requer o Diagrama de Vigília.'
-  else if (profile.relicary.relics.length >= profile.relicary.capacity) restriction = 'Libere espaço para a peça.'
-  else if (profile.gold < recipe.credits) restriction = 'Créditos insuficientes.'
-  else if (materials.some(([material, amount]) => (profile.relicary.stock[material] ?? 0) < amount)) {
-    restriction = 'Materiais insuficientes.'
+  const rarity = recipe?.rarity ?? spec.rarity
+  const tier = equipmentTier(spec.family ?? 1)!
+  const materials = recipe ? (Object.entries(recipe.materials) as [StockId, number][]).map(([id, amount]) => ingredient(profile, id, amount)) : []
+  const blueprint = recipe?.blueprint ? ingredient(profile, recipe.blueprint, 1) : undefined
+  const preview = recipe ? createRelic(id, 'preview', 'craft', rarity, recipe.id) : undefined
+  const restrictions: string[] = []
+  if (!recipe) restrictions.push('Receita indisponível.')
+  else {
+    if (profile.pending || !profile.completed.includes('ruins')) restrictions.push('A Forja abre na base após a primeira missão.')
+    if (levelFor(profile.hero.xp) < level) restrictions.push(`Requer nível ${level}.`)
+    if (blueprint?.missing) restrictions.push(`Desbloqueio necessário · ${blueprint.name}.`)
+    if (profile.relicary.relics.length + recipe.outputQuantity > profile.relicary.capacity) restrictions.push('Libere espaço para a peça.')
+    if (profile.gold < recipe.credits) restrictions.push('Créditos insuficientes.')
+    if (materials.some(({ missing }) => missing)) restrictions.push('Materiais insuficientes.')
   }
-  return { recipe, level, materials: materials.map(([id, amount]) => ({ id, amount, name: materialSpec(id).name })), restriction }
+  return {
+    recipe, level, rarity, tier, materials, blueprint, restrictions, restriction: restrictions[0],
+    preview, attributes: preview && equipmentBonuses(preview), gemSlots: preview && gemSlotsFor(preview),
+  }
 }
 
 export function craftRelic(profile: Profile, id: RelicId, method: CraftMethod = 'standard'): Profile {
-  const { recipe, materials, restriction } = craftingDetails(profile, id, method)
+  const { recipe, materials, rarity, restriction } = craftingDetails(profile, id, method)
   if (!recipe || restriction) throw new Error(restriction ?? 'Receita indisponível.')
   const usedKeys = new Set(profile.relicary.relics.map(({ key }) => key))
   let ordinal = profile.nextAttempt
-  let key = `forge-${id}-${ordinal}`
-  while (usedKeys.has(key)) key = `forge-${id}-${++ordinal}`
+  const crafted = Array.from({ length: recipe.outputQuantity }, () => {
+    let key = `forge-${id}-${ordinal++}`
+    while (usedKeys.has(key)) key = `forge-${id}-${ordinal++}`
+    return createRelic(id, key, 'craft', rarity, recipe.id)
+  })
   const relicary = addStock(profile.relicary, Object.fromEntries(materials.map(({ id, amount }) => [id, -amount])))
-  return { ...profile, gold: profile.gold - recipe.credits, relicary: addRelic(relicary, id, key, 'craft') }
+  return { ...profile, gold: profile.gold - recipe.credits, relicary: { ...relicary, relics: [...relicary.relics, ...crafted] } }
 }

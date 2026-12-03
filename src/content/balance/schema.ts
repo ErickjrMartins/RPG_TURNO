@@ -103,8 +103,8 @@ const gearTable = object({ chance: probability, maxRarity: rarity })
 const enemyIds = ['crawler', 'wisp', ...monsterIds] as const
 
 const configReader = object({
-  schemaVersion: (value: unknown, path: string): 7 => {
-    if (value !== 7) invalid(path, 'schema incompatível')
+  schemaVersion: (value: unknown, path: string): 8 => {
+    if (value !== 8) invalid(path, 'schema incompatível')
     return value
   },
   revision: textMatching(/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/),
@@ -162,12 +162,17 @@ const configReader = object({
     pinSlotsAboveGrade: count,
     transferGraft: positiveCount,
     dismantleAsh: count,
+    polish: object({ stone: positiveCount, crystal: positiveCount, fraction: numberIn(0.01, 0.25) }),
+    enchant: object({ grade: positiveCount, essence: positiveCount, catalyst: positiveCount, bonuses: table(equipmentRates, probability) }),
+    ascend: object({ strengthening: positiveCount, minRarity: rarity, material: positiveCount, core: positiveCount, credits: count }),
     mastery: object({ maxRank: positiveCount, ashPerCurrentRank: positiveCount }),
   }),
   crafting: object({
     recipes: nullable(list(object({ id: slug, outputId: slug, outputQuantity: positiveCount, materials: materialAmounts, credits: count, successChance: nullable(probability) }))),
     tierRecipes: object({ residue: positiveCount, ash: count, ichor: count, baseCredits: count, creditsPerTier: count }),
     fragmentRecipe: object({ fragments: positiveCount, ash: count }),
+    signature: object({ tier: positiveCount, rarity, blueprint: stockItem, credits: count,
+      materials: object({ ore: positiveCount, essence: positiveCount, soul: positiveCount, 'monster-core': positiveCount, 'boss-core': positiveCount }) }),
   }),
   loot: object({
     zones: table(zones, object({ rate: probability, marks: count, materials: materialAmounts })),
@@ -278,6 +283,11 @@ export function parseBalanceConfig(value: unknown): BalanceConfig {
   const { grade } = config.enhancement
   if (grade.min > grade.max || config.equipment.affinity.minGrade > grade.max) invalid('enhancement.grade', 'intervalo de graus incompatível')
   const equipment = config.equipment
+  const { enchant, ascend } = config.enhancement
+  if (enchant.grade < grade.min || enchant.grade > grade.max || ascend.strengthening > config.enhancement.refine.maxRank
+    || ascend.minRarity === 'Divino' || equipmentRates.some((rate) => enchant.bonuses[rate] > equipment.percentScaling[rate].itemCap)) {
+    invalid('enhancement', 'requisitos de encantamento ou ascensão fora dos limites')
+  }
   if (rarities.some((rarity, index) => index > 0 && equipment.rarities[rarity].multiplier < equipment.rarities[rarities[index - 1]!].multiplier)) {
     invalid('equipment.rarities', 'multiplicadores devem crescer com a raridade')
   }
@@ -307,6 +317,12 @@ export function parseBalanceConfig(value: unknown): BalanceConfig {
     invalid('equipment.gradeMultipliers', 'os multiplicadores devem cobrir todos os graus e ser crescentes')
   }
   const tiers = equipment.tiers
+  const signature = config.crafting.signature
+  if (signature.tier < 2 || !tiers[signature.tier - 1] || lootCategory(signature.blueprint) !== 'recipe'
+    || signature.blueprint === 'watch-blueprint'
+    || signature.credits > Math.max(...config.economy.city.goldLimits)) {
+    invalid('crafting.signature', 'tier, projeto ou custo incompatível com a campanha')
+  }
   if (tiers.some((tier, index) => {
     const previous = tiers[index - 1]
     return tier.minLevel !== (previous ? previous.maxLevel + 1 : 1) || tier.maxLevel < tier.minLevel

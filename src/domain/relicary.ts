@@ -1,8 +1,8 @@
 import { balance } from '../content/balance'
 import { isEquipmentRate, isRarity, rarityRank, type EquipmentRate, type Rarity } from '../content/rarities'
 import type { TroopId } from '../content/adventure'
-import { equipmentRateKeys, gearSlots, materialSpec, pins, relics, relicSetBonuses, relicSpec, stock, type GearSlot, type GlyphId, type Lineage, type MasteryPath, type PinId, type RelicId, type StockId } from '../content/relics'
-import { equipmentBlock, equipmentBonuses, equipmentEdition, gemSlotsFor, rarityFor, type EquipmentEdition, type EquipmentOwner, type EquipmentSource, type GearWearer } from './equipment-scaling'
+import { equipmentRateKeys, gearSlots, materialSpec, pins, relicAttributes, relics, relicSetBonuses, relicSpec, stock, type GearSlot, type GlyphId, type Lineage, type MasteryPath, type PinId, type RelicAttribute, type RelicId, type StockId } from '../content/relics'
+import { baseRelicAttributes, equipmentBlock, equipmentBonuses, equipmentEdition, gemSlotsFor, rarityFor, type EquipmentEdition, type EquipmentOwner, type EquipmentSource, type GearWearer } from './equipment-scaling'
 
 const enhancement = balance.enhancement
 const inventory = balance.economy.inventory
@@ -15,6 +15,9 @@ export interface Relic {
   pins: PinId[]
   locked: boolean
   edition?: EquipmentEdition
+  refinedAttribute?: RelicAttribute
+  enchantment?: EquipmentRate
+  ascended?: true
 }
 
 export interface Mastery {
@@ -54,6 +57,7 @@ function isEdition(value: unknown, id: RelicId): value is EquipmentEdition {
     || !within(value.level, 1, 9999)) return false
   const spec = relicSpec(id)
   if (value.rarity !== undefined && (!isRarity(value.rarity) || rarityRank(value.rarity) < rarityRank(spec.rarity))) return false
+  if (value.recipeId !== undefined && (value.source !== 'craft' || typeof value.recipeId !== 'string' || !/^[a-z0-9-]{1,60}$/.test(value.recipeId))) return false
   const rarity = value.rarity ?? spec.rarity
   if (value.attunement !== undefined && (!isEquipmentRate(value.attunement) || !balance.equipment.rarities[rarity].attunement)) return false
   return value.boundTo === undefined || (spec.binding === 'on-equip'
@@ -65,6 +69,9 @@ function isRelic(value: unknown): value is Relic {
     && isRelicId(value.id) && within(value.refine, 0, enhancement.refine.maxRank) && within(value.grade, enhancement.grade.min, enhancement.grade.max)
     && (value.edition !== undefined || !relicSpec(value.id).family)
     && (value.edition === undefined || isEdition(value.edition, value.id))
+    && (value.refinedAttribute === undefined || relicAttributes.some((key) => key === value.refinedAttribute && !!baseRelicAttributes(value.id as RelicId)[key]))
+    && (value.enchantment === undefined || isEquipmentRate(value.enchantment))
+    && (value.ascended === undefined || (value.ascended === true && !!value.edition?.rarity))
     && typeof value.locked === 'boolean' && Array.isArray(value.pins) && value.pins.every(isPin)
     && value.pins.length <= gemSlotsFor({ id: value.id, grade: value.grade, edition: value.edition })
 }
@@ -89,11 +96,16 @@ export function isRelicary(value: unknown): value is Relicary {
     && within(value.capacity, inventory.initialCapacity, inventory.maxCapacity)
 }
 
-export function addRelic(relicary: Relicary, id: RelicId, key: string = id, source?: EquipmentSource, rarity?: Rarity): Relicary {
-  if (relicary.relics.some((entry) => entry.key === key)) return relicary
+export function createRelic(id: RelicId, key: string, source?: EquipmentSource, rarity?: Rarity, recipeId?: string): Relic {
   const item: Relic = { key, id, refine: 0, grade: enhancement.grade.min, pins: [], locked: false }
   if (source || relicSpec(id).family) item.edition = equipmentEdition(id, source ?? 'test', rarity)
-  return { ...relicary, relics: [...relicary.relics, item] }
+  if (item.edition?.source === 'craft' && recipeId) item.edition.recipeId = recipeId
+  return item
+}
+
+export function addRelic(relicary: Relicary, id: RelicId, key: string = id, source?: EquipmentSource, rarity?: Rarity): Relicary {
+  if (relicary.relics.some((entry) => entry.key === key)) return relicary
+  return { ...relicary, relics: [...relicary.relics, createRelic(id, key, source, rarity)] }
 }
 
 export function addStock(relicary: Relicary, changes: Partial<Record<StockId, number>>): Relicary {
@@ -217,12 +229,25 @@ export function dismantleSelection(relicary: Relicary): Relic[] {
 }
 
 export function dismantleRelics(relicary: Relicary): Relicary {
-  const selected = dismantleSelection(relicary)
-  if (!selected.length) throw new Error('Nenhuma peça elegível.')
-  const removed = new Set(selected.map((entry) => entry.key))
+  return dismantlePieces(relicary, dismantleSelection(relicary))
+}
+
+export function dismantleRelic(relicary: Relicary, key: string): Relicary {
+  const item = findRelic(relicary, key)
+  if (item.locked || equipped(relicary, key)) throw new Error('Desequipe e desbloqueie a peça para desmontar.')
+  return dismantlePieces(relicary, [item])
+}
+
+export function dismantleRewards(selected: readonly Relic[]): Partial<Record<StockId, number>> {
   const supplies: Partial<Record<StockId, number>> = { ash: enhancement.dismantleAsh * selected.length }
   for (const entry of selected) for (const pin of entry.pins) supplies[pin] = (supplies[pin] ?? 0) + 1
-  return addStock({ ...relicary, relics: relicary.relics.filter((entry) => !removed.has(entry.key)) }, supplies)
+  return supplies
+}
+
+function dismantlePieces(relicary: Relicary, selected: readonly Relic[]): Relicary {
+  if (!selected.length) throw new Error('Nenhuma peça elegível.')
+  const removed = new Set(selected.map((entry) => entry.key))
+  return addStock({ ...relicary, relics: relicary.relics.filter((entry) => !removed.has(entry.key)) }, dismantleRewards(selected))
 }
 
 export function organizeRelics(relicary: Relicary): Relicary {

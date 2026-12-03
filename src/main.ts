@@ -26,12 +26,13 @@ import { advanceBattle, playerAction, skillBlocked, startBattle, type Battle, ty
 import { exchangeCore, isZone, redeemEnergy, sweepZone } from './domain/campaign'
 import { craftRelic } from './domain/crafting'
 import { materialActions, workMaterial } from './domain/materials'
+import { smithingAction, smithRelic } from './domain/smithing'
 import { claimLogin, claimRecharge, earnAppearance, isPack, openSeason, simulateRecharge, spinAltar } from './domain/events'
 import { isAppearance, wearAppearance } from './domain/wardrobe'
 import { harvestFarm, improveBuilding, isBuildingId, updateCity } from './domain/city'
 import { equip, hire, levelFor, isTroop, moveRecruit, newProfile, settleAttempt, startAttempt, trainRecruit, type Profile } from './domain/profile'
 import { grantTestItem, setTestProgress } from './domain/test-admin'
-import { attuneRelic, chooseLineage, chooseMastery, dismantleRelics, gradeRelic, isGearSlot, isGlyph, isLineage, isPath, isPin, isRelicId, lockRelic, organizeRelics, refineRelic, removePin, setPin, toggleGlyph, trainMastery, transferRefinement, type Relicary } from './domain/relicary'
+import { attuneRelic, chooseLineage, chooseMastery, dismantleRelic, dismantleRelics, gradeRelic, isGearSlot, isGlyph, isLineage, isPath, isPin, isRelicId, lockRelic, organizeRelics, refineRelic, removePin, setPin, toggleGlyph, trainMastery, transferRefinement, type Relicary } from './domain/relicary'
 import { GameAudio, type Cue } from './game/audio'
 import type { ArenaScene } from './game/stage'
 import { SaveRepository } from './persistence/save'
@@ -42,6 +43,7 @@ import { eventsView, wardrobeView } from './ui/events'
 import { missionsView } from './ui/campaign'
 import { campView, updateCityView } from './ui/city'
 import { filters, paintRelicSelection, relicaryView, type RelicFilter } from './ui/relicary'
+import type { RelicSmithViewState } from './ui/smithing'
 import { InventoryPreview } from './ui/inventory-preview'
 import { createView, titleView } from './ui/foundation'
 import { message, sigil } from './ui/html'
@@ -67,7 +69,7 @@ root.innerHTML = `
     <div class="view-width player-hud-slot" data-player-hud hidden></div>
     <main id="view" aria-busy="true"><p class="loading">Carregando Reinos da Aurora…</p></main>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.13.0</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.14.0</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!
@@ -123,6 +125,7 @@ window.addEventListener('pagehide', () => plaza.leave())
 const relicState = {
   filter: 'Tudo' as RelicFilter, chosen: '', bulk: false, family: 1, crafted: '',
   workshop: { tier: 1, selected: '', message: '' },
+  smith: {} as RelicSmithViewState,
 }
 let relicFromSky = false
 let sky: SkyState = { position: skySpawn, step: false, showBindings: false }
@@ -576,7 +579,8 @@ function relicAction(action: string, value: string | undefined): boolean {
     case 'relic-select':
       if (screen === 'relicary' && profile && value) {
         relicState.chosen = value
-        paintRelicSelection(view, profile, value)
+        relicState.smith = {}
+        paintRelicSelection(view, profile, value, relicState.smith)
       }
       return true
     case 'relic-bulk': relicState.bulk = !relicState.bulk; break
@@ -584,6 +588,33 @@ function relicAction(action: string, value: string | undefined): boolean {
       document.getElementById('relic-details')?.scrollIntoView({ block: 'start' })
       return true
     }
+    case 'smith-equipment':
+      if (profile && item) {
+        relicState.chosen = item.key
+        paintRelicSelection(view, profile, item.key, relicState.smith)
+        document.getElementById('smith-upgrades')?.scrollIntoView({ block: 'start' })
+      } else document.querySelector('.inventory-grid')?.scrollIntoView({ block: 'start' })
+      return true
+    case 'smith-work': {
+      const operation = smithingAction(value)
+      if (operation && item) {
+        relicState.smith = { mode: operation.kind }
+        void campaign((current) => smithRelic(current, item.key, operation))
+      }
+      return true
+    }
+    case 'relic-ask-dismantle':
+      if (value === item?.key) relicState.smith = { dismantle: value }
+      break
+    case 'relic-cancel-dismantle':
+      relicState.smith = {}
+      break
+    case 'relic-dismantle-one':
+      if (value && value === relicState.smith.dismantle) modifyRelicary((bag) => dismantleRelic(bag, value), () => {
+        relicState.smith = {}
+        relicState.chosen = ''
+      })
+      return true
     case 'forge-recipes':
       document.getElementById('tier-forge-title')?.scrollIntoView({ block: 'start' })
       return true
@@ -622,10 +653,11 @@ function relicAction(action: string, value: string | undefined): boolean {
     }
     case 'forge-reassemble':
     case 'forge-regional':
+    case 'forge-signature':
     case 'forge-craft':
       if (isRelicId(value)) {
         relicState.crafted = ''
-        const method = action === 'forge-reassemble' ? 'fragments' : action === 'forge-regional' ? 'regional' : 'standard'
+        const method = action === 'forge-reassemble' ? 'fragments' : action === 'forge-regional' ? 'regional' : action === 'forge-signature' ? 'signature' : 'standard'
         void campaign((current) => craftRelic(current, value, method), () => {
           relicState.crafted = `${relicSpec(value).name} foi para o Relicário.`
         })

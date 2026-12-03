@@ -1,5 +1,11 @@
 # Registro de desenvolvimento
 
+## Ferreiro de Selamento · 0.14.0
+
+- Base no PR #36 mesclado. As fichas de receita mostram desbloqueios, materiais em estoque e faltantes, origens, raridade, tier, nível, créditos e atributos previstos. As receitas prontas fabricam a peça de forma determinística.
+- O projeto lendário T4 é liberado por vitória na Torre das Cinzas. A amostra de balanceamento encontrou mediana de 9 vitórias para os ingredientes, com percentis 10 e 90 de 6 e 14.
+- O Ferreiro integra operações existentes e oferece refino de um atributo, encantamento, ascensão única e desmonte individual com recuperação de gemas. Os 129 testes, TypeScript, lint, build e campanha no Chromium passaram. Em 1440 px e 390 px foram testados projeto, fabricação, melhorias, gemas, desmonte, fundição e recarga do save, incluindo celular offline.
+
 ## Famílias de materiais · 0.13.0
 
 - Base no PR #35 mesclado. O BalanceConfig 7.0.0 gera 110 materiais com onze ícones WebP, regras de saque e valor de venda por família. O T1 fica nas expedições regionais e os tiers avançados nos desafios da Torre.
