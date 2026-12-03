@@ -22,19 +22,20 @@ it('soma apenas itens equipados e aumenta o poder total com melhorias defensivas
   relicary = addRelic(addRelic(addRelic(relicary, 'dawn-brooch'), 'veil-rosary'), 'ash-mantle')
   const attributes = () => attributesFor({ ...profile, relicary })
 
-  expect(combatPowerFor(attributes())).toBe(237)
+  const rating = () => combatPowerFor({ ...profile, relicary })
+  const base = rating()
   relicary = equipRelic(relicary, 'dawn-brooch', 'rosary')
-  expect(combatPowerFor(attributes())).toBe(250)
+  expect(rating()).toBe(base + 65)
   expect(attributes().power).toBe(28)
 
   relicary = equipRelic(relicary, 'veil-rosary', 'rosary')
-  expect(combatPowerFor(attributes())).toBe(255)
+  expect(rating()).toBe(base + 66)
   expect(attributes().power).toBe(25)
 
   relicary = equipRelic(relicary, 'ash-mantle', 'mantle')
-  expect(combatPowerFor(attributes())).toBe(281)
+  expect(rating()).toBe(base + 124)
   relicary = strengthenRelic({ ...profile, gold: 10, relicary }, 'ash-mantle', () => 0).profile.relicary
-  expect(combatPowerFor(attributes())).toBeGreaterThan(281)
+  expect(rating()).toBeGreaterThan(base + 124)
 })
 
 it('refina, transfere, eleva o grau, encaixa e devolve o Prego', () => {

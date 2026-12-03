@@ -1,5 +1,12 @@
 # Registro de desenvolvimento
 
+## Poder Total · 0.19.0
+
+- Base no PR #41 mesclado. O BalanceConfig 13.0.0 adota os pesos de referência, compartilha os cálculos de crítico, habilidades e maestria com o combate e separa pontuação permanente de efeitos temporários.
+- No nível 30, em 256 sementes por classe no Simulador, +1 Ataque físico ou mágico alterou o golpe básico em 0,94 a 1,02 de dano médio. +1 Defesa reduziu 0,48 a 0,59 de dano e +1 ponto percentual de redução preveniu 1 ponto nesse cenário. A redução recebeu 18 pontos de poder por ponto percentual, próxima ao efeito de 1,8 pontos de Defesa na amostra. A velocidade de formação foi ponderada separadamente, com 45 por ponto percentual, por afetar a ordem dos aliados.
+- Sem peças, nas três classes, o Poder Total variou de 3.617 a 3.683 no nível 1 e de 5.011 a 5.096 no nível 30. A calibração usa cenários locais e fica aberta a ajustes com partidas reais.
+- Passaram 155 testes, lint e build. O HUD e o Relicário foram conferidos em 1440 px e 390 px com equipamento, gema, fortalecimento, recarga do save e um escudo de +32 exibido separadamente do total. A sessão de 390 px usou toque e modo offline.
+
 ## Conjuntos de equipamentos · 0.18.0
 
 - Base no PR #40 mesclado. O BalanceConfig 12.0.0 define sete sigilos, bônus cumulativos de 2/4/6/8 e efeitos com limites explícitos. O Relicário mostra os patamares ativos e as peças restantes.

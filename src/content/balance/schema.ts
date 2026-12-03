@@ -4,6 +4,7 @@ import { monsterIds } from '../monsters'
 import { lootCategory } from '../loot'
 import { materialFamilyIds, materialRegions, materialSources } from '../material-families'
 import { equipmentSetEffectLimits, equipmentSetIds, equipmentSetStats, type SetEffectId } from '../equipment-sets'
+import { powerAttributeKeys } from '../power-attributes'
 
 type Reader<Value> = (value: unknown, path: string) => Value
 type Shape = Record<string, Reader<unknown>>
@@ -86,7 +87,7 @@ const attributes = ['hp', 'power', 'defense', 'speed', 'precision', 'resistance'
 const growth = object({ hp: count, power: count, defense: count })
 const money = object({ gold: count, supplies: count })
 const baseAttributes = object({ hp: positiveCount, power: count, defense: count, speed: positiveCount })
-const equipmentRate = object({ levelStep: probability, refineStep: probability, itemCap: probability, totalCap: probability, powerWeight: nonNegative })
+const equipmentRate = object({ levelStep: probability, refineStep: probability, itemCap: probability, totalCap: probability })
 const rateId = (value: unknown, path: string) => isEquipmentRate(value) ? value : invalid(path, 'atributo percentual desconhecido')
 const familyName = textMatching(/^[\p{L}][\p{L}\d -]{0,39}$/u)
 const boolean: Reader<boolean> = (value, path) => typeof value === 'boolean' ? value : invalid(path, 'esperava um booleano')
@@ -114,8 +115,8 @@ const setEffect = object({
 })
 
 const configReader = object({
-  schemaVersion: (value: unknown, path: string): 12 => {
-    if (value !== 12) invalid(path, 'schema incompatível')
+  schemaVersion: (value: unknown, path: string): 13 => {
+    if (value !== 13) invalid(path, 'schema incompatível')
     return value
   },
   revision: textMatching(/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/),
@@ -254,8 +255,11 @@ const configReader = object({
   }),
   attributeCaps: nullable(table(attributes, nullable(count))),
   combatPower: object({
-    legacyRelicaryWeights: table(['hp', 'power', 'defense', 'precision', 'resistance'] as const, nonNegative),
-    weights: nullable(table(attributes, nonNegative)),
+    weights: table(powerAttributeKeys, numberIn(0, 10_000)),
+    benchmark: object({
+      rounds: numberIn(1, 10, true), juraShare: probability, executeShare: probability, shieldShare: probability, abyssShare: probability,
+      attackPerSkillDamage: probability, supportPerHealth: numberIn(0, 10), resource: numberIn(0, 10), hostileEffectPerRound: numberIn(0, 100),
+    }),
   }),
   enemies: object({
     challengeDamageMultiplier: multiplier,

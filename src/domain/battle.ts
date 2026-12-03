@@ -1,5 +1,5 @@
 import { balance } from '../content/balance'
-import { abyssSpecs, effectNames, encounters, skillsByClass, troops, type EffectKind, type Skill, type Visual } from '../content/adventure'
+import { abyssSpecs, effectNames, encounters, troops, type EffectKind, type Skill, type Visual } from '../content/adventure'
 import { zone } from '../content/campaign'
 import { bosses, type BossId } from '../content/bosses'
 import { challengeLevelBonus, scaleChallengeEnemy } from './experience-rewards'
@@ -9,11 +9,10 @@ import { bindingAttributes, bindingRank } from './bindings'
 import type { Attributes, ClassId } from '../content/classes'
 import type { EquipmentRates } from '../content/relics'
 import type { SetCombatEffects } from '../content/equipment-sets'
-import { configuredMageSpell, isMageSpell, mageBonuses } from './mage'
 import { isZone } from './campaign'
-import { styleBonuses } from './wardrobe'
-import { equipmentSetEffects, glyphFamily, type Mastery } from './relicary'
-import { attributesFor, heroGearWearer, levelFor, recruitAttributes, type Attempt, type Profile } from './profile'
+import { criticalChanceFor, criticalMultiplierFor, heroCombatPreparation, heroSkillsFor, masteryMilestones, skillPotencyFor } from './hero-combat'
+import type { Mastery } from './relicary'
+import { attributesFor, levelFor, recruitAttributes, type Attempt, type Profile } from './profile'
 
 export type Team = 'allies' | 'enemies'
 export type Phase = 'player' | 'resolution' | 'victory' | 'defeat'
@@ -23,6 +22,7 @@ interface Effect {
   kind: EffectKind
   strength: number
   rounds: number
+  source?: 'opening-set'
 }
 
 export interface Unit extends Attributes, Partial<EquipmentRates> {
@@ -95,8 +95,7 @@ interface Transition {
 }
 
 const {
-  damage: damageConfig, critical: criticalConfig, resources, effects: effectConfig,
-  oath, mastery: masteryConfig, abyss: abyssConfig,
+  damage: damageConfig, resources, effects: effectConfig, oath, abyss: abyssConfig,
 } = balance.combat
 
 const basicNpcSkill: Skill = {
@@ -115,9 +114,9 @@ export function startBattle(profile: Profile): Battle {
   const heroLevel = levelFor(profile.hero.xp)
   const challengeLevels = challengeLevelBonus(attempt, heroLevel)
   const hero = unit('hero', profile.hero.name, 'hero', 'allies', 1, heroStats)
-  const setEffects = equipmentSetEffects(profile.relicary, heroGearWearer(profile.hero))
+  const { arcana, glyph, setEffects, energy, abyssRank } = heroCombatPreparation(profile)
   if (setEffects.openingShield) {
-    hero.effects.push({ kind: 'shield', strength: Math.max(1, Math.round(hero.maxHp * setEffects.openingShield)), rounds: setRules.shieldRounds })
+    hero.effects.push({ kind: 'shield', strength: Math.max(1, Math.round(hero.maxHp * setEffects.openingShield)), rounds: setRules.shieldRounds, source: 'opening-set' })
   }
   const units = [hero]
   if (attempt.encounter === 'ruins') {
@@ -159,30 +158,15 @@ export function startBattle(profile: Profile): Battle {
   }
   const classId = profile.hero.classId
   const jurasUnlocked = attempt.encounter !== 'ruins'
-  const abyssRank = heroLevel >= 2 && (profile.city.buildings.council.level >= 2 || profile.completed.includes('gate')) ? 2 : 1
-  const glyph = glyphFamily(profile.relicary)
-  const arcana = mageBonuses(profile.mageRanks, profile.mageLoadout)
-  const baseSkills = skillsByClass[classId].map((skill): Skill => {
-    if (classId !== 'mage') return skill
-    if (skill.id === 'spark' && arcana.spark) return { ...skill, damage: (skill.damage ?? 0) * (1 + arcana.spark), description: `${skill.description} Árvore: +${Math.round(arcana.spark * 100)}% de potência.` }
-    if (skill.id === 'rain' && skill.effect && arcana.burn) return { ...skill, effect: { ...skill.effect, strength: skill.effect.strength + arcana.burn }, description: `${skill.description} Árvore: +${arcana.burn} dano periódico.` }
-    const extraHeal = skill.id === 'renew' ? arcana.renew : skill.id === 'chorus' ? arcana.chorus : 0
-    return extraHeal && skill.heal ? { ...skill, heal: skill.heal + extraHeal, description: `${skill.description} Árvore: +${extraHeal} cura.` } : skill
-  })
-  const loadout = profile.mageLoadout
-  const readySkills = loadout ? loadout.active.flatMap((id) => isMageSpell(id)
-    ? [configuredMageSpell(id, profile.mageRanks)] : baseSkills.filter((skill) => skill.id === id)) : baseSkills
-  const abyss = { ...abyssSpecs[classId], cost: abyssSpecs[classId].cost - arcana.abyssDiscount }
   return {
     attempt,
     challengeLevels,
     phase: 'player',
     round: 1,
     units,
-    energy: Math.min(resources.energyCap, (glyph === 'pest' ? resources.pestGlyphEnergy : resources.energyInitial)
-      + styleBonuses(profile.wardrobe).energy + arcana.focus + (setEffects.openingEnergy ?? 0)),
+    energy,
     cooldowns: {},
-    skills: jurasUnlocked ? [...readySkills, abyss] : baseSkills.filter((skill) => skill.id !== 'chorus'),
+    skills: heroSkillsFor(profile, jurasUnlocked, arcana),
     seed: attempt.seed,
     queue: [],
     reinforced: false,
@@ -274,13 +258,17 @@ function random(state: Battle): number {
   return state.seed / 0x100000000
 }
 
+export function bastionReduction(abyss: Abyss | null, team: Team): number {
+  return abyss?.classId === 'warrior' && team === 'allies'
+    ? 1 - (abyss.rank === 2 ? abyssConfig.bastionDamageRankTwo : abyssConfig.bastionDamage) : 0
+}
+
 function damage(state: Battle, target: Unit, amount: number, source: string, events: BattleEvent[]): void {
   if (state.sealed && target.id === 'nucleus') {
     events.push({ kind: 'effect', target: target.id, text: 'A barreira do núcleo absorveu o golpe.' })
     return
   }
-  const bastion = state.abyss?.classId === 'warrior' && target.team === 'allies'
-    ? 1 - (state.abyss.rank === 2 ? abyssConfig.bastionDamageRankTwo : abyssConfig.bastionDamage) : 0
+  const bastion = bastionReduction(state.abyss, target.team)
   const guard = target.id === 'hero' && target.hp <= target.maxHp * setRules.guardAt ? state.setEffects?.criticalGuard ?? 0 : 0
   const reduction = Math.min(damageConfig.maxDamageReduction, bastion + (target.damageReduction ?? 0) + guard)
   if (reduction > 0) {
@@ -318,9 +306,9 @@ function applySkill(state: Battle, actor: Unit, targets: Unit[], skill: Skill, e
       const mark = (target.effects.find((effect) => effect.kind === 'marked')?.strength ?? 0) + (hunter ? (state.abyss?.rank === 2 ? abyssConfig.hunterMarkRankTwo : abyssConfig.hunterMark) : 0)
       const weak = actor.effects.find((effect) => effect.kind === 'weakened')?.strength ?? 0
       const roll = random(state)
-      const critical = roll < Math.min(criticalConfig.maxChance, criticalConfig.baseChance + actor.precision / criticalConfig.precisionDivisor + (actor.criticalChance ?? 0))
+      const critical = roll < criticalChanceFor(actor)
       const challenge = state.attempt.challenge && actor.team === 'enemies' ? balance.enemies.challengeDamageMultiplier : 1
-      const rollFactor = critical ? criticalConfig.multiplier * (1 + (sets?.criticalDamage ?? 0)) : damageConfig.ordinaryBase + roll * damageConfig.ordinarySpread
+      const rollFactor = critical ? criticalMultiplierFor(sets?.criticalDamage) : damageConfig.ordinaryBase + roll * damageConfig.ordinarySpread
       const power = actor.power * skill.damage * powerUp * challenge * (1 - weak) * rollFactor
       const inCircle = actor.id === 'hero' && state.abyss?.classId === 'mage' && (target.slot >= 3) === state.abyss.rear
       const attackBonus = (skill.cost ? sets?.paidDamage ?? 0 : sets?.basicDamage ?? 0)
@@ -398,7 +386,7 @@ export function areaTargets(state: Battle, skill: Skill, target: Unit): Unit[] {
 export function juraCost(state: Battle, skillId: string): number {
   const hero = state.units.find((entry) => entry.id === 'hero')!
   const mastery = state.mastery[skillId]
-  const branch = Number(mastery?.[5] === 'oath') + Number(mastery?.[10] === 'oath')
+  const branch = masteryMilestones(mastery, true)
   return Math.max(oath.minCost, Math.ceil(hero.maxHp * oath.hpFraction) - state.affinity - branch * oath.discountPerMilestone)
 }
 
@@ -460,10 +448,7 @@ export function playerAction(previous: Battle, skillId: string, targetId: string
       state.energy = Math.min(resources.energyCap, state.energy - skill.cost + (skill.energy ?? 0))
       if (state.jurasUnlocked) state.macula = Math.min(resources.maculaCap, state.macula + (overcharge ? resources.maculaPerOath : resources.maculaPerAction))
     }
-    const mastery = state.mastery[skillId]
-    const chosenPath = overcharge ? 'oath' : 'safe'
-    const branch = Number(mastery?.[5] === chosenPath) + Number(mastery?.[10] === chosenPath)
-    const potency = 1 + (overcharge ? oath.potencyBonus : 0) + ((mastery?.level ?? 1) - 1) * masteryConfig.potencyPerRank + branch * masteryConfig.potencyPerMilestone
+    const potency = skillPotencyFor(state.mastery[skillId], overcharge)
     applySkill(state, actor, targets, skill, events, potency, overcharge)
   }
   checkOutcome(state, events)

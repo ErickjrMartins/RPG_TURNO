@@ -48,7 +48,7 @@ it('conserva a peça, desconta só o preço e garante +15 após cinco falhas sal
   expect(upgraded.strengtheningFailures).toBeUndefined()
   expect(upgraded.strengtheningStart).toBe(14)
   expect(equipmentBonuses(upgraded).power).toBeCloseTo(equipmentBonuses(item).power * 1.08)
-  expect(combatPowerFor(attributesFor(result.profile))).toBeGreaterThan(combatPowerFor(stats))
+  expect(combatPowerFor(result.profile)).toBeGreaterThan(combatPowerFor(profile))
   expect(() => strengthenRelic(result.profile, item.key, () => 0)).toThrow('Fortalecimento máximo')
 })
 
