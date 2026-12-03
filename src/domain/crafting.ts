@@ -9,6 +9,7 @@ import { equipmentBonuses, equipmentEdition, equipmentRecipe, gemSlotsFor } from
 import { levelFor } from './experience'
 import type { Profile } from './profile'
 import { addStock, createRelic } from './relicary'
+import { ingredientCost } from './recipe-scaling'
 
 export type CraftMethod = 'standard' | 'fragments' | 'regional' | 'signature'
 type BaseRecipe = NonNullable<ReturnType<typeof equipmentRecipe>>
@@ -49,18 +50,22 @@ function recipeFor(id: RelicId, method: CraftMethod): RecipeVariant | undefined 
     materials: familyIngredients(spec.family ?? 1, balance.materials.regionalGear[spec.category]) }
 }
 
-function ingredient(profile: Profile, id: StockId, amount: number) {
+function ingredient(profile: Profile, id: StockId, amount: number, limited = false) {
   const available = profile.relicary.stock[id] ?? 0
-  return { id, amount, available, missing: Math.max(0, amount - available), name: materialSpec(id).name, sources: materialOrigins(id) }
+  return { id, amount, available, limited, missing: Math.max(0, amount - available), name: materialSpec(id).name, sources: materialOrigins(id) }
 }
 
 export function craftingDetails(profile: Profile, id: RelicId, method: CraftMethod = 'standard') {
-  const recipe = recipeFor(id, method)
+  const base = recipeFor(id, method)
   const spec = relicSpec(id)
   const level = equipmentEdition(id, 'craft').level
-  const rarity = recipe?.rarity ?? spec.rarity
+  const rarity = base?.rarity ?? spec.rarity
   const tier = equipmentTier(spec.family ?? 1)!
-  const materials = recipe ? (Object.entries(recipe.materials) as [StockId, number][]).map(([id, amount]) => ingredient(profile, id, amount)) : []
+  const materials = base ? (Object.entries(base.materials) as [StockId, number][]).map(([id, baseAmount]) => {
+    const cost = ingredientCost(id, baseAmount, { tier: tier.id, rarity, category: spec.category, method })
+    return ingredient(profile, id, cost.amount, cost.limited)
+  }) : []
+  const recipe = base && { ...base, materials: Object.fromEntries(materials.map(({ id, amount }) => [id, amount])) as BaseRecipe['materials'] }
   const blueprint = recipe?.blueprint ? ingredient(profile, recipe.blueprint, 1) : undefined
   const preview = recipe ? createRelic(id, 'preview', 'craft', rarity, recipe.id) : undefined
   const restrictions: string[] = []

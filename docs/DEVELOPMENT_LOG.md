@@ -1,5 +1,11 @@
 # Registro de desenvolvimento
 
+## Escalamento das receitas · 0.15.0
+
+- Base no PR #37 mesclado. A configuração usa a curva de tier com base 1,30, pesos de fabricação por raridade e categoria, classes de material e limites calculados a partir das tabelas reais de saque.
+- Em 512 sequências simuladas por cenário, arma e armadura T10 exigiram 11 vitórias pelas receitas padrão. A alternativa regional teve mediana de 9 e percentil 90 de 13 vitórias. A receita lendária T4 manteve mediana de 9 vitórias e 3 Núcleos de Chefe.
+- Os 134 testes, TypeScript, lint, build e campanha no Chromium passaram. Em 1440 px e 390 px foram verificados saque T10, insuficiência, fabricação, débito e reabertura do save, incluindo celular offline.
+
 ## Ferreiro de Selamento · 0.14.0
 
 - Base no PR #36 mesclado. As fichas de receita mostram desbloqueios, materiais em estoque e faltantes, origens, raridade, tier, nível, créditos e atributos previstos. As receitas prontas fabricam a peça de forma determinística.

@@ -101,7 +101,7 @@ it('fabrica com materiais do tier sem substituir as receitas de resíduos', () =
   const profile = ready(10)
   expect(craftingDetails(profile, model).materials.some(({ id }) => id === 'tier-2-residue')).toBe(true)
   const supplied = { ...profile, relicary: addStock(profile.relicary, {
-    [steel]: 6, 'material-2-crystal': 3, 'material-2-catalyst': 2,
+    [steel]: 9, 'material-2-crystal': 4, 'material-2-catalyst': 3,
   }) }
   expect(() => craftRelic(supplied, model)).toThrow('Materiais insuficientes')
   const made = craftRelic(supplied, model, 'regional')
