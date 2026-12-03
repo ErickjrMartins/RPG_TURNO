@@ -6,6 +6,21 @@ const browser = await chromium.launch({ executablePath: process.env.AURORA_CHROM
 const forms = [['Masculina', 'Ari'], ['Feminina', 'Liora']]
 
 async function enterBattle(page, presentation, name) {
+  await page.addInitScript(() => {
+    window.archerSounds = []
+    const play = HTMLMediaElement.prototype.play
+    HTMLMediaElement.prototype.play = function () {
+      const cue = this.src.match(/archer-(charge|release|fall|impact)\.mp3$/)?.[1]
+      if (this.src.match(/battle-(pulso-neon|cerco-veu)\.mp3$/)) window.combatTrack = this
+      const playback = play.call(this)
+      if (cue) {
+        const event = { cue, rate: this.playbackRate, played: false }
+        window.archerSounds.push(event)
+        void playback.then(() => { event.played = true }, () => {})
+      }
+      return playback
+    }
+  })
   await page.goto(url)
   await page.getByRole('button', { name: 'Novo jogo' }).click()
   await page.getByRole('button', { name: 'Atirador', exact: true }).click()
@@ -13,6 +28,13 @@ async function enterBattle(page, presentation, name) {
   await page.getByRole('textbox', { name: 'Nome do herói' }).fill(name)
   await page.getByRole('button', { name: 'Começar aventura' }).click()
   await page.locator('.target[data-value="crawler"]').waitFor()
+}
+
+async function checkCues(page, cues, rate, offset = 0) {
+  await page.waitForFunction(({ total }) => window.archerSounds.filter(({ played }) => played).length >= total,
+    { total: offset + cues.length })
+  assert.deepEqual(await page.evaluate((start) => window.archerSounds.slice(start), offset),
+    cues.map((cue) => ({ cue, rate, played: true })))
 }
 
 async function verifyAttacks(presentation, name) {
@@ -26,6 +48,13 @@ async function verifyAttacks(presentation, name) {
   page.on('pageerror', (error) => errors.push(error.message))
   try {
     await enterBattle(page, presentation, name)
+    await page.waitForFunction(() => window.combatTrack?.src.endsWith('battle-pulso-neon.mp3')
+      && !window.combatTrack.paused && window.combatTrack.loop && window.combatTrack.currentTime > 0)
+    const mute = page.getByRole('button', { name: 'Áudio', exact: true })
+    await mute.click()
+    assert.equal(await page.evaluate(() => window.combatTrack.paused), true)
+    await mute.click()
+    await page.waitForFunction(() => !window.combatTrack.paused)
 
     const enemy = page.getByRole('meter', { name: 'Vida de Rastejante de Concreto' })
     const before = Number(await enemy.getAttribute('aria-valuenow'))
@@ -36,8 +65,11 @@ async function verifyAttacks(presentation, name) {
     await page.getByRole('heading', { name: 'Em pausa' }).waitFor()
     assert.equal(await page.locator('.target').count(), 0)
     assert.equal(Number(await enemy.getAttribute('aria-valuenow')), before)
+    assert.deepEqual(await page.evaluate(() => window.archerSounds), [])
+    assert.equal(await page.evaluate(() => window.combatTrack.paused), true)
 
     if (presentation === 'Masculina') await page.getByRole('button', { name: 'Velocidade 1 vezes' }).click()
+    const speed = mobile ? 1 : 2
     // The flight crosses a clear part of the canvas before the target loses life.
     const sawFlight = await page.evaluate((health) => new Promise((resolve) => {
       document.querySelector('[data-action="pause"]').click()
@@ -59,6 +91,8 @@ async function verifyAttacks(presentation, name) {
     await page.getByText(/usou Disparo\./).first().waitFor()
     assert(Number(await enemy.getAttribute('aria-valuenow')) < before)
     await page.getByRole('heading', { name: 'Sua vez' }).waitFor()
+    await checkCues(page, ['charge', 'release', 'impact'], speed)
+    assert.equal(await page.evaluate(() => window.combatTrack.paused), false)
 
     // Both flights draw in cleared lanes away from the original footage and the target.
     const wisp = page.getByRole('meter', { name: 'Vida de Vulto do Véu' })
@@ -88,6 +122,7 @@ async function verifyAttacks(presentation, name) {
     await page.getByText(/usou Rajada Dupla\./).first().waitFor()
     assert(Number(await wisp.getAttribute('aria-valuenow')) < wispBefore)
     assert.equal(Number(await enemy.getAttribute('aria-valuenow')), crawlerBefore)
+    await checkCues(page, ['charge', 'release', 'release', 'fall', 'fall', 'impact', 'impact'], speed, 3)
     assert.deepEqual(errors, [])
   } finally {
     await context.close()
@@ -95,7 +130,8 @@ async function verifyAttacks(presentation, name) {
 }
 
 async function verifySkip() {
-  const page = await browser.newPage({ reducedMotion: 'no-preference' })
+  const context = await browser.newContext({ reducedMotion: 'no-preference' })
+  const page = await context.newPage()
   try {
     await enterBattle(page, 'Feminina', 'Liora')
     await page.getByRole('button', { name: /Rajada Dupla/ }).click()
@@ -107,15 +143,40 @@ async function verifySkip() {
     })
     assert(Number(await enemy.getAttribute('aria-valuenow')) < before)
     await page.getByText(/usou Rajada Dupla\./).first().waitFor()
+    await checkCues(page, ['impact'], 1)
+
+    for (let turn = 0; turn < 12; turn++) {
+      await page.locator('.target, .result-panel').first().waitFor()
+      if (await page.locator('.result-panel').count()) break
+      await page.locator('.skill[data-value="shot"]').click()
+      await page.locator('.target').first().click()
+    }
+    await page.getByRole('heading', { name: 'Vitória', exact: true }).waitFor()
+    assert.equal(await page.evaluate(() => window.combatTrack.paused), true)
+    await page.getByRole('button', { name: 'Seguir para Alvor' }).click()
+    await page.getByRole('button', { name: 'Ir ao Bloqueio' }).click()
+    await page.getByRole('heading', { name: 'Bloqueio da Linha 7' }).waitFor()
+    await page.waitForFunction(() => window.combatTrack.src.endsWith('battle-cerco-veu.mp3')
+      && !window.combatTrack.paused && window.combatTrack.currentTime > 0)
+
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
+    await context.setOffline(true)
+    const range = await page.evaluate(async () => {
+      const response = await fetch(window.combatTrack.src, { headers: { Range: 'bytes=0-31' } })
+      return { status: response.status, extent: response.headers.get('Content-Range'), bytes: (await response.arrayBuffer()).byteLength }
+    })
+    assert.equal(range.status, 206)
+    assert.match(range.extent, /^bytes 0-31\/[0-9]+$/)
+    assert.equal(range.bytes, 32)
   } finally {
-    await page.close()
+    await context.close()
   }
 }
 
 try {
   for (const [form, name] of forms) await verifyAttacks(form, name)
   await verifySkip()
-  console.log('Disparo e Rajada Dupla nas duas aparências, trajetória, Vida no impacto, seletividade, pausa, 2× e pulo de efeitos verificados.')
+  console.log('Flechas e áudio nas duas aparências, pausa, 2×, pulo de efeitos, duas trilhas e áudio offline verificados.')
 } finally {
   await browser.close()
 }
