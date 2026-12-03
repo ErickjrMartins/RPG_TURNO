@@ -137,7 +137,7 @@ async function verifyProgression(page, heavy) {
   await page.getByRole('button', { name: 'Seguir para Alvor' }).click()
   await missionMenu()
   await page.locator('[data-action="core"][data-value="pest"]').click()
-  await page.getByText(/6 Marcas de Expurgo/).waitFor()
+  await page.locator('.resource-chip').filter({ hasText: /· 6 Marcas de Expurgo$/ }).waitFor()
   await camp()
   await page.getByRole('button', { name: 'Abrir Relicário' }).click()
   const pest = page.locator('[data-action="glyph-place"][data-value="glyph-pest"]')

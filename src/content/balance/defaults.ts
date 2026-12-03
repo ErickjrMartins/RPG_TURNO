@@ -2,8 +2,8 @@ import type { BalanceConfig } from './schema'
 
 // Valores da campanha atual. Null reserva um campo para uma decisão de balanceamento.
 export const balanceDefaults = {
-  schemaVersion: 5,
-  revision: '5.0.0',
+  schemaVersion: 6,
+  revision: '6.0.0',
   experience: {
     hero: { baseXp: 100, exponent: 1.8, maxLevel: 100, xpThresholds: null },
     difference: { zeroAt: 8, penaltyPerLevel: 0.12, bonusAfter: 1, bonusPerLevel: 0.05, maxBonus: 0.25 },
@@ -90,7 +90,8 @@ export const balanceDefaults = {
     { id: 'forge-hollow-loop', outputId: 'hollow-loop', outputQuantity: 1, materials: { ash: 16, ichor: 4, 'glyph-void': 1 }, credits: 16, successChance: null },
     { id: 'forge-veil-rosary', outputId: 'veil-rosary', outputQuantity: 1, materials: { ash: 18, ichor: 5, 'curse-core': 1 }, credits: 22, successChance: null },
     { id: 'forge-abyss-heart', outputId: 'abyss-heart', outputQuantity: 1, materials: { ash: 22, ichor: 6, awakening: 2, 'curse-core': 1 }, credits: 28, successChance: null },
-  ], tierRecipes: { residue: 6, ash: 12, ichor: 3, baseCredits: 14, creditsPerTier: 4 } },
+  ], tierRecipes: { residue: 6, ash: 12, ichor: 3, baseCredits: 14, creditsPerTier: 4 },
+  fragmentRecipe: { fragments: 6, ash: 12 } },
   loot: {
     zones: {
       watch: { rate: 0.15, marks: 2, materials: { ash: 9, ichor: 2, 'glyph-pest': 1, 'pin-life': 1, graft: 1 } },
@@ -105,14 +106,65 @@ export const balanceDefaults = {
     challengeBonus: 0.22,
     challengeMarksMultiplier: 2,
     voidShare: 0.24,
-    repeatRelicChance: 0.32,
     tierResiduePerClear: 2,
-    repeatRarity: {
-      normalWeights: { Comum: 6200, Incomum: 2700, Raro: 900, 'Épico': 200, 'Lendário': 0, 'Mítico': 0, Divino: 0 },
-      challengeWeights: { Comum: 3300, Incomum: 3000, Raro: 2000, 'Épico': 1100, 'Lendário': 400, 'Mítico': 150, Divino: 50 },
+    equipment: {
+      rarityWeights: { Comum: 4500, Incomum: 3000, Raro: 1600, 'Épico': 700, 'Lendário': 170, 'Mítico': 25, Divino: 5 },
       minEnemyLevel: { Comum: 1, Incomum: 1, Raro: 3, 'Épico': 4, 'Lendário': 6, 'Mítico': 8, Divino: 9 },
+      normal: { chance: 0.32, maxRarity: 'Épico' },
+      challenge: { chance: 0.32, maxRarity: 'Divino' },
+      tier: { chance: 0.32, maxRarity: 'Divino' },
+      bosses: {
+        watch: null, hollow: null, core: null, drowned: null, mothvault: null, observatory: null,
+        frostpath: { normal: { chance: 0.34, maxRarity: 'Épico' }, challenge: null },
+        nest: { normal: { chance: 0.30, maxRarity: 'Épico' }, challenge: null },
+      },
+      enemies: {
+        crawler: null, wisp: null,
+        rootbound: { chance: 0.02, maxRarity: 'Incomum', minEnemy: 5, minHero: 4 },
+        moth: { chance: 0.015, maxRarity: 'Raro', minEnemy: 5, minHero: 4 },
+        frostcat: { chance: 0.02, maxRarity: 'Raro', minEnemy: 7, minHero: 5 },
+        glacier: { chance: 0.03, maxRarity: 'Raro', minEnemy: 8, minHero: 5 },
+      },
+      pityAfter: 6, maxLevelAboveHero: 3,
       localRelicChance: 0.60, fullPoolEnemyLevel: 9,
     },
+    tables: {
+      enemies: {
+        crawler: [], wisp: [],
+        rootbound: [{ item: 'ash', chance: 0.28, min: 1, max: 3, minEnemy: 5, minHero: 4 }],
+        moth: [{ item: 'ichor', chance: 0.22, min: 1, max: 2, minEnemy: 5, minHero: 4 }],
+        frostcat: [{ item: 'relic-fragment', chance: 0.18, min: 1, max: 2, minEnemy: 7, minHero: 5 }],
+        glacier: [{ item: 'refinement-stone', chance: 0.12, min: 1, max: 1, minEnemy: 8, minHero: 5 }],
+      },
+      bosses: {
+        gate: [{ item: 'warden-trophy', chance: 1, min: 1, max: 1, minEnemy: 1, minHero: 1 }],
+        watch: [], hollow: [], core: [], drowned: [], mothvault: [], frostpath: [],
+        observatory: [{ item: 'ice-trophy', chance: 0.12, min: 1, max: 1, minEnemy: 9, minHero: 6 }],
+        nest: [{ item: 'rift-trophy', chance: 0.16, min: 1, max: 1, minEnemy: 5, minHero: 4 }],
+      },
+      regions: {
+        fields: [],
+        marsh: [{ item: 'profaned-thread', chance: 0.25, min: 1, max: 3, minEnemy: 6, minHero: 4 }],
+        ridge: [{ item: 'awakening', chance: 0.24, min: 1, max: 2, minEnemy: 8, minHero: 5 }],
+      },
+      dungeons: {
+        watch: [], hollow: [], core: [],
+        drowned: [{ item: 'relic-fragment', chance: 0.40, min: 1, max: 3, minEnemy: 6, minHero: 4 }],
+        mothvault: [{ item: 'relic-fragment', chance: 0.45, min: 1, max: 3, minEnemy: 7, minHero: 4 }],
+        frostpath: [{ item: 'refinement-stone', chance: 0.30, min: 1, max: 2, minEnemy: 8, minHero: 5 }],
+        observatory: [{ item: 'watch-blueprint', chance: 0.18, min: 1, max: 1, minEnemy: 9, minHero: 6 }],
+        nest: [{ item: 'relic-fragment', chance: 0.45, min: 1, max: 3, minEnemy: 5, minHero: 4 }],
+      },
+      difficulties: {
+        normal: [],
+        challenge: [{ item: 'refinement-stone', chance: 0.36, min: 1, max: 2, minEnemy: 5, minHero: 4 }],
+      },
+      events: {
+        login: [{ item: 'refinement-stone', chance: 0.20, min: 1, max: 1, minEnemy: 0, minHero: 3 }],
+        expedition: [{ item: 'relic-fragment', chance: 0.12, min: 1, max: 2, minEnemy: 5, minHero: 4 }],
+      },
+    },
+    historyLimit: 50,
     firstClear: { ichor: 3, 'curse-core': 1 },
     fixed: {
       ruins: { ash: 12, ichor: 3, 'pin-power': 1, graft: 1 },

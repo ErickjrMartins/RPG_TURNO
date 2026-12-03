@@ -8,6 +8,9 @@ import { currentEvents } from '../domain/events'
 import type { Profile } from '../domain/profile'
 import { styleBonuses, type Wardrobe } from '../domain/wardrobe'
 import { safe } from './html'
+import { levelFor } from '../domain/experience'
+import { loginLootTable } from '../domain/loot'
+import { tableOdds } from './loot'
 
 export function styledHero(profile: Profile): string {
   const { hero, wardrobe } = profile
@@ -74,6 +77,7 @@ export function eventsView(profile: Profile, error: string, receiptChecked: bool
   const claimedToday = events.signIns.includes(events.day)
   const next = loginRewards[events.day]
   const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
+  const loginOdds = tableOdds([loginLootTable()], levelFor(profile.hero.xp))
   return `<section class="view-width base-screen">
     <button class="back" data-action="camp">← &nbsp; ${baseName}</button>
     <div class="base-head"><div><div class="eyebrow"><span></span> CICLO DE SETE DIAS</div><h1>Eventos</h1></div>
@@ -82,6 +86,7 @@ export function eventsView(profile: Profile, error: string, receiptChecked: bool
     <section class="panel detail-panel">
       <h2>Calendário de Login</h2>
       <p>Cada resgate rende ${balance.experience.rewards.dailyEvent} XP até o nível máximo.</p>
+      ${loginOdds ? `<details class="loot-details"><summary>Chances dos bônus de login</summary>${loginOdds}</details>` : ''}
       <div class="login-grid">${loginRewards.map((reward, index) => {
         const day = index + 1
         const taken = events.signIns.includes(day)

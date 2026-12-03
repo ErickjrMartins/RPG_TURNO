@@ -1,5 +1,11 @@
 # Registro de desenvolvimento
 
+## Tabelas de espólio · 0.12.0
+
+- Base no PR #34 mesclado. BalanceConfig 6.0.0 introduz pesos condicionais de raridade, tabelas por fonte e regras de nível, quantidade e proteção. O saque garantido de primeiro encontro e a moeda nominal das expedições foram preservados.
+- As Expedições mostram chances elegíveis, proteção e histórico. A Forja usa pedras como substituto de icor e permite recompor o Manto de Vigília com o Diagrama e fragmentos. A confirmação de vitória e o resgate diário gravam recibos e inventário na mesma transação.
+- Os 116 testes passaram, incluindo amostra de 120 mil tentativas, sorteio individual, seis vitórias, gravação concorrente em duas abas, refino e fabricação. Lint, build e campanha no Chromium passaram. Em 1440 px e 390 px, as chances, a garantia e o recibo após recarregar foram validados, com o celular offline.
+
 ## Tiers de equipamentos · 0.11.0
 
 - Base de trabalho no PR #33 já mesclado. As dez famílias vão de Recruta (1–9) a Divino (90–100). O BalanceConfig 5.0.0 valida faixas contínuas e separa orçamento de tier de grau de aprimoramento.

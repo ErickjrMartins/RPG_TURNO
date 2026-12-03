@@ -17,6 +17,7 @@ import { isBindings, newBindings, rewardBinding, type Bindings } from './binding
 import { gainExperience, levelFor, migrateLegacyXp } from './experience'
 import { victoryExperience } from './experience-rewards'
 import { equipmentBlock, type GearWearer } from './equipment-scaling'
+import { appendLoot, battleLootTables, isLootState, rollEnemyEquipment, rollStock, stockAwards, stockFromAwards, type LootAward, type LootState } from './loot'
 
 export { levelFor } from './experience'
 
@@ -62,6 +63,7 @@ export interface Profile {
   bindings: Bindings
   mageRanks: MageRanks
   mageLoadout: MageLoadout | null
+  loot?: LootState
 }
 
 export function validName(name: string): boolean {
@@ -166,6 +168,7 @@ export function isProfile(value: unknown): value is Profile {
   const { completed, recruits, nextAttempt, pending } = value
   const mage = value.hero.classId === 'mage'
   return validMageRanks(value.mageRanks, value.hero.xp, mage) && validMageLoadout(value.mageLoadout, value.mageRanks, mage)
+    && (value.loot === undefined || isLootState(value.loot))
     && isCity(value.city) && isRelicary(value.relicary) && isCampaign(value.campaign) && isWardrobe(value.wardrobe) && isEvents(value.events) && typeof value.revision === 'string' && isCount(value.gold) && isCount(value.supplies)
     && isCount(nextAttempt) && nextAttempt > 0
     && Array.isArray(completed) && completed.every(isEncounter) && new Set(completed).size === completed.length
@@ -265,25 +268,50 @@ export function settleAttempt(profile: Profile, attempt: Attempt, result: 'victo
   if (active?.id !== attempt.id || active.encounter !== attempt.encounter || active.seed !== attempt.seed) {
     return profile
   }
+  const encounter = active.encounter
   profile = updateCity(profile, now)
-  if (result === 'defeat' || attempt.encounter === 'drill') return { ...profile, pending: null }
+  if (result === 'defeat' || encounter === 'drill') return { ...profile, pending: null }
+  const heroLevel = levelFor(profile.hero.xp)
   const xp = gainExperience(profile.hero.xp, victoryExperience(profile, active))
+  const xpGain = xp - profile.hero.xp
   profile = { ...profile, hero: { ...profile.hero, xp }, bindings: rewardBinding(profile.bindings) }
-  const reward = encounters[attempt.encounter].reward
+  const reward = encounters[encounter].reward
   const gold = Math.max(profile.gold, Math.min(goldLimit(profile.city), profile.gold + reward.gold))
-  if (isZone(attempt.encounter)) {
+  const source = `encounter:${encounter}`
+  const currency = ([
+    { kind: 'gold', amount: gold - profile.gold, source },
+    { kind: 'xp', amount: xpGain, source },
+    { kind: 'supplies', amount: reward.supplies, source },
+  ] satisfies LootAward[]).filter(({ amount }) => amount > 0)
+  if (isZone(encounter)) {
     const prepared = { ...profile, gold, supplies: profile.supplies + reward.supplies }
-    return eventMission(rewardExpedition(prepared, active, attempt.encounter, score), now)
+    return eventMission(rewardExpedition(prepared, active, encounter, heroLevel, now, currency, score), now)
   }
-  return {
+  const tables = battleLootTables(active, heroLevel, score?.reinforced)
+  const materials = [
+    ...stockAwards(balance.loot.fixed[encounter], source),
+    ...rollStock(tables, active.seed, 1, heroLevel),
+  ]
+  const awards: LootAward[] = [...currency, ...materials]
+  let relicary = addStock(profile.relicary, stockFromAwards(materials))
+  if (reward.itemId) {
+    const acquired = addRelic(relicary, reward.itemId, reward.itemId, encounter)
+    if (acquired !== relicary) awards.push({ kind: 'equipment', item: reward.itemId, rarity: relicSpec(reward.itemId).rarity, amount: 1, source })
+    relicary = acquired
+  }
+  for (const [index, award] of rollEnemyEquipment(tables, active, heroLevel, 1).entries()) {
+    relicary = addRelic(relicary, award.item, `exp-${active.id}-enemy-${index}`, encounter, award.rarity)
+    awards.push(award)
+  }
+  return appendLoot({
     ...profile,
     pending: null,
-    completed: [...profile.completed, attempt.encounter],
+    completed: [...profile.completed, encounter],
     gold,
     supplies: profile.supplies + reward.supplies,
-    relicary: addStock(reward.itemId ? addRelic(profile.relicary, reward.itemId, reward.itemId, attempt.encounter) : profile.relicary, balance.loot.fixed[attempt.encounter]),
+    relicary,
     city: profile.city.farm.since === null ? { ...profile.city, farm: { stored: 0, since: now } } : profile.city,
-  }
+  }, { id: `battle-${active.id}`, at: now, awards, protected: false, context: { seed: active.seed, heroLevel, first: true } })
 }
 
 export function hire(profile: Profile, id: TroopId): Profile {

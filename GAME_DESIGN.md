@@ -130,11 +130,19 @@ O Relicário usa sete raridades, em ordem crescente. Comum é cinza (1,00×), In
 
 Raro e Épico ganham um encaixe extra. Lendário e Mítico ganham dois e Divino ganha três. A partir de Épico, o jogador pode escolher e trocar uma sintonia de crítico, redução de dano ou velocidade no Relicário. Dois modelos diferentes do mesmo conjunto, com pelo menos uma peça Lendária ou superior, ativam a ressonância do conjunto. Sintonia e ressonância respeitam os tetos de atributos.
 
-A primeira conclusão de cada expedição entrega a relíquia de raridade base. Nas repetições, a semente da tentativa resolve item e raridade. A dificuldade e a zona definem quais raridades podem aparecer. O desafio padrão da Torre das Cinzas pode entregar todos os modelos de Recruta nas sete raridades.
+A primeira conclusão de cada expedição entrega a relíquia de raridade base. Em novas purificações, a semente da tentativa resolve o drop do chefe, depois a raridade e o modelo. A distribuição condicional completa vai de 45% Comum a 0,05% Divino. O nível do inimigo, o do herói e a dificuldade controlam a disponibilidade. A tabela redistribui proporcionalmente o peso entre as raridades elegíveis. O desafio padrão da Torre das Cinzas dá acesso a todos os modelos de Recruta conforme a raridade sorteada.
 
 As famílias vão de T1 Recruta (níveis 1–9) a T10 Divino (90–100). O tier da família define requisito de entrada, orçamento de atributos e conjunto. O grau de promoção vai de 1 a 3 dentro da peça. Refino, gemas e transferência de refinamento permitem aproveitar peças de uma família anterior.
 
 Recruta reúne a campanha inicial, as expedições, as relíquias e materiais existentes. Cada família de T2 a T10 tem uma arma, uma armadura, um conjunto, um resíduo de fabricação e um desafio na Torre das Cinzas. Os inimigos desses desafios acompanham o nível do herói dentro da faixa escolhida. A vitória garante dois resíduos e, depois da primeira Purificação da Torre, pode render uma peça da família. Cada receita avançada consome seis resíduos, cinzas, icor e créditos. Os nomes e os coeficientes podem ser editados no BalanceConfig.
+
+### Espólios
+
+As tabelas por inimigo, chefe, região, masmorra, dificuldade e evento definem chances e intervalos de quantidade. Os espólios distinguem Créditos, XP, materiais comuns, raros e de fabricação, itens de fortalecimento, fragmentos, receitas, equipamentos e troféus exclusivos. Inimigos comuns avançados podem dropar equipamento até Raro. No Ninho, cada posição tem rolagens próprias. O inventário recebe o espólio da primeira posição, ocupada pelo jogador.
+
+Após cinco vitórias elegíveis sem equipamento do chefe na mesma masmorra, modo e tier, a próxima vitória garante a peça, com raridade sorteada pela tabela do encontro. Derrotas, varreduras, equipamento de monstros comuns e primeira conclusão ficam fora da contagem. O histórico pessoal guarda 50 recibos recentes de vitórias e do login diário, com itens, quantidades, contexto e revisão de balanceamento. Vitória, inventário, histórico e proteção são salvos juntos no navegador. O Pátio online sincroniza presença.
+
+A Pedra de Fortalecimento cobre a falta de icor durante o refino. O Diagrama de Vigília libera uma receita alternativa do Manto de Vigília na Forja, que usa fragmentos e cinzas. Troféus exclusivos são colecionáveis.
 
 Refinamento determinístico consome Cinzas de Maldição e Coágulos de Icor. A promoção de grau usa núcleos e materiais de campanha. Selos de Enxerto transferem o refinamento para outra relíquia compatível. O grau abre de dois a quatro encaixes para Pregos de Selamento, recuperáveis gratuitamente. Algumas afinidades e Pregos reduzem o custo da Jura.
 

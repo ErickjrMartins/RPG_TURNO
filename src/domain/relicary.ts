@@ -168,15 +168,17 @@ export function lockRelic(relicary: Relicary, key: string): Relicary {
   return editRelic(relicary, key, (entry) => ({ ...entry, locked: !entry.locked }))
 }
 
-export function refinementCost(rank: number) {
-  return { ash: enhancement.refine.baseAsh + rank, ichor: enhancement.refine.ichor }
+export function refinementCost(rank: number, stock?: Relicary['stock']) {
+  const missing = stock ? Math.max(0, enhancement.refine.ichor - (stock.ichor ?? 0)) : 0
+  const stones = stock && (stock['refinement-stone'] ?? 0) >= missing ? missing : 0
+  return { ash: enhancement.refine.baseAsh + rank, ichor: enhancement.refine.ichor - stones, stones }
 }
 
 export function refineRelic(relicary: Relicary, key: string): Relicary {
   const item = findRelic(relicary, key)
   if (item.refine >= enhancement.refine.maxRank) throw new Error('Refinamento máximo.')
-  const { ash, ichor } = refinementCost(item.refine)
-  return editRelic(addStock(relicary, { ash: -ash, ichor: -ichor }), key, (entry) => ({ ...entry, refine: entry.refine + 1 }))
+  const { ash, ichor, stones } = refinementCost(item.refine, relicary.stock)
+  return editRelic(addStock(relicary, { ash: -ash, ichor: -ichor, 'refinement-stone': -stones }), key, (entry) => ({ ...entry, refine: entry.refine + 1 }))
 }
 
 export function gradeRelic(relicary: Relicary, key: string): Relicary {

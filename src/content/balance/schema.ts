@@ -1,5 +1,7 @@
 import { baseStock, type BaseStockId } from '../base-materials'
-import { equipmentRates, isEquipmentRate, rarities, relicSetIds } from '../rarities'
+import { equipmentRates, isEquipmentRate, isRarity, rarities, relicSetIds } from '../rarities'
+import { monsterIds } from '../monsters'
+import { lootCategory } from '../loot'
 
 type Reader<Value> = (value: unknown, path: string) => Value
 type Shape = Record<string, Reader<unknown>>
@@ -86,10 +88,19 @@ const equipmentRate = object({ levelStep: probability, refineStep: probability, 
 const rateId = (value: unknown, path: string) => isEquipmentRate(value) ? value : invalid(path, 'atributo percentual desconhecido')
 const familyName = textMatching(/^[\p{L}][\p{L}\d -]{0,39}$/u)
 const boolean: Reader<boolean> = (value, path) => typeof value === 'boolean' ? value : invalid(path, 'esperava um booleano')
+const rarity = (value: unknown, path: string) => isRarity(value) ? value : invalid(path, 'raridade desconhecida')
+const lootRows = list(object({
+  item: (value: unknown, path: string) => typeof value === 'string' && Object.hasOwn(baseStock, value)
+    ? value as BaseStockId : invalid(path, 'item de espólio desconhecido'),
+  chance: probability, min: numberIn(1, 999, true), max: numberIn(1, 999, true),
+  minEnemy: count, minHero: count,
+}), 0)
+const gearTable = object({ chance: probability, maxRarity: rarity })
+const enemyIds = ['crawler', 'wisp', ...monsterIds] as const
 
 const configReader = object({
-  schemaVersion: (value: unknown, path: string): 5 => {
-    if (value !== 5) invalid(path, 'schema incompatível')
+  schemaVersion: (value: unknown, path: string): 6 => {
+    if (value !== 6) invalid(path, 'schema incompatível')
     return value
   },
   revision: textMatching(/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/),
@@ -152,18 +163,31 @@ const configReader = object({
   crafting: object({
     recipes: nullable(list(object({ id: slug, outputId: slug, outputQuantity: positiveCount, materials: materialAmounts, credits: count, successChance: nullable(probability) }))),
     tierRecipes: object({ residue: positiveCount, ash: count, ichor: count, baseCredits: count, creditsPerTier: count }),
+    fragmentRecipe: object({ fragments: positiveCount, ash: count }),
   }),
   loot: object({
     zones: table(zones, object({ rate: probability, marks: count, materials: materialAmounts })),
     challengeBonus: probability,
     challengeMarksMultiplier: positiveCount,
     voidShare: probability,
-    repeatRelicChance: probability,
     tierResiduePerClear: positiveCount,
-    repeatRarity: object({
-      normalWeights: table(rarities, count), challengeWeights: table(rarities, count), minEnemyLevel: table(rarities, positiveCount),
+    equipment: object({
+      rarityWeights: table(rarities, numberIn(0, 10_000, true)), minEnemyLevel: table(rarities, positiveCount),
+      normal: gearTable, challenge: gearTable, tier: gearTable,
+      bosses: table(zones, nullable(object({ normal: nullable(gearTable), challenge: nullable(gearTable) }))),
+      enemies: table(enemyIds, nullable(object({ chance: probability, maxRarity: rarity, minEnemy: positiveCount, minHero: positiveCount }))),
+      pityAfter: numberIn(0, 99, true), maxLevelAboveHero: count,
       localRelicChance: probability, fullPoolEnemyLevel: positiveCount,
     }),
+    tables: object({
+      enemies: table(enemyIds, lootRows),
+      bosses: table(['gate', ...zones] as const, lootRows),
+      regions: table(['fields', 'marsh', 'ridge'] as const, lootRows),
+      dungeons: table(zones, lootRows),
+      difficulties: table(['normal', 'challenge'] as const, lootRows),
+      events: table(['login', 'expedition'] as const, lootRows),
+    }),
+    historyLimit: numberIn(1, 200, true),
     firstClear: object({ ichor: count, 'curse-core': count }),
     fixed: table(['ruins', 'gate'] as const, materialAmounts),
   }),
@@ -237,9 +261,22 @@ export function parseBalanceConfig(value: unknown): BalanceConfig {
   if (rarities.some((rarity, index) => index > 0 && equipment.rarities[rarity].multiplier < equipment.rarities[rarities[index - 1]!].multiplier)) {
     invalid('equipment.rarities', 'multiplicadores devem crescer com a raridade')
   }
-  const drops = config.loot.repeatRarity
-  if (!drops.normalWeights.Comum || !drops.challengeWeights.Comum || drops.minEnemyLevel.Comum !== 1) {
-    invalid('loot.repeatRarity', 'uma raridade comum deve estar disponível em cada modo')
+  const drops = config.loot.equipment
+  if (Object.values(drops.rarityWeights).reduce((total, weight) => total + weight, 0) !== 10_000
+    || !drops.rarityWeights.Comum || drops.minEnemyLevel.Comum !== 1
+    || rarities.some((rarity, index) => index > 0 && drops.minEnemyLevel[rarity] < drops.minEnemyLevel[rarities[index - 1]!])) {
+    invalid('loot.equipment', 'os pesos devem somar 10.000 e os níveis mínimos devem crescer a partir de Comum no nível 1')
+  }
+  for (const [scope, tables] of Object.entries(config.loot.tables)) {
+    for (const [id, rows] of Object.entries(tables)) {
+      const rules: readonly ReturnType<typeof lootRows>[number][] = rows
+      if (rules.some((row) => row.min > row.max)) {
+        invalid(`loot.tables.${scope}.${id}`, 'quantidade mínima acima da máxima')
+      }
+      if (scope !== 'bosses' && rules.some(({ item }) => lootCategory(item) === 'boss')) {
+        invalid(`loot.tables.${scope}.${id}`, 'troféus exclusivos exigem uma tabela de chefe')
+      }
+    }
   }
   if (equipmentRates.some((rate) => equipment.attunementBonuses[rate] > equipment.percentScaling[rate].itemCap)
     || Object.values(equipment.setBonuses).some(({ rate, amount }) => amount > equipment.percentScaling[rate].totalCap)) {

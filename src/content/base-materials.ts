@@ -17,6 +17,12 @@ export const baseStock = {
   marks: { name: 'Marcas de Expurgo', icon: 'item-marks.webp', category: 'Materiais' },
   energy: { name: 'Frasco de Energia', icon: 'item-energy.webp', category: 'Consumíveis / Baús' },
   'profaned-thread': { name: 'Fios Profanos', icon: 'item-profaned-thread.webp', category: 'Materiais' },
+  'refinement-stone': { name: 'Pedra de Fortalecimento', icon: 'item-awakening.webp', category: 'Selos & Núcleos' },
+  'relic-fragment': { name: 'Fragmento de Relíquia', icon: 'item-curse-core.webp', category: 'Materiais' },
+  'watch-blueprint': { name: 'Diagrama de Vigília', icon: 'item-glyph-void.webp', category: 'Materiais' },
+  'warden-trophy': { name: 'Estilhaço do Custódio', icon: 'relic-gate-insignia.webp', category: 'Selos & Núcleos' },
+  'rift-trophy': { name: 'Olho da Ruptura', icon: 'item-core-void.webp', category: 'Selos & Núcleos' },
+  'ice-trophy': { name: 'Selo do Gelo Antigo', icon: 'item-glyph-void.webp', category: 'Selos & Núcleos' },
 } as const
 
 export type BaseStockId = keyof typeof baseStock

@@ -652,6 +652,12 @@ img { max-width: 100%; }
 .chapter { border: 1px solid var(--line); background: #1a252c; padding: 12px; border-radius: 3px; display: flex; flex-direction: column; }
 .chapter h3 { font-size: 20px; margin-top: 6px; }
 .chapter .detail-actions { margin-top: auto; padding-top: 5px; }
+.loot-details { margin-block: 8px; color: var(--muted); font-size: .875rem; text-align: left; }
+.loot-details summary { cursor: pointer; color: var(--gold-light); font-weight: 650; }
+.loot-details ul { padding-inline-start: 20px; margin-block: 8px; }
+.loot-details li { margin-block: 4px; overflow-wrap: anywhere; }
+.loot-details li small { display: block; color: var(--muted); }
+.loot-details .loot-details { padding-inline-start: 10px; border-inline-start: 1px solid var(--line); }
 .expedition-loot { padding: 0; list-style: none; display: grid; gap: 6px; }
 .expedition-loot li { display: grid; gap: 3px; background: #232d33; border: 1px solid var(--line); padding: 7px; text-align: left; font-size: 13px; }
 .expedition-loot span { color: var(--muted); }

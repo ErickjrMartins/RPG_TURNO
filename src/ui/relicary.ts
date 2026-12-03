@@ -74,7 +74,8 @@ function detail(profile: Profile, item: Relic): string {
       return { name: equipmentRateNames[key], amount, text: percent.format(amount) }
     }),
   ].filter(({ amount }) => amount)
-  const refine = refinementCost(item.refine)
+  const refine = refinementCost(item.refine, relicary.stock)
+  const refineIngredients = [`${refine.ash} cinzas`, refine.ichor ? `${refine.ichor} icor` : '', refine.stones ? `${refine.stones} pedra` : ''].filter(Boolean).join(' + ')
   const { grade } = enhancement
   const firstGrade = item.grade === grade.min
   const pinSlots = spec.gemSlots
@@ -121,7 +122,7 @@ function detail(profile: Profile, item: Relic): string {
     </div>` : ''}
     <h3>Forja e Enxerto</h3>
     <div class="detail-actions">
-      <button class="small-button" data-action="relic-refine" ${item.refine >= enhancement.refine.maxRank ? 'disabled' : ''}>Refinar · ${refine.ash} cinzas + ${refine.ichor} icor</button>
+      <button class="small-button" data-action="relic-refine" ${item.refine >= enhancement.refine.maxRank ? 'disabled' : ''}>Refinar · ${refineIngredients}</button>
       <button class="small-button" data-action="relic-grade" ${item.grade >= grade.max ? 'disabled' : ''}>Promover · ${grade.curseCore} núcleo + ${firstGrade ? grade.firstIchor : grade.laterAwakening} ${firstGrade ? 'icor' : 'despertar'}</button>
       ${transfers.length ? `<label for="relic-transfer">Destino do refinamento</label><select id="relic-transfer">${transfers.map((entry) => `<option value="${entry.key}">${relicSpec(entry.id).name}</option>`).join('')}</select><button class="small-button" data-action="relic-transfer">Transferir · ${enhancement.transferGraft} Selo de Enxerto</button>` : ''}
     </div>
@@ -194,6 +195,7 @@ function forgeView(profile: Profile, id: number, crafted: string): string {
     <div class="chapter-grid">${models.map((model) => {
       const spec = relicSpec(model)
       const { recipe, level, materials, restriction } = craftingDetails(profile, model)
+      const fragments = model === 'ash-mantle' ? craftingDetails(profile, model, true) : undefined
       if (!recipe) return ''
       return `<article class="chapter">
         <h3 class="relic-heading">${itemIcon(spec.icon)}${spec.name}</h3>
@@ -201,6 +203,10 @@ function forgeView(profile: Profile, id: number, crafted: string): string {
         <p>${materials.map(({ id, name, amount }) => `${name} ${profile.relicary.stock[id] ?? 0}/${amount}`).join(' · ')}</p>
         <div class="detail-actions"><button class="small-button" data-action="forge-craft" data-value="${model}" ${restriction ? 'disabled' : ''}>Fabricar por ${recipe.credits} créditos</button></div>
         ${restriction ? `<p>${restriction}</p>` : ''}
+        ${fragments ? `<details class="loot-details"><summary>Receita de fragmentos</summary>
+          <p>${fragments.materials.map(({ id, name, amount }) => `${name} ${profile.relicary.stock[id] ?? 0}/${amount}`).join(' · ')}</p>
+          <button class="small-button" data-action="forge-reassemble" data-value="${model}" ${fragments.restriction ? 'disabled' : ''}>Recompor manto</button>
+          ${fragments.restriction ? `<p>${fragments.restriction}</p>` : ''}</details>` : ''}
       </article>`
     }).join('')}</div>
   </section>`
