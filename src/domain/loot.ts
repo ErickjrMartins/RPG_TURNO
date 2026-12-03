@@ -1,7 +1,8 @@
 import { balance, type BalanceConfig } from '../content/balance'
 import { bosses } from '../content/bosses'
 import { regions, zone, type Region, type ZoneId } from '../content/campaign'
-import { equipmentTier } from '../content/equipment-tiers'
+import { equipmentTier, tierChallengeZone } from '../content/equipment-tiers'
+import { materialsOfTier } from '../content/materials'
 import { lootCategories, lootCategory } from '../content/loot'
 import { monsters } from '../content/monsters'
 import { isRarity, rarities, rarityRank, type Rarity } from '../content/rarities'
@@ -10,7 +11,7 @@ import { challengeLevelBonus } from './experience-rewards'
 import type { Attempt, Profile } from './profile'
 import { isRelicId, isStock } from './relicary'
 
-type StockRule = BalanceConfig['loot']['tables']['events']['login'][number]
+type StockRule = Omit<BalanceConfig['loot']['tables']['events']['login'][number], 'item'> & { item: StockId }
 type EnemyId = keyof BalanceConfig['loot']['tables']['enemies']
 export interface LootTable {
   id: string
@@ -165,6 +166,20 @@ export function battleLootTables(attempt: Pick<Attempt, 'encounter' | 'tier' | '
   const level = bosses[encounter].level + challengeLevelBonus(attempt, heroLevel)
   const difficulty = attempt.challenge ? 'challenge' : 'normal'
   const region: Region = spec.region
+  const tier = attempt.tier ?? 1
+  const materialLevel = equipmentTier(tier)?.minLevel ?? 1
+  const materialTables = materialsOfTier(tier).flatMap(({ id, family }): LootTable[] => {
+    const { drop } = balance.materials.families[family]
+    if (tier > 1 ? encounter !== tierChallengeZone || !attempt.challenge : !drop.regions.includes(region)) return []
+    if (drop.source === 'challenge' && !attempt.challenge) return []
+    const label = drop.source === 'boss' ? spec.core.name
+      : drop.source === 'elite' ? `${spec.name} · Elite`
+        : tier > 1 || drop.source === 'challenge' ? `${spec.name} · Desafio` : regions[region]
+    return [{
+      id: `material:${drop.source}:${encounter}:${family}`, label, level,
+      rows: [{ item: id, chance: drop.chance, min: drop.min, max: drop.max, minEnemy: materialLevel, minHero: materialLevel }],
+    }]
+  })
   return [
     ...Array.from({ length: spec.focus }, (_, slot) => enemyTable(
       spec.monsters?.[slot] ?? (slot % 2 ? 'wisp' : 'crawler'),
@@ -174,6 +189,7 @@ export function battleLootTables(attempt: Pick<Attempt, 'encounter' | 'tier' | '
     { id: `dungeon:${encounter}`, label: spec.name, level, rows: tables.dungeons[encounter] },
     { id: `difficulty:${difficulty}`, label: attempt.challenge ? 'Romper Selo' : 'Normal', level, rows: tables.difficulties[difficulty] },
     { id: 'event:expedition', label: 'Evento de expedição', level, rows: tables.events.expedition },
+    ...materialTables,
   ]
 }
 

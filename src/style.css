@@ -658,6 +658,12 @@ img { max-width: 100%; }
 .loot-details li { margin-block: 4px; overflow-wrap: anywhere; }
 .loot-details li small { display: block; color: var(--muted); }
 .loot-details .loot-details { padding-inline-start: 10px; border-inline-start: 1px solid var(--line); }
+.material-workshop-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.material-workshop-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; align-content: start; }
+.material-workshop-grid .inventory-cell { min-width: 0; overflow-wrap: anywhere; }
+.material-workshop-detail { min-width: 0; }
+.material-workshop-detail .management-row { align-items: start; flex-wrap: wrap; }
+@media (max-width: 720px) { .material-workshop-layout { grid-template-columns: minmax(0, 1fr); } }
 .expedition-loot { padding: 0; list-style: none; display: grid; gap: 6px; }
 .expedition-loot li { display: grid; gap: 3px; background: #232d33; border: 1px solid var(--line); padding: 7px; text-align: left; font-size: 13px; }
 .expedition-loot span { color: var(--muted); }

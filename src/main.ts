@@ -1,6 +1,7 @@
 import { balance } from './content/balance'
 import { isEquipmentRate } from './content/rarities'
 import { equipmentTier, tierChallengeZone } from './content/equipment-tiers'
+import { familyMaterial } from './content/materials'
 import { relicSpec } from './content/relics'
 import { Plaza } from './game/plaza'
 import { isBoundCurse } from './content/bindings'
@@ -24,6 +25,7 @@ import type { BuildingId } from './content/city'
 import { advanceBattle, playerAction, skillBlocked, startBattle, type Battle, type BattleEvent } from './domain/battle'
 import { exchangeCore, isZone, redeemEnergy, sweepZone } from './domain/campaign'
 import { craftRelic } from './domain/crafting'
+import { materialActions, workMaterial } from './domain/materials'
 import { claimLogin, claimRecharge, earnAppearance, isPack, openSeason, simulateRecharge, spinAltar } from './domain/events'
 import { isAppearance, wearAppearance } from './domain/wardrobe'
 import { harvestFarm, improveBuilding, isBuildingId, updateCity } from './domain/city'
@@ -65,7 +67,7 @@ root.innerHTML = `
     <div class="view-width player-hud-slot" data-player-hud hidden></div>
     <main id="view" aria-busy="true"><p class="loading">Carregando Reinos da Aurora…</p></main>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.12.0</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.13.0</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!
@@ -118,7 +120,10 @@ const plaza = new Plaza((state) => {
   if (screen === 'plaza' && profile && view.querySelector('.plaza-screen')) paintPlaza(view, profile, state, mapWalk.pose)
 })
 window.addEventListener('pagehide', () => plaza.leave())
-const relicState = { filter: 'Tudo' as RelicFilter, chosen: '', bulk: false, family: 1, crafted: '' }
+const relicState = {
+  filter: 'Tudo' as RelicFilter, chosen: '', bulk: false, family: 1, crafted: '',
+  workshop: { tier: 1, selected: '', message: '' },
+}
 let relicFromSky = false
 let sky: SkyState = { position: skySpawn, step: false, showBindings: false }
 
@@ -582,6 +587,33 @@ function relicAction(action: string, value: string | undefined): boolean {
     case 'forge-recipes':
       document.getElementById('tier-forge-title')?.scrollIntoView({ block: 'start' })
       return true
+    case 'material-catalog':
+      document.getElementById('material-workshop-title')?.scrollIntoView({ block: 'start' })
+      return true
+    case 'material-tier': {
+      const tier = equipmentTier(Number(value))
+      if (tier) relicState.workshop = { tier: tier.id, selected: '', message: '' }
+      break
+    }
+    case 'material-inspect':
+    case 'material-pick': {
+      const material = familyMaterial(value)
+      if (material) relicState.workshop = { tier: material.tier, selected: material.id, message: '' }
+      break
+    }
+    case 'material-work': {
+      const [id, operation] = (value ?? '').split(':')
+      const task = materialActions.find((entry) => entry === operation)
+      if (id && task) {
+        let response = ''
+        void campaign((current) => {
+          const result = workMaterial(current, id, task)
+          response = result.message
+          return result.profile
+        }, () => { relicState.workshop.message = response })
+      }
+      return true
+    }
     case 'forge-family': {
       const tier = equipmentTier(Number(value))
       if (tier) relicState.family = tier.id
@@ -589,10 +621,12 @@ function relicAction(action: string, value: string | undefined): boolean {
       break
     }
     case 'forge-reassemble':
+    case 'forge-regional':
     case 'forge-craft':
       if (isRelicId(value)) {
         relicState.crafted = ''
-        void campaign((current) => craftRelic(current, value, action === 'forge-reassemble'), () => {
+        const method = action === 'forge-reassemble' ? 'fragments' : action === 'forge-regional' ? 'regional' : 'standard'
+        void campaign((current) => craftRelic(current, value, method), () => {
           relicState.crafted = `${relicSpec(value).name} foi para o Relicário.`
         })
       }
@@ -632,6 +666,7 @@ function relicAction(action: string, value: string | undefined): boolean {
     default: return false
   }
   render(action === 'relicary')
+  if (action === 'material-inspect') document.getElementById('material-workshop-title')?.scrollIntoView({ block: 'start' })
   return true
 }
 

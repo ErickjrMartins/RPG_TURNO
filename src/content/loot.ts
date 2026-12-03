@@ -18,5 +18,10 @@ const categories: Record<BaseStockId, MaterialCategory> = {
 }
 
 export function lootCategory(id: StockId): MaterialCategory {
+  if (id.startsWith('material-')) {
+    if (id.endsWith('-boss-core')) return 'boss'
+    if (id.endsWith('-stone')) return 'enhancement'
+    if (id.endsWith('-monster-core')) return 'rare'
+  }
   return categories[id as BaseStockId] ?? 'crafting'
 }

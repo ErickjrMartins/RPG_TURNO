@@ -91,7 +91,7 @@ async function verifyProgression(page, heavy) {
   const relic = (id) => page.locator(`.relic-cell[data-value="${id}"]`).click()
   await page.getByRole('button', { name: 'Abrir Relicário' }).click()
   await relic('dawn-brooch')
-  await page.getByRole('button', { name: /^Refinar/ }).click()
+  await page.locator('[data-relic-detail]').getByRole('button', { name: /^Refinar/ }).click()
   await page.getByRole('button', { name: /^Transferir/ }).click()
   await relic('gate-insignia')
   await page.getByText('Incomum · GRAU 1 · REFINO +1', { exact: true }).waitFor()

@@ -1,5 +1,11 @@
 # Registro de desenvolvimento
 
+## Famílias de materiais · 0.13.0
+
+- Base no PR #35 mesclado. O BalanceConfig 7.0.0 gera 110 materiais com onze ícones WebP, regras de saque e valor de venda por família. O T1 fica nas expedições regionais e os tiers avançados nos desafios da Torre.
+- O Relicário ganhou a Oficina, que permite refino, conversão, preparo de Frascos, reaproveitamento de resíduos e venda. As receitas alternativas da Forja usam matérias-primas do mesmo tier e mantêm a progressão atual.
+- Os 122 testes, TypeScript, lint, build e campanha no Chromium passaram. Os onze ícones fazem parte do cache offline. Em 1440 px e 390 px foram verificados saque, refino, conversão, consumível, venda, forja e recarga do save, incluindo celular offline.
+
 ## Tabelas de espólio · 0.12.0
 
 - Base no PR #34 mesclado. BalanceConfig 6.0.0 introduz pesos condicionais de raridade, tabelas por fonte e regras de nível, quantidade e proteção. O saque garantido de primeiro encontro e a moeda nominal das expedições foram preservados.

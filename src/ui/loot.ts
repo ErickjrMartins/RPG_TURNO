@@ -50,6 +50,10 @@ export function expeditionLootOdds(profile: Profile, id: ZoneId, challenge: bool
 
 function sourceLabel(source: string): string {
   const [scope, id, detail] = source.split(':')
+  if (scope === 'material' && detail && Object.hasOwn(zones, detail)) {
+    const labels = { region: 'Região', boss: 'Chefe', elite: 'Elite', challenge: 'Desafio' } as const
+    return `${zones[detail as ZoneId].name} · ${labels[id as keyof typeof labels] ?? 'Material'}`
+  }
   if (scope === 'event') return id === 'login' ? 'Login diário' : 'Evento de expedição'
   if (scope === 'difficulty') return id === 'challenge' ? 'Romper Selo' : 'Normal'
   if (scope === 'tier') return `Família T${id}`
