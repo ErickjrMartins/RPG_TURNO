@@ -10,11 +10,11 @@ import { combatPowerFor } from '../domain/combat-power'
 import { craftMethodFor, craftingDetails } from '../domain/crafting'
 import { equipmentBlock, equipmentDetails, rarityFor } from '../domain/equipment-scaling'
 import { attributesFor, heroGearWearer, type Profile } from '../domain/profile'
-import { activeGearSets, dismantleSelection, equipped, glyphFamily, isStock, quickEquipSlot, refinementCost, relicBonuses, stockPiles, type Relic } from '../domain/relicary'
+import { activeGearSets, dismantleSelection, equipped, glyphFamily, isStock, quickEquipSlot, relicBonuses, stockPiles, type Relic } from '../domain/relicary'
 import { safe } from './html'
 import { rarityLabel } from './rarity'
 import { materialInfo, materialWorkshop, type MaterialWorkshopState } from './materials'
-import { attributeSummary, dismantleYield, forgeView, gearStatNames, smithDismantle, smithUpgrades, type RelicSmithViewState } from './smithing'
+import { attributeSummary, dismantleYield, forgeView, gearAmount, gearStatNames, smithDismantle, smithUpgrades, strengtheningView, type RelicSmithViewState } from './smithing'
 
 export const filters = ['Tudo', 'Relíquias', 'Selos & Núcleos', 'Materiais', 'Consumíveis / Baús'] as const
 export type RelicFilter = typeof filters[number]
@@ -62,16 +62,14 @@ function detail(profile: Profile, item: Relic, smith: RelicSmithViewState): stri
   const next = relicBonuses(item)
   const deltas = [
     ...keys.map((key) => {
-      const amount = next[key] - (previous?.[key] ?? 0)
-      return { name: stats[key], amount, text: String(amount) }
+      const amount = Math.round((next[key] - (previous?.[key] ?? 0)) * 100) / 100
+      return { name: stats[key], amount, text: gearAmount.format(amount) }
     }),
     ...equipmentRateKeys.map((key) => {
       const amount = next[key] - (previous?.[key] ?? 0)
       return { name: equipmentRateNames[key], amount, text: percent.format(amount) }
     }),
   ].filter(({ amount }) => amount)
-  const refine = refinementCost(item.refine, relicary.stock)
-  const refineIngredients = [`${refine.ash} cinzas`, refine.ichor ? `${refine.ichor} icor` : '', refine.stones ? `${refine.stones} pedra` : ''].filter(Boolean).join(' + ')
   const { grade } = enhancement
   const firstGrade = item.grade === grade.min
   const pinSlots = spec.gemSlots
@@ -117,8 +115,8 @@ function detail(profile: Profile, item: Relic, smith: RelicSmithViewState): stri
       ${equipmentRateKeys.map((rate) => `<button class="small-button" data-action="relic-attune" data-value="${rate}" aria-pressed="${item.edition?.attunement === rate}">${equipmentRateNames[rate]} · +${percent.format(balance.equipment.attunementBonuses[rate])}</button>`).join('')}
     </div>` : ''}
     <h3 id="smith-upgrades">Fortalecimento e evolução</h3>
+    ${strengtheningView(profile, item, smith)}
     <div class="detail-actions">
-      <button class="small-button" data-action="relic-refine" ${item.refine >= enhancement.refine.maxRank ? 'disabled' : ''}>Fortalecer · ${refineIngredients}</button>
       <button class="small-button" data-action="relic-grade" ${item.grade >= grade.max ? 'disabled' : ''}>Evoluir grau · ${grade.curseCore} núcleo + ${firstGrade ? grade.firstIchor : grade.laterAwakening} ${firstGrade ? 'icor' : 'despertar'}</button>
       ${transfers.length ? `<label for="relic-transfer">Destino do refinamento</label><select id="relic-transfer">${transfers.map((entry) => `<option value="${entry.key}">${relicSpec(entry.id).name}</option>`).join('')}</select><button class="small-button" data-action="relic-transfer">Transferir · ${enhancement.transferGraft} Selo de Enxerto</button>` : ''}
     </div>

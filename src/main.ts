@@ -32,7 +32,8 @@ import { isAppearance, wearAppearance } from './domain/wardrobe'
 import { harvestFarm, improveBuilding, isBuildingId, updateCity } from './domain/city'
 import { equip, hire, levelFor, isTroop, moveRecruit, newProfile, settleAttempt, startAttempt, trainRecruit, type Profile } from './domain/profile'
 import { grantTestItem, setTestProgress } from './domain/test-admin'
-import { attuneRelic, chooseLineage, chooseMastery, dismantleRelic, dismantleRelics, gradeRelic, isGearSlot, isGlyph, isLineage, isPath, isPin, isRelicId, lockRelic, organizeRelics, refineRelic, removePin, setPin, toggleGlyph, trainMastery, transferRefinement, type Relicary } from './domain/relicary'
+import { attuneRelic, chooseLineage, chooseMastery, dismantleRelic, dismantleRelics, gradeRelic, isGearSlot, isGlyph, isLineage, isPath, isPin, isRelicId, lockRelic, organizeRelics, removePin, setPin, toggleGlyph, trainMastery, transferRefinement, type Relicary } from './domain/relicary'
+import { strengthenRelic } from './domain/strengthening'
 import { GameAudio, type Cue } from './game/audio'
 import type { ArenaScene } from './game/stage'
 import { SaveRepository } from './persistence/save'
@@ -69,7 +70,7 @@ root.innerHTML = `
     <div class="view-width player-hud-slot" data-player-hud hidden></div>
     <main id="view" aria-busy="true"><p class="loading">Carregando Reinos da Aurora…</p></main>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.15.0</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.16.0</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!
@@ -674,7 +675,17 @@ function relicAction(action: string, value: string | undefined): boolean {
       return true
     case 'equip-slot': if (item && (isGearSlot(value) || isTroop(value))) void campaign((current) => equip(current, item.key, value)); return true
     case 'relic-lock': if (item) modifyRelicary((bag) => lockRelic(bag, item.key)); return true
-    case 'relic-refine': if (item) modifyRelicary((bag) => refineRelic(bag, item.key)); return true
+    case 'relic-refine': {
+      if (!item) return true
+      let feedback = ''
+      void campaign((current) => {
+        const result = strengthenRelic(current, item.key, () => seed() / 0x100000000)
+        feedback = result.success ? `Fortalecimento concluído. Equipamento +${result.rank}.`
+          : `A tentativa falhou. Seu equipamento continua +${result.rank} e a proteção contra azar aumentou.`
+        return result.profile
+      }, () => { relicState.smith = { ...relicState.smith, strengthening: { key: item.key, feedback } } })
+      return true
+    }
     case 'relic-grade': if (item) modifyRelicary((bag) => gradeRelic(bag, item.key)); return true
     case 'relic-attune': if (item && isEquipmentRate(value)) modifyRelicary((bag) => attuneRelic(bag, item.key, value)); return true
     case 'relic-transfer': {

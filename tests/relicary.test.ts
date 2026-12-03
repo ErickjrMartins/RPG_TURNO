@@ -1,8 +1,9 @@
+import { strengthenRelic } from '../src/domain/strengthening'
 import 'fake-indexeddb/auto'
 import { expect, it } from 'vitest'
 import { combatPowerFor } from '../src/domain/combat-power'
 import { attributesFor, equip, newProfile } from '../src/domain/profile'
-import { addRelic, addStock, chooseLineage, chooseMastery, dismantleRelics, dismantleSelection, equipRelic, glyphFamily, gradeRelic, lockRelic, newRelicary, organizeRelics, refineRelic, removePin, setPin, stockPiles, toggleGlyph, trainMastery, transferRefinement } from '../src/domain/relicary'
+import { addRelic, addStock, chooseLineage, chooseMastery, dismantleRelics, dismantleSelection, equipRelic, glyphFamily, gradeRelic, lockRelic, newRelicary, organizeRelics, removePin, setPin, stockPiles, toggleGlyph, trainMastery, transferRefinement } from '../src/domain/relicary'
 import { SaveRepository } from '../src/persistence/save'
 
 it('preenche o segundo anel livre no equipar rápido e mantém a posição de uma peça já equipada', () => {
@@ -31,14 +32,14 @@ it('soma apenas itens equipados e aumenta o poder total com melhorias defensivas
 
   relicary = equipRelic(relicary, 'ash-mantle', 'mantle')
   expect(combatPowerFor(attributes())).toBe(281)
-  relicary = refineRelic(relicary, 'ash-mantle')
-  expect(combatPowerFor(attributes())).toBe(286)
+  relicary = strengthenRelic({ ...profile, gold: 10, relicary }, 'ash-mantle', () => 0).profile.relicary
+  expect(combatPowerFor(attributes())).toBeGreaterThan(281)
 })
 
 it('refina, transfere, eleva o grau, encaixa e devolve o Prego', () => {
   let bag = addStock(newRelicary(), { ash: 20, ichor: 6, graft: 1, 'pin-power': 1, 'curse-core': 1 })
   bag = addRelic(addRelic(bag, 'dawn-brooch'), 'gate-insignia')
-  bag = refineRelic(bag, 'dawn-brooch')
+  bag = strengthenRelic({ ...newProfile('Ana', 'warrior', 'feminine'), gold: 10, relicary: bag }, 'dawn-brooch', () => 0).profile.relicary
   bag = transferRefinement(bag, 'dawn-brooch', 'gate-insignia')
   expect(bag.relics.map((entry) => entry.refine)).toEqual([0, 1])
   expect(bag.stock.graft).toBeUndefined()

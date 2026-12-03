@@ -2,8 +2,8 @@ import type { BalanceConfig } from './schema'
 
 // Valores da campanha atual. Null reserva um campo para uma decisão de balanceamento.
 export const balanceDefaults = {
-  schemaVersion: 9,
-  revision: '9.0.0',
+  schemaVersion: 10,
+  revision: '10.0.0',
   experience: {
     hero: { baseXp: 100, exponent: 1.8, maxLevel: 100, xpThresholds: null },
     difference: { zeroAt: 8, penaltyPerLevel: 0.12, bonusAfter: 1, bonusPerLevel: 0.05, maxBonus: 0.25 },
@@ -73,7 +73,11 @@ export const balanceDefaults = {
     },
   },
   enhancement: {
-    refine: { maxRank: 10, baseAsh: 2, ichor: 1 },
+    refine: {
+      maxRank: 15, baseAsh: 2, ashPerRank: 1, ichor: 1, baseCredits: 2, creditsPerRank: 1,
+      successByRank: [1, 1, 1, 0.95, 0.90, 0.85, 0.80, 0.70, 0.60, 0.50, 0.45, 0.40, 0.35, 0.30, 0.25],
+      pity: { chancePerFailure: 0.10, guaranteeAfter: 5 },
+    },
     grade: { min: 1, max: 3, curseCore: 1, firstIchor: 2, laterAwakening: 2 },
     successChance: null,
     pinSlotsAboveGrade: 1,

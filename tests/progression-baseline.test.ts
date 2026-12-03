@@ -1,10 +1,10 @@
+import { strengthenRelic } from '../src/domain/strengthening'
 import { expect, it } from 'vitest'
 import { classIds, type ClassId } from '../src/content/classes'
 import { stock, type StockId } from '../src/content/relics'
 import { advanceBattle, availableTargets, playerAction, skillBlocked, startBattle, type Battle } from '../src/domain/battle'
 import { bindCurse } from '../src/domain/bindings'
 import { equip, hire, isProfile, newProfile, settleAttempt, startAttempt, type Profile } from '../src/domain/profile'
-import { refineRelic } from '../src/domain/relicary'
 
 const seeds = [9, 500, 212366153]
 let seedState = 0x41555241
@@ -86,7 +86,7 @@ function measure() {
 
       const watch = play(preparedGate.settled, 'watch', 'entrada', seed)
       const withBadge = equip(preparedGate.settled, 'gate-insignia')
-      const improved = { ...withBadge, relicary: refineRelic(withBadge.relicary, 'gate-insignia') }
+      const improved = strengthenRelic(withBadge, 'gate-insignia', () => 0).profile
       expect([improved.relicary.stock.ash, improved.relicary.stock.ichor]).toEqual([28, 8])
       const preparedWatch = play(improved, 'watch', 'preparado', seed)
       samples.push(watch.sample, preparedWatch.sample)
