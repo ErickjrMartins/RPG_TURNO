@@ -32,7 +32,8 @@ import { isAppearance, wearAppearance } from './domain/wardrobe'
 import { harvestFarm, improveBuilding, isBuildingId, updateCity } from './domain/city'
 import { equip, hire, levelFor, isTroop, moveRecruit, newProfile, settleAttempt, startAttempt, trainRecruit, type Profile } from './domain/profile'
 import { grantTestItem, setTestProgress } from './domain/test-admin'
-import { attuneRelic, chooseLineage, chooseMastery, dismantleRelic, dismantleRelics, gradeRelic, isGearSlot, isGlyph, isLineage, isPath, isPin, isRelicId, lockRelic, organizeRelics, removePin, setPin, toggleGlyph, trainMastery, type Relicary } from './domain/relicary'
+import { attuneRelic, chooseLineage, chooseMastery, dismantleRelic, dismantleRelics, gradeRelic, isGearSlot, isGlyph, isLineage, isPath, isPin, isRelicId, lockRelic, markRelicSet, organizeRelics, removePin, setPin, toggleGlyph, trainMastery, type Relicary } from './domain/relicary'
+import { isEquipmentSet } from './content/equipment-sets'
 import { evolveEquipment, transferEquipment } from './domain/equipment-migration'
 import { strengthenRelic } from './domain/strengthening'
 import { GameAudio, type Cue } from './game/audio'
@@ -71,7 +72,7 @@ root.innerHTML = `
     <div class="view-width player-hud-slot" data-player-hud hidden></div>
     <main id="view" aria-busy="true"><p class="loading">Carregando Reinos da Aurora…</p></main>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.17.0</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.18.0</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!
@@ -676,6 +677,17 @@ function relicAction(action: string, value: string | undefined): boolean {
       return true
     case 'equip-slot': if (item && (isGearSlot(value) || isTroop(value))) void campaign((current) => equip(current, item.key, value)); return true
     case 'relic-lock': if (item) modifyRelicary((bag) => lockRelic(bag, item.key)); return true
+    case 'relic-set-mark': {
+      if (!item || (value !== 'original' && !isEquipmentSet(value))) return true
+      const mark = value === 'original' ? undefined : value
+      if (item.setMark === mark) return true
+      relicState.smith.setMark = item.key
+      modifyRelicary((bag, owner) => {
+        if (!owner.completed.includes('ruins')) throw new Error('Conclua a primeira missão para aplicar um sigilo.')
+        return markRelicSet(bag, item.key, mark)
+      })
+      return true
+    }
     case 'relic-refine': {
       if (!item) return true
       let feedback = ''

@@ -1,7 +1,7 @@
 import { items } from './adventure'
 import { classIds, type ClassId } from './classes'
 import { balance } from './balance'
-import { advancedTiers, type TierRelicId, type TierSetId } from './equipment-tiers'
+import { advancedTiers, equipmentTiers, tierExtraPieces, type TierExtraPart, type TierRelicId, type TierSetId } from './equipment-tiers'
 import { equipmentRates, type EquipmentRate, type EquipmentRates, type Rarity, type RelicSetId } from './rarities'
 import type { StockId } from './materials'
 
@@ -14,6 +14,8 @@ export const gearSlots = {
   ringLeft: 'Anel de Vínculo I',
   ringRight: 'Anel de Vínculo II',
   talisman: 'Talismã de Domínio',
+  gloves: 'Luvas de Enxerto',
+  boots: 'Botas de Travessia',
 } as const
 export type GearSlot = keyof typeof gearSlots
 
@@ -99,6 +101,15 @@ export const recruitsRelics = {
   },
 } as const satisfies Record<string, RelicSpec>
 
+const extraModels = {
+  gloves: { name: 'Luvas', icon: 'relic-gauntlet.webp', category: 'armor', slots: ['gloves'], primary: { precision: 2 }, secondary: { defense: 1 } },
+  boots: { name: 'Botas', icon: 'relic-boots.webp', category: 'armor', slots: ['boots'], primary: { hp: 5 }, secondary: { resistance: 2 } },
+  rosary: { name: 'Rosário', icon: 'relic-veil-rosary.webp', category: 'accessory', slots: ['rosary'], primary: { resistance: 4 }, secondary: { power: 2 } },
+  ring: { name: 'Anel de Vigília', icon: 'relic-ember-loop.webp', category: 'accessory', slots: ['ringLeft', 'ringRight'], primary: { precision: 3 }, secondary: { power: 2 } },
+  'ring-alt': { name: 'Anel da Penumbra', icon: 'relic-hollow-loop.webp', category: 'accessory', slots: ['ringLeft', 'ringRight'], primary: { hp: 7 }, secondary: { resistance: 2 } },
+  talisman: { name: 'Talismã', icon: 'relic-abyss-heart.webp', category: 'accessory', slots: ['talisman'], primary: { power: 4 }, secondary: { defense: 2 } },
+} as const satisfies Record<TierExtraPart, Pick<RelicSpec, 'name' | 'icon' | 'category' | 'slots' | 'primary' | 'secondary'>>
+
 const tierRelics = Object.fromEntries(advancedTiers.flatMap((tier) => {
   const shared = { rarity: 'Comum', classes: classIds, family: tier.id, setId: tier.setId, binding: 'free' } as const
   const weapon: RelicSpec = {
@@ -112,7 +123,16 @@ const tierRelics = Object.fromEntries(advancedTiers.flatMap((tier) => {
   return [[tier.weapon, weapon], [tier.armor, armor]] as const
 })) as Record<TierRelicId, RelicSpec>
 
-export const relics: typeof recruitsRelics & typeof tierRelics = { ...recruitsRelics, ...tierRelics }
+const extraRelics = Object.fromEntries(equipmentTiers.flatMap((tier) => tierExtraPieces(tier.id).map(({ id, part }) => {
+  const model = extraModels[part]
+  const item: RelicSpec = {
+    ...model, name: `${model.name} · ${tier.name}`, rarity: 'Comum', classes: classIds, family: tier.id,
+    setId: tier.id === 1 ? 'alvor' : tier.setId, binding: 'free', special: {}, saleValue: Math.round(9 * tier.statBudget),
+  }
+  return [id, item] as const
+})))
+
+export const relics: typeof recruitsRelics & typeof tierRelics = { ...recruitsRelics, ...tierRelics, ...extraRelics }
 export type RelicId = keyof typeof relics
 export const relicSpec = (id: RelicId): RelicSpec => relics[id]!
 

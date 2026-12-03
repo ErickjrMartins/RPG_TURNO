@@ -2,8 +2,8 @@ import type { BalanceConfig } from './schema'
 
 // Valores da campanha atual. Null reserva um campo para uma decisão de balanceamento.
 export const balanceDefaults = {
-  schemaVersion: 11,
-  revision: '11.0.0',
+  schemaVersion: 12,
+  revision: '12.0.0',
   experience: {
     hero: { baseXp: 100, exponent: 1.8, maxLevel: 100, xpThresholds: null },
     difference: { zeroAt: 8, penaltyPerLevel: 0.12, bonusAfter: 1, bonusPerLevel: 0.05, maxBonus: 0.25 },
@@ -70,6 +70,26 @@ export const balanceDefaults = {
       limiar: { rate: 'criticalChance', amount: 0.015 },
       vigilia: { rate: 'speedBonus', amount: 0.025 },
       abismo: { rate: 'damageReduction', amount: 0.018 },
+    },
+    collections: {
+      flatPerLevel: 0.015, shieldRounds: 2, executeAt: 0.35, guardAt: 0.40,
+      recruitsArmor: { ash: 5, ichor: 1, credits: 8 },
+      sets: {
+        rupture: { two: [{ stat: 'power', amount: 3 }], four: [{ stat: 'precision', amount: 4 }],
+          six: [{ effect: 'paidDamage', amount: 0.08 }], eight: [{ effect: 'executeDamage', amount: 0.12 }] },
+        sentinel: { two: [{ stat: 'hp', amount: 12 }], four: [{ stat: 'defense', amount: 3 }],
+          six: [{ effect: 'openingShield', amount: 0.12 }], eight: [{ effect: 'criticalGuard', amount: 0.09 }] },
+        hunter: { two: [{ stat: 'precision', amount: 4 }], four: [{ stat: 'criticalChance', amount: 0.04 }],
+          six: [{ effect: 'criticalDamage', amount: 0.12 }], eight: [{ effect: 'criticalEnergy', amount: 4 }] },
+        ritual: { two: [{ stat: 'power', amount: 2 }], four: [{ stat: 'resistance', amount: 5 }],
+          six: [{ effect: 'debuffRounds', amount: 1 }], eight: [{ effect: 'oathDamage', amount: 0.12 }] },
+        ward: { two: [{ stat: 'hp', amount: 8 }], four: [{ stat: 'resistance', amount: 6 }],
+          six: [{ effect: 'supportPower', amount: 0.14 }], eight: [{ effect: 'allyHeal', amount: 0.035 }] },
+        tempo: { two: [{ stat: 'speedBonus', amount: 0.05 }], four: [{ stat: 'precision', amount: 4 }],
+          six: [{ effect: 'openingEnergy', amount: 8 }], eight: [{ effect: 'roundEnergy', amount: 3 }] },
+        twilight: { two: [{ stat: 'hp', amount: 6 }, { stat: 'defense', amount: 1 }], four: [{ stat: 'power', amount: 2 }, { stat: 'precision', amount: 2 }],
+          six: [{ effect: 'openingShield', amount: 0.06 }, { effect: 'openingEnergy', amount: 4 }], eight: [{ effect: 'basicDamage', amount: 0.10 }] },
+      },
     },
   },
   enhancement: {

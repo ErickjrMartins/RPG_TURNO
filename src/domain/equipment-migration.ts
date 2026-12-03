@@ -32,6 +32,8 @@ function upgradeRestriction(item: Relic): string | undefined {
 export function evolutionDetails(profile: Profile, item: Relic, rules: typeof evolution = evolution) {
   const { category, family } = relicSpec(item.id)
   if (!family || family < rules.firstTier || (category !== 'weapon' && category !== 'armor') || !rules.categories[category]) return undefined
+  const sourceTier = equipmentTier(family)!
+  if (item.id !== sourceTier.weapon && item.id !== sourceTier.armor) return undefined
   const tier = equipmentTier(family + 1)
   if (!tier) return undefined
 

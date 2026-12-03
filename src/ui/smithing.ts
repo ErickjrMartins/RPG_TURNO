@@ -1,7 +1,7 @@
 import { assetUrl } from '../assets'
 import { balance } from '../content/balance'
 import { zones } from '../content/campaign'
-import { equipmentTier, equipmentTiers, tierChallengeZone } from '../content/equipment-tiers'
+import { equipmentTier, equipmentTiers, tierChallengeZone, tierExtraPieces } from '../content/equipment-tiers'
 import { equipmentRateKeys, equipmentRateNames, materialSpec, relicAttributes, relicSets, relicSpec, recruitsRelics, type RelicId, type StockId } from '../content/relics'
 import { craftingDetails, type CraftMethod } from '../domain/crafting'
 import { evolutionDetails, transferCompatibility, transferDetails } from '../domain/equipment-migration'
@@ -17,6 +17,7 @@ export interface RelicSmithViewState {
   mode?: SmithingAction['kind']
   dismantle?: string
   strengthening?: { key: string; feedback: string }
+  setMark?: string
   transferTarget?: string
   migration?: { key: string; kind: 'evolution' | 'transfer'; feedback?: string }
 }
@@ -93,6 +94,7 @@ function recipeView(profile: Profile, id: RelicId, method: CraftMethod): string 
 export function forgeView(profile: Profile, id: number, crafted: string): string {
   const tier = equipmentTier(id) ?? equipmentTiers[0]!
   const models: RelicId[] = tier.id === 1 ? Object.keys(recruitsRelics) as (keyof typeof recruitsRelics)[] : [tier.weapon, tier.armor]
+  models.push(...tierExtraPieces(tier.id).map(({ id }) => id))
   const source = tier.id === 1 ? 'Campanha e expedições iniciais' : `${zones[tierChallengeZone].name} · Desafio ${tier.label}`
   const image = (icon: string) => `<img class="relic-icon" src="${assetUrl(icon)}" alt="" width="48" height="48">`
   const signature = tier.id === balance.crafting.signature.tier ? relicSpec(tier.weapon) : undefined
