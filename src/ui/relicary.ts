@@ -4,6 +4,7 @@ import { encounters, skillsByClass, troops } from '../content/adventure'
 import { classes } from '../content/classes'
 import { zones } from '../content/campaign'
 import { equipmentTier, equipmentTiers, tierChallengeZone } from '../content/equipment-tiers'
+import { familyMaterial } from '../content/materials'
 import { assetUrl } from '../assets'
 import { styledHero } from './events'
 import { equipmentRateKeys, equipmentRateNames, gearSlots, masteryPaths, materialSpec, pins, relicCategories, relicSetBonuses, relicSets, relicSpec, recruitsRelics, stock, type GearSlot, type GlyphId, type Lineage, type PinId, type RelicId, type StockId } from '../content/relics'
@@ -14,6 +15,7 @@ import { attributesFor, heroGearWearer, type Profile } from '../domain/profile'
 import { activeGearSets, dismantleSelection, equipped, glyphFamily, isStock, quickEquipSlot, refinementCost, relicBonuses, stockPiles, type Relic } from '../domain/relicary'
 import { safe } from './html'
 import { rarityLabel } from './rarity'
+import { materialInfo, materialWorkshop, type MaterialWorkshopState } from './materials'
 
 export const filters = ['Tudo', 'Relíquias', 'Selos & Núcleos', 'Materiais', 'Consumíveis / Baús'] as const
 export type RelicFilter = typeof filters[number]
@@ -45,7 +47,8 @@ export function itemPreview(profile: Profile, key: string): string {
   const id = stockKey(key)
   if (id) {
     const item = materialSpec(id)
-    return `${itemIcon(item.icon)}<div><strong>${item.name}</strong><small>${item.category}</small><span>${profile.relicary.stock[id] ?? 0} no Relicário</span></div>`
+    const material = familyMaterial(id)
+    return `${itemIcon(item.icon)}<div><strong>${item.name}</strong><small>${material ? `T${material.tier} · ${rarityLabel(material.rarity)}` : item.category}</small><span>${profile.relicary.stock[id] ?? 0} no Relicário</span></div>`
   }
   const item = profile.relicary.relics.find((entry) => entry.key === key)
   if (!item) return ''
@@ -137,7 +140,11 @@ function detail(profile: Profile, item: Relic): string {
 function selectedDetail(profile: Profile, item: Relic | undefined, id: StockId | undefined): string {
   if (!id) return item ? detail(profile, item) : ''
   const { icon, name, category } = materialSpec(id)
-  return `<section class="panel detail-panel" aria-labelledby="relic-details"><h2 id="relic-details" class="relic-heading">${itemIcon(icon)}${name}</h2><p>${category} · ${profile.relicary.stock[id] ?? 0} no Relicário</p></section>`
+  const material = familyMaterial(id)
+  return `<section class="panel detail-panel" aria-labelledby="relic-details"><h2 id="relic-details" class="relic-heading">${itemIcon(icon)}${name}</h2>
+    <p>${category} · ${profile.relicary.stock[id] ?? 0} no Relicário</p>
+    ${material ? `${materialInfo(material)}<button class="small-button" data-action="material-inspect" data-value="${material.id}">Abrir na Oficina</button>` : ''}
+  </section>`
 }
 
 export function paintRelicSelection(view: HTMLElement, profile: Profile, key: string): void {
@@ -195,7 +202,8 @@ function forgeView(profile: Profile, id: number, crafted: string): string {
     <div class="chapter-grid">${models.map((model) => {
       const spec = relicSpec(model)
       const { recipe, level, materials, restriction } = craftingDetails(profile, model)
-      const fragments = model === 'ash-mantle' ? craftingDetails(profile, model, true) : undefined
+      const fragments = model === 'ash-mantle' ? craftingDetails(profile, model, 'fragments') : undefined
+      const regional = craftingDetails(profile, model, 'regional')
       if (!recipe) return ''
       return `<article class="chapter">
         <h3 class="relic-heading">${itemIcon(spec.icon)}${spec.name}</h3>
@@ -203,6 +211,10 @@ function forgeView(profile: Profile, id: number, crafted: string): string {
         <p>${materials.map(({ id, name, amount }) => `${name} ${profile.relicary.stock[id] ?? 0}/${amount}`).join(' · ')}</p>
         <div class="detail-actions"><button class="small-button" data-action="forge-craft" data-value="${model}" ${restriction ? 'disabled' : ''}>Fabricar por ${recipe.credits} créditos</button></div>
         ${restriction ? `<p>${restriction}</p>` : ''}
+        ${regional.recipe ? `<details class="loot-details"><summary>Receita com materiais do tier</summary>
+          <p>${regional.materials.map(({ id, name, amount }) => `${name} ${profile.relicary.stock[id] ?? 0}/${amount}`).join(' · ')}</p>
+          <button class="small-button" data-action="forge-regional" data-value="${model}" ${regional.restriction ? 'disabled' : ''}>Fabricar com materiais · ${regional.recipe.credits} créditos</button>
+          ${regional.restriction ? `<p>${regional.restriction}</p>` : ''}</details>` : ''}
         ${fragments ? `<details class="loot-details"><summary>Receita de fragmentos</summary>
           <p>${fragments.materials.map(({ id, name, amount }) => `${name} ${profile.relicary.stock[id] ?? 0}/${amount}`).join(' · ')}</p>
           <button class="small-button" data-action="forge-reassemble" data-value="${model}" ${fragments.restriction ? 'disabled' : ''}>Recompor manto</button>
@@ -212,7 +224,7 @@ function forgeView(profile: Profile, id: number, crafted: string): string {
   </section>`
 }
 
-export function relicaryView(profile: Profile, state: { chosen: string; filter: RelicFilter; bulk: boolean; family: number; crafted: string }, error: string, fromSky = false): string {
+export function relicaryView(profile: Profile, state: { chosen: string; filter: RelicFilter; bulk: boolean; family: number; crafted: string; workshop?: MaterialWorkshopState }, error: string, fromSky = false): string {
   const { relicary, hero } = profile
   const wearer = heroGearWearer(hero)
   const attr = attributesFor(profile)
@@ -268,6 +280,7 @@ export function relicaryView(profile: Profile, state: { chosen: string; filter: 
           <button class="small-button" data-action="relic-bulk">Expurgar / Desmontar em Massa</button>
           <button class="small-button" data-action="relic-forge" ${!entry || stockItem ? 'disabled' : ''}>Forja / Enxerto Rápido</button>
           <button class="small-button" data-action="forge-recipes">Receitas por tier</button>
+          <button class="small-button" data-action="material-catalog">Oficina de Materiais</button>
           <button class="small-button" data-action="relic-expand" ${relicary.capacity >= inventory.maxCapacity ? 'disabled' : ''}>Expandir Espaço · ${inventory.expansionCredits} créditos</button>
         </div>
         ${bulk ? `<div class="bulk-confirm"><strong>Prévia do desmonte</strong>
@@ -279,6 +292,7 @@ export function relicaryView(profile: Profile, state: { chosen: string; filter: 
     </div>
     <div data-relic-detail>${selectedDetail(profile, entry, stockItem)}</div>
     ${forgeView(profile, state.family, state.crafted)}
+    ${materialWorkshop(profile, state.workshop ?? { tier: 1, selected: '', message: '' })}
     <div class="base-tools">${systems(profile)}</div>
   </section>`
 }

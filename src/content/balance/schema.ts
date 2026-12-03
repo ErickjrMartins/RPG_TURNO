@@ -2,6 +2,7 @@ import { baseStock, type BaseStockId } from '../base-materials'
 import { equipmentRates, isEquipmentRate, isRarity, rarities, relicSetIds } from '../rarities'
 import { monsterIds } from '../monsters'
 import { lootCategory } from '../loot'
+import { materialFamilyIds, materialRegions, materialSources } from '../material-families'
 
 type Reader<Value> = (value: unknown, path: string) => Value
 type Shape = Record<string, Reader<unknown>>
@@ -89,9 +90,12 @@ const rateId = (value: unknown, path: string) => isEquipmentRate(value) ? value 
 const familyName = textMatching(/^[\p{L}][\p{L}\d -]{0,39}$/u)
 const boolean: Reader<boolean> = (value, path) => typeof value === 'boolean' ? value : invalid(path, 'esperava um booleano')
 const rarity = (value: unknown, path: string) => isRarity(value) ? value : invalid(path, 'raridade desconhecida')
+const stockItem = (value: unknown, path: string) => typeof value === 'string' && Object.hasOwn(baseStock, value)
+  ? value as BaseStockId : invalid(path, 'item de espólio desconhecido')
+const regionId = (value: unknown, path: string) => materialRegions.find((region) => region === value) ?? invalid(path, 'região desconhecida')
+const materialSource = (value: unknown, path: string) => materialSources.find((source) => source === value) ?? invalid(path, 'fonte de material desconhecida')
 const lootRows = list(object({
-  item: (value: unknown, path: string) => typeof value === 'string' && Object.hasOwn(baseStock, value)
-    ? value as BaseStockId : invalid(path, 'item de espólio desconhecido'),
+  item: stockItem,
   chance: probability, min: numberIn(1, 999, true), max: numberIn(1, 999, true),
   minEnemy: count, minHero: count,
 }), 0)
@@ -99,8 +103,8 @@ const gearTable = object({ chance: probability, maxRarity: rarity })
 const enemyIds = ['crawler', 'wisp', ...monsterIds] as const
 
 const configReader = object({
-  schemaVersion: (value: unknown, path: string): 6 => {
-    if (value !== 6) invalid(path, 'schema incompatível')
+  schemaVersion: (value: unknown, path: string): 7 => {
+    if (value !== 7) invalid(path, 'schema incompatível')
     return value
   },
   revision: textMatching(/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/),
@@ -191,7 +195,23 @@ const configReader = object({
     firstClear: object({ ichor: count, 'curse-core': count }),
     fixed: table(['ruins', 'gate'] as const, materialAmounts),
   }),
-  materials: object({ inventoryPileSize: positiveCount, inventoryPileDisplayLimit: positiveCount }),
+  materials: object({
+    inventoryPileSize: positiveCount, inventoryPileDisplayLimit: positiveCount,
+    oreNames: list(familyName),
+    salePerTier: numberIn(0, 100, true),
+    tiersPerRarity: positiveCount,
+    residueInput: positiveCount,
+    regionalGear: object({
+      weapon: object({ ore: positiveCount, crystal: positiveCount, catalyst: positiveCount }),
+      armor: object({ leather: positiveCount, fabric: positiveCount, catalyst: positiveCount }),
+    }),
+    families: table(materialFamilyIds, object({
+      rarity, price: numberIn(1, 100, true), refineUnits: numberIn(2, 999, true),
+      drop: object({ regions: list(regionId), source: materialSource, chance: probability,
+        min: numberIn(1, 999, true), max: numberIn(1, 999, true) }),
+      recycle: object({ output: stockItem, input: positiveCount, quantity: positiveCount }),
+    })),
+  }),
   attributeCaps: nullable(table(attributes, nullable(count))),
   combatPower: object({
     legacyRelicaryWeights: table(['hp', 'power', 'defense', 'precision', 'resistance'] as const, nonNegative),
@@ -293,6 +313,14 @@ export function parseBalanceConfig(value: unknown): BalanceConfig {
       || tier.maxLevel > equipment.flatScaling.maxItemLevel || !!previous && tier.statBudget <= previous.statBudget
   })) {
     invalid('equipment.tiers', 'as faixas devem ser contínuas desde o nível 1 e seu orçamento deve crescer')
+  }
+  for (const [id, { price, refineUnits, drop }] of Object.entries(config.materials.families)) {
+    if (drop.min > drop.max || drop.chance === 0 || new Set(drop.regions).size !== drop.regions.length) {
+      invalid(`materials.families.${id}.drop`, 'cada família exige uma fonte, uma chance positiva e um intervalo válido')
+    }
+    if (price * refineUnits < price + config.materials.salePerTier) {
+      invalid(`materials.families.${id}`, 'refinar e vender não pode multiplicar créditos')
+    }
   }
   if (Object.values(equipment.acquisitionLevels).some((level) => level > equipment.flatScaling.maxItemLevel)) {
     invalid('equipment.acquisitionLevels', 'a origem supera o nível máximo da peça')

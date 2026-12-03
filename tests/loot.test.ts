@@ -59,12 +59,12 @@ it('sorteia a chance de peça e a raridade em fluxos independentes e reproduzív
 
 it('compõe fontes por inimigo, chefe, região, expedição, dificuldade e evento', () => {
   const tables = battleLootTables(tower, 9)
-  expect(tables.map(({ id }) => id)).toEqual([
+  expect(tables.map(({ id }) => id).filter((id) => !id.startsWith('material:'))).toEqual([
     'enemy:glacier:0', 'enemy:frostcat:1', 'enemy:glacier:2', 'boss:observatory',
     'region:ridge', 'dungeon:observatory', 'difficulty:challenge', 'event:expedition',
   ])
   expect(stockOdds(tables, 9).map(({ item }) => item)).toContain('watch-blueprint')
-  expect(stockOdds(tables, 2)).toEqual([])
+  expect(stockOdds(tables, 2).filter(({ item }) => !item.startsWith('material-'))).toEqual([])
   expect(enemyGearOdds(tables, 9)).toHaveLength(3)
   expect(enemyGearOdds(tables, 9).flatMap(({ rarities }) => rarities.map(({ rarity }) => rarity)))
     .not.toContain('Épico')
@@ -110,7 +110,7 @@ it('garante a sexta vitória elegível, preserva outros contadores e registra um
   const guaranteed = startAttempt(profile, 'watch', missSeed)
   const won = settleAttempt(guaranteed, guaranteed.pending!, 'victory', now)
   expect(won.loot?.misses[key]).toBeUndefined()
-  expect(won.loot?.history[0]).toMatchObject({ id: `battle-${guaranteed.pending?.id}`, protected: true, revision: '6.0.0' })
+  expect(won.loot?.history[0]).toMatchObject({ id: `battle-${guaranteed.pending?.id}`, protected: true, revision: '7.0.0' })
   expect(won.loot?.history[0]?.awards).toEqual(expect.arrayContaining([
     expect.objectContaining({ kind: 'equipment' }), expect.objectContaining({ kind: 'gold' }), expect.objectContaining({ kind: 'xp' }),
   ]))
@@ -148,8 +148,8 @@ it('audita o evento diário, aplica a pedra ao refino e recompõe uma peça com 
   const refined = refineRelic(relicary, 'veil-edge')
   expect(refined.relics[0]?.refine).toBe(1)
   expect(refined.stock['refinement-stone']).toBeUndefined()
-  expect(() => craftRelic({ ...profile, relicary: refined }, 'ash-mantle', true)).toThrow('Diagrama de Vigília')
-  const forged = craftRelic({ ...profile, relicary: addStock(refined, { 'watch-blueprint': 1 }) }, 'ash-mantle', true)
+  expect(() => craftRelic({ ...profile, relicary: refined }, 'ash-mantle', 'fragments')).toThrow('Diagrama de Vigília')
+  const forged = craftRelic({ ...profile, relicary: addStock(refined, { 'watch-blueprint': 1 }) }, 'ash-mantle', 'fragments')
   expect(forged.relicary.stock['watch-blueprint']).toBe(1)
   expect(forged.relicary.stock['relic-fragment']).toBeUndefined()
   expect(forged.relicary.relics.at(-1)?.id).toBe('ash-mantle')

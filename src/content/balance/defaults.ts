@@ -2,8 +2,8 @@ import type { BalanceConfig } from './schema'
 
 // Valores da campanha atual. Null reserva um campo para uma decisão de balanceamento.
 export const balanceDefaults = {
-  schemaVersion: 6,
-  revision: '6.0.0',
+  schemaVersion: 7,
+  revision: '7.0.0',
   experience: {
     hero: { baseXp: 100, exponent: 1.8, maxLevel: 100, xpThresholds: null },
     difference: { zeroAt: 8, penaltyPerLevel: 0.12, bonusAfter: 1, bonusPerLevel: 0.05, maxBonus: 0.25 },
@@ -171,7 +171,70 @@ export const balanceDefaults = {
       gate: { ash: 18, ichor: 6, 'pin-guard': 1, 'curse-core': 1 },
     },
   },
-  materials: { inventoryPileSize: 999, inventoryPileDisplayLimit: 121 },
+  materials: {
+    inventoryPileSize: 999, inventoryPileDisplayLimit: 121,
+    oreNames: ['Ferro', 'Aço', 'Obsidiana', 'Minério Abissal', 'Minério Ancestral',
+      'Minério Imperial', 'Minério Primordial', 'Minério Celestial', 'Minério Caótico', 'Minério Divino'],
+    salePerTier: 1, tiersPerRarity: 3, residueInput: 2,
+    regionalGear: { weapon: { ore: 6, crystal: 3, catalyst: 2 }, armor: { leather: 4, fabric: 4, catalyst: 2 } },
+    families: {
+      ore: {
+        rarity: 'Comum', price: 2, refineUnits: 3,
+        drop: { regions: ['fields', 'marsh', 'ridge'], source: 'region', chance: 1, min: 2, max: 3 },
+        recycle: { input: 3, output: 'ash', quantity: 4 },
+      },
+      leather: {
+        rarity: 'Comum', price: 2, refineUnits: 3,
+        drop: { regions: ['fields', 'marsh'], source: 'elite', chance: 0.75, min: 1, max: 3 },
+        recycle: { input: 3, output: 'graft', quantity: 1 },
+      },
+      fabric: {
+        rarity: 'Comum', price: 2, refineUnits: 3,
+        drop: { regions: ['fields', 'ridge'], source: 'region', chance: 0.75, min: 1, max: 3 },
+        recycle: { input: 2, output: 'profaned-thread', quantity: 2 },
+      },
+      essence: {
+        rarity: 'Incomum', price: 3, refineUnits: 3,
+        drop: { regions: ['fields', 'marsh', 'ridge'], source: 'elite', chance: 0.60, min: 1, max: 2 },
+        recycle: { input: 3, output: 'energy', quantity: 1 },
+      },
+      crystal: {
+        rarity: 'Incomum', price: 3, refineUnits: 3,
+        drop: { regions: ['marsh', 'ridge'], source: 'region', chance: 0.60, min: 1, max: 2 },
+        recycle: { input: 3, output: 'refinement-stone', quantity: 1 },
+      },
+      soul: {
+        rarity: 'Incomum', price: 3, refineUnits: 3,
+        drop: { regions: ['fields', 'ridge'], source: 'elite', chance: 0.55, min: 1, max: 2 },
+        recycle: { input: 3, output: 'relic-fragment', quantity: 2 },
+      },
+      'monster-core': {
+        rarity: 'Raro', price: 4, refineUnits: 4,
+        drop: { regions: ['fields', 'marsh', 'ridge'], source: 'elite', chance: 0.30, min: 1, max: 2 },
+        recycle: { input: 2, output: 'ichor', quantity: 3 },
+      },
+      'boss-core': {
+        rarity: 'Épico', price: 6, refineUnits: 4,
+        drop: { regions: ['fields', 'marsh', 'ridge'], source: 'boss', chance: 1, min: 1, max: 1 },
+        recycle: { input: 2, output: 'curse-core', quantity: 1 },
+      },
+      catalyst: {
+        rarity: 'Raro', price: 4, refineUnits: 4,
+        drop: { regions: ['fields', 'marsh', 'ridge'], source: 'boss', chance: 0.60, min: 1, max: 2 },
+        recycle: { input: 2, output: 'graft', quantity: 1 },
+      },
+      stone: {
+        rarity: 'Raro', price: 4, refineUnits: 4,
+        drop: { regions: ['fields', 'ridge'], source: 'challenge', chance: 0.50, min: 1, max: 2 },
+        recycle: { input: 2, output: 'refinement-stone', quantity: 1 },
+      },
+      ascension: {
+        rarity: 'Épico', price: 6, refineUnits: 4,
+        drop: { regions: ['marsh', 'ridge'], source: 'challenge', chance: 0.40, min: 1, max: 2 },
+        recycle: { input: 2, output: 'awakening', quantity: 2 },
+      },
+    },
+  },
   attributeCaps: null,
   combatPower: { legacyRelicaryWeights: { hp: 1, power: 3, defense: 2, precision: 1, resistance: 1 }, weights: null },
   enemies: { challengeDamageMultiplier: 1.35, monsterMultiplier: null, bossMultiplier: null },

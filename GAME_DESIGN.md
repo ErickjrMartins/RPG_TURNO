@@ -144,6 +144,12 @@ Após cinco vitórias elegíveis sem equipamento do chefe na mesma masmorra, mod
 
 A Pedra de Fortalecimento cobre a falta de icor durante o refino. O Diagrama de Vigília libera uma receita alternativa do Manto de Vigília na Forja, que usa fragmentos e cinzas. Troféus exclusivos são colecionáveis.
 
+### Materiais e Oficina
+
+Cada tier possui minérios, couros, tecidos, essências mágicas, cristais, fragmentos de almas, núcleos de monstros e de chefes, catalisadores, pedras de aprimoramento e materiais de ascensão. A Oficina do Relicário mostra a raridade, o preço unitário, as fontes, os usos e a quantidade e chance de cada drop. O T1 é distribuído entre Distrito Interditado, Galerias Subterrâneas e Coberturas de Alvor. Os desafios da Torre das Cinzas entregam materiais do tier escolhido. Ferro, Aço, Obsidiana e os minérios de tiers avançados pertencem à mesma cadeia de refino.
+
+Na Oficina, uma pilha pode ser refinada para a família do próximo tier quando o herói atingir o nível correspondente. A conversão fornece componentes usados no jogo, incluindo Cinzas, Icor, Selos, Fragmentos, Pedras de Fortalecimento, Matéria de Despertar e Frascos de Energia. Resíduos de um tier também rendem minério do próprio tier. A venda respeita o teto da Tesouraria. Armas podem ser forjadas com minério, cristal e catalisador. Armaduras usam couro, tecido e catalisador. Essas receitas convivem com as receitas de resíduos.
+
 Refinamento determinístico consome Cinzas de Maldição e Coágulos de Icor. A promoção de grau usa núcleos e materiais de campanha. Selos de Enxerto transferem o refinamento para outra relíquia compatível. O grau abre de dois a quatro encaixes para Pregos de Selamento, recuperáveis gratuitamente. Algumas afinidades e Pregos reduzem o custo da Jura.
 
 Três Glifos da Peste dão +10 recurso inicial. Três Glifos do Vazio prolongam penalidades aplicadas pelo herói. Núcleos montam Linhagens Amaldiçoadas, que podem ser reativadas sem pagar novamente. A maestria progride do nível 1 ao 10. As escolhas do Caminho Seguro e do Caminho da Jura nos níveis 5 e 10 podem ser trocadas a qualquer momento na base sem perda do progresso.
