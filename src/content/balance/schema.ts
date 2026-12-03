@@ -1,4 +1,5 @@
 import { stock, type StockId } from '../materials'
+import { equipmentRates, isEquipmentRate, rarities, relicSetIds } from '../rarities'
 
 type Reader<Value> = (value: unknown, path: string) => Value
 type Shape = Record<string, Reader<unknown>>
@@ -81,13 +82,12 @@ const attributes = ['hp', 'power', 'defense', 'speed', 'precision', 'resistance'
 const growth = object({ hp: count, power: count, defense: count })
 const money = object({ gold: count, supplies: count })
 const baseAttributes = object({ hp: positiveCount, power: count, defense: count, speed: positiveCount })
-const rarities = ['Comum', 'Incomum', 'Rara'] as const
-const equipmentRates = ['criticalChance', 'damageReduction', 'speedBonus'] as const
 const equipmentRate = object({ levelStep: probability, refineStep: probability, itemCap: probability, totalCap: probability, powerWeight: nonNegative })
+const boolean: Reader<boolean> = (value, path) => typeof value === 'boolean' ? value : invalid(path, 'esperava um booleano')
 
 const configReader = object({
-  schemaVersion: (value: unknown, path: string): 3 => {
-    if (value !== 3) invalid(path, 'schema incompatível')
+  schemaVersion: (value: unknown, path: string): 4 => {
+    if (value !== 4) invalid(path, 'schema incompatível')
     return value
   },
   revision: textMatching(/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/),
@@ -122,9 +122,17 @@ const configReader = object({
     affinity: object({ minGrade: positiveCount, perOathPin: count }),
     flatScaling: object({ levelStep: probability, refineBase: numberIn(1, 1.5), maxMultiplier: numberIn(1, 10), maxItemLevel: numberIn(1, 9999, true) }),
     tierMultipliers: list(numberIn(1, 10)),
-    rarityMultipliers: table(rarities, numberIn(1, 10)),
+    rarities: table(rarities, object({
+      multiplier: numberIn(1, 10), color: textMatching(/^#[0-9a-fA-F]{6}$/), extraSockets: numberIn(0, 6, true),
+      attunement: boolean, resonance: boolean,
+    })),
     acquisitionLevels: table(['ruins', 'gate', ...zones, 'test', 'craft'] as const, positiveCount),
     percentScaling: table(equipmentRates, equipmentRate),
+    attunementBonuses: table(equipmentRates, probability),
+    setBonuses: table(relicSetIds, object({
+      rate: (value: unknown, path: string) => isEquipmentRate(value) ? value : invalid(path, 'atributo percentual desconhecido'),
+      amount: probability,
+    })),
   }),
   enhancement: object({
     refine: object({ maxRank: positiveCount, baseAsh: positiveCount, ichor: positiveCount }),
@@ -144,6 +152,10 @@ const configReader = object({
     challengeMarksMultiplier: positiveCount,
     voidShare: probability,
     repeatRelicChance: probability,
+    repeatRarity: object({
+      normalWeights: table(rarities, count), challengeWeights: table(rarities, count), minEnemyLevel: table(rarities, positiveCount),
+      localRelicChance: probability, fullPoolEnemyLevel: positiveCount,
+    }),
     firstClear: object({ ichor: count, 'curse-core': count }),
     fixed: table(['ruins', 'gate'] as const, materialAmounts),
   }),
@@ -214,6 +226,17 @@ export function parseBalanceConfig(value: unknown): BalanceConfig {
   const { grade } = config.enhancement
   if (grade.min > grade.max || config.equipment.affinity.minGrade > grade.max) invalid('enhancement.grade', 'intervalo de graus incompatível')
   const equipment = config.equipment
+  if (rarities.some((rarity, index) => index > 0 && equipment.rarities[rarity].multiplier < equipment.rarities[rarities[index - 1]!].multiplier)) {
+    invalid('equipment.rarities', 'multiplicadores devem crescer com a raridade')
+  }
+  const drops = config.loot.repeatRarity
+  if (!drops.normalWeights.Comum || !drops.challengeWeights.Comum || drops.minEnemyLevel.Comum !== 1) {
+    invalid('loot.repeatRarity', 'uma raridade comum deve estar disponível em cada modo')
+  }
+  if (equipmentRates.some((rate) => equipment.attunementBonuses[rate] > equipment.percentScaling[rate].itemCap)
+    || Object.values(equipment.setBonuses).some(({ rate, amount }) => amount > equipment.percentScaling[rate].totalCap)) {
+    invalid('equipment', 'bônus de sintonia ou conjunto acima dos tetos')
+  }
   if (equipment.tierMultipliers.length !== grade.max - grade.min + 1
       || equipment.tierMultipliers.some((value, index) => index > 0 && value < equipment.tierMultipliers[index - 1]!)) {
     invalid('equipment.tierMultipliers', 'os multiplicadores devem cobrir todos os graus e ser crescentes')

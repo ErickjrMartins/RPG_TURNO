@@ -612,6 +612,7 @@ img { max-width: 100%; }
 .inventory-cell b { font-size: 11px; }
 .inventory-cell small { font-size: 10px; color: var(--muted); }
 .inventory-cell em { color: #cfe697; font-style: normal; }
+.rarity-label { color: var(--rarity-color); font-weight: 750; }
 .inventory-cell.empty { border-color: #ab956031; background: #1c272e54; }
 .inventory-cell[aria-pressed="true"], .inventory-cell:hover:not(.empty) { border-color: var(--gold); background: #393329; }
 .relic-cell { touch-action: manipulation; }

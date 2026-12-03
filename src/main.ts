@@ -1,4 +1,5 @@
 import { balance } from './content/balance'
+import { isEquipmentRate } from './content/rarities'
 import { Plaza } from './game/plaza'
 import { isBoundCurse } from './content/bindings'
 import { bindCurse } from './domain/bindings'
@@ -25,7 +26,7 @@ import { isAppearance, wearAppearance } from './domain/wardrobe'
 import { harvestFarm, improveBuilding, isBuildingId, updateCity } from './domain/city'
 import { equip, hire, levelFor, isTroop, moveRecruit, newProfile, settleAttempt, startAttempt, trainRecruit, type Profile } from './domain/profile'
 import { grantTestItem, setTestProgress } from './domain/test-admin'
-import { chooseLineage, chooseMastery, dismantleRelics, gradeRelic, isGearSlot, isGlyph, isLineage, isPath, isPin, lockRelic, organizeRelics, refineRelic, removePin, setPin, toggleGlyph, trainMastery, transferRefinement, type Relicary } from './domain/relicary'
+import { attuneRelic, chooseLineage, chooseMastery, dismantleRelics, gradeRelic, isGearSlot, isGlyph, isLineage, isPath, isPin, lockRelic, organizeRelics, refineRelic, removePin, setPin, toggleGlyph, trainMastery, transferRefinement, type Relicary } from './domain/relicary'
 import { GameAudio, type Cue } from './game/audio'
 import type { ArenaScene } from './game/stage'
 import { SaveRepository } from './persistence/save'
@@ -61,7 +62,7 @@ root.innerHTML = `
     <div class="view-width player-hud-slot" data-player-hud hidden></div>
     <main id="view" aria-busy="true"><p class="loading">Carregando Reinos da Aurora…</p></main>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.9.0</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.10.0</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!
@@ -588,6 +589,7 @@ function relicAction(action: string, value: string | undefined): boolean {
     case 'relic-lock': if (item) modifyRelicary((bag) => lockRelic(bag, item.key)); return true
     case 'relic-refine': if (item) modifyRelicary((bag) => refineRelic(bag, item.key)); return true
     case 'relic-grade': if (item) modifyRelicary((bag) => gradeRelic(bag, item.key)); return true
+    case 'relic-attune': if (item && isEquipmentRate(value)) modifyRelicary((bag) => attuneRelic(bag, item.key, value)); return true
     case 'relic-transfer': {
       const target = view.querySelector<HTMLSelectElement>('#relic-transfer')?.value
       if (item && target) modifyRelicary((bag) => transferRefinement(bag, item.key, target))

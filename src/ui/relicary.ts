@@ -6,10 +6,11 @@ import { assetUrl } from '../assets'
 import { styledHero } from './events'
 import { equipmentRateKeys, equipmentRateNames, gearSlots, masteryPaths, pins, relicCategories, relicSets, relicSpec, stock, type GearSlot, type GlyphId, type Lineage, type PinId, type StockId } from '../content/relics'
 import { combatPowerFor } from '../domain/combat-power'
-import { equipmentBlock, equipmentDetails } from '../domain/equipment-scaling'
+import { equipmentBlock, equipmentDetails, rarityFor } from '../domain/equipment-scaling'
 import { attributesFor, heroGearWearer, type Profile } from '../domain/profile'
-import { dismantleSelection, equipped, glyphFamily, isStock, quickEquipSlot, refinementCost, relicBonuses, stockPiles, type Relic } from '../domain/relicary'
+import { activeGearSets, dismantleSelection, equipped, glyphFamily, isStock, quickEquipSlot, refinementCost, relicBonuses, stockPiles, type Relic } from '../domain/relicary'
 import { safe } from './html'
+import { rarityLabel } from './rarity'
 
 export const filters = ['Tudo', 'Relíquias', 'Selos & Núcleos', 'Materiais', 'Consumíveis / Baús'] as const
 export type RelicFilter = typeof filters[number]
@@ -50,7 +51,7 @@ export function itemPreview(profile: Profile, key: string): string {
   const equippedItem = profile.relicary.slots[slot]
   const blocked = equipmentBlock(item, heroGearWearer(profile.hero))
   const status = blocked ?? (equippedItem === key ? 'Equipada' : `Dois cliques · ${gearSlots[slot]}`)
-  return `${itemIcon(icon)}<div><strong>${name}</strong><small>${rarity} · Nv. ${requiredLevel} · Grau ${item.grade} · Refino +${item.refine}</small><span>${bonusText(item)}</span><small>${status}</small></div>`
+  return `${itemIcon(icon)}<div><strong>${name}</strong><small>${rarityLabel(rarity)} · Nv. ${requiredLevel} · Grau ${item.grade} · Refino +${item.refine}</small><span>${bonusText(item)}</span><small>${status}</small></div>`
 }
 
 function detail(profile: Profile, item: Relic): string {
@@ -74,7 +75,11 @@ function detail(profile: Profile, item: Relic): string {
   const { grade } = enhancement
   const firstGrade = item.grade === grade.min
   const pinSlots = spec.gemSlots
-  const blocked = equipmentBlock(item, heroGearWearer(profile.hero))
+  const wearer = heroGearWearer(profile.hero)
+  const blocked = equipmentBlock(item, wearer)
+  const rarity = balance.equipment.rarities[spec.rarity]
+  const resonance = balance.equipment.setBonuses[spec.setId]
+  const active = activeGearSets(relicary, wearer).includes(spec.setId)
   const sourceName = spec.source === 'legacy' ? 'Acervo anterior' : spec.source === 'test' ? 'Painel de testes'
     : spec.source === 'craft' ? 'Forja de Selamento' : encounters[spec.source].name
   const binding = spec.boundTo ? (spec.boundTo === 'hero' ? 'Vinculada ao herói' : `Vinculada a ${troops[spec.boundTo].name}`)
@@ -85,13 +90,13 @@ function detail(profile: Profile, item: Relic): string {
   const selectedPins = (Object.keys(pins) as PinId[]).filter((id) => (relicary.stock[id] ?? 0) > 0)
   const transfers = relicary.relics.filter((entry) => !entry.refine && item.refine && !item.locked && entry.key !== item.key)
   return `<section class="panel detail-panel" aria-labelledby="relic-details">
-    <div class="eyebrow">${spec.rarity} · GRAU ${item.grade} · REFINO +${item.refine}</div>
+    <div class="eyebrow">${rarityLabel(spec.rarity)} · GRAU ${item.grade} · REFINO +${item.refine}</div>
     <h2 id="relic-details" class="relic-heading">${itemIcon(spec.icon)}${spec.name}</h2>
     <p>${relicCategories[spec.category]} · Nível requerido ${spec.requiredLevel} · ${spec.slots.map((id) => gearSlots[id]).join(' / ')}</p>
     <dl class="building-effects">
       <div><dt>Classes</dt><dd>${spec.classes.map((id) => classes[id].name).join(', ')}</dd></div>
       <div><dt>Origem</dt><dd>${sourceName}</dd></div>
-      <div><dt>Conjunto</dt><dd>${relicSets[spec.setId]}</dd></div>
+      <div><dt>Conjunto</dt><dd>${relicSets[spec.setId]} · +${percent.format(resonance.amount)} ${equipmentRateNames[resonance.rate]}<br><small>${active ? 'Ressonância ativa' : 'Equipe duas peças diferentes do conjunto, uma lendária ou superior.'}</small></dd></div>
       <div><dt>Vinculação</dt><dd>${binding}</dd></div>
       <div><dt>Valor de venda</dt><dd>${spec.saleValue} créditos</dd></div>
       ${recipe ? `<div><dt>Receita da Forja</dt><dd>${ingredients.join(' · ')}</dd></div>` : ''}
@@ -108,6 +113,9 @@ function detail(profile: Profile, item: Relic): string {
       <button class="small-button" data-action="relic-lock" aria-pressed="${item.locked}">${item.locked ? 'Desbloquear' : 'Bloquear'}</button>
     </div>
     ${blocked ? `<p>${blocked}</p>` : ''}
+    ${item.edition && rarity.attunement ? `<h3>Sintonia</h3><div class="detail-actions">
+      ${equipmentRateKeys.map((rate) => `<button class="small-button" data-action="relic-attune" data-value="${rate}" aria-pressed="${item.edition?.attunement === rate}">${equipmentRateNames[rate]} · +${percent.format(balance.equipment.attunementBonuses[rate])}</button>`).join('')}
+    </div>` : ''}
     <h3>Forja e Enxerto</h3>
     <div class="detail-actions">
       <button class="small-button" data-action="relic-refine" ${item.refine >= enhancement.refine.maxRank ? 'disabled' : ''}>Refinar · ${refine.ash} cinzas + ${refine.ichor} icor</button>
@@ -183,6 +191,7 @@ export function relicaryView(profile: Profile, state: { chosen: string; filter: 
   const entry = relicary.relics.find((item) => item.key === chosen) ?? shownRelics[0]
   const stockItem = stockKey(chosen)
   const strength = combatPowerFor(attr)
+  const activeSets = activeGearSets(relicary, wearer)
   const eligible = dismantleSelection(relicary)
   return `<section class="view-width base-screen" aria-labelledby="relic-title">
     <button class="back" data-action="${fromSky ? 'sky' : 'camp'}">← &nbsp; ${fromSky ? 'Reino dos Céus' : baseName}</button>
@@ -191,7 +200,7 @@ export function relicaryView(profile: Profile, state: { chosen: string; filter: 
     <div class="relic-layout">
       <section class="panel relic-character" aria-label="Equipamentos do herói">
         ${styledHero(profile)}
-        <div><h2>${safe(hero.name)}</h2><p>Índice de Calamidade <b>${strength}</b></p><p>Estabilidade de Mácula <b>${attr.affinity}</b></p></div>
+        <div><h2>${safe(hero.name)}</h2><p>Índice de Calamidade <b>${strength}</b></p><p>Estabilidade de Mácula <b>${attr.affinity}</b></p>${activeSets.length ? `<p>Ressonância ativa · ${activeSets.map((id) => relicSets[id]).join(' · ')}</p>` : ''}</div>
         <div class="detail-actions style-nav"><button class="small-button" data-action="wardrobe" data-value="mantle">Traje de Clã</button><button class="small-button" data-action="wardrobe" data-value="aura">Manifestação</button></div>
         <div class="hero-slot-list">${slots.map((id) => {
           const item = relicary.relics.find((entry) => entry.key === relicary.slots[id])
@@ -211,8 +220,8 @@ export function relicaryView(profile: Profile, state: { chosen: string; filter: 
             const worn = equipped(relicary, item.key)
             const blocked = equipmentBlock(item, wearer)
             const better = !worn && (!current || combatPowerFor(bonus) > combatPowerFor(current))
-            const status = item.locked ? 'Bloqueada' : worn ? 'Equipada' : blocked ?? (better ? '<em>↑ Melhora</em>' : spec.rarity)
-            return `<button class="inventory-cell relic-cell" data-action="relic-select" data-value="${item.key}" aria-pressed="${entry?.key === item.key && !stockItem}">${itemIcon(spec.icon)}<b>${spec.name}</b><small>${status}</small></button>`
+            const status = item.locked ? 'Bloqueada' : worn ? 'Equipada' : blocked ?? (better ? '<em>↑ Melhora</em>' : '')
+            return `<button class="inventory-cell relic-cell" data-action="relic-select" data-value="${item.key}" aria-pressed="${entry?.key === item.key && !stockItem}">${itemIcon(spec.icon)}<b>${spec.name}</b><small>${rarityLabel(rarityFor(item))}</small>${status ? `<small>${status}</small>` : ''}</button>`
           }).join('')}
           ${shownPiles.map(({ id, amount }) => `<button class="inventory-cell" data-action="relic-select" data-value="stock:${id}" aria-pressed="${stockItem === id}">${itemIcon(stock[id].icon)}<b>${stock[id].name}</b><small>×${amount}</small></button>`).join('')}
           ${filter === 'Tudo' ? '<span class="inventory-cell empty" aria-hidden="true"></span>'.repeat(Math.max(0, relicary.capacity - used)) : ''}

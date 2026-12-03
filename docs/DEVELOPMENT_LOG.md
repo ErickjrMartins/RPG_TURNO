@@ -1,5 +1,12 @@
 # Registro de desenvolvimento
 
+## Sete raridades · 0.10.0
+
+- As raridades ganharam multiplicadores de 1,00× a 3,00× e cores na bolsa, prévia, ficha e espólio. O cálculo da qualidade também considera nível, tier, refino, gemas e atributos percentuais.
+- Raro ou superior ganha encaixes extras. Épico ou superior permite selecionar uma sintonia. Lendário ou superior habilita ressonância com duas peças diferentes do mesmo conjunto. Salvamentos existentes mantêm os itens e os encaixes preenchidos.
+- A base da build reúne o escalamento do PR #31, trilhas, sons de flecha e sprites aliados do PR #29 e a regra de sincronização do PR #32.
+- Os 102 testes, o lint, a build e a campanha no Chromium passaram. A prévia da raridade, a sintonia e a ressonância foram verificadas no computador e no celular offline. O servidor local passou a responder a pedidos parciais de MP3, verificados pelo teste de flechas e áudio.
+
 ## Escalamento de equipamentos · 0.9.0
 
 - As novas recompensas usam o cálculo determinístico de `BalanceConfig` 3.0.0 por nível, raridade, tier e refino. Os itens existentes mantêm o cálculo legado sem conversão. A ficha exibe nível, classes, conjunto, origem, vinculação, receita e valor de venda.

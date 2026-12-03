@@ -1,6 +1,8 @@
 import { balance } from '../content/balance'
+import { bosses } from '../content/bosses'
 import { challengeBonus, coreExchange, dailyEnergy, sweepCost, zones, type ZoneId } from '../content/campaign'
-import type { RelicId, StockId } from '../content/relics'
+import { isRarity, rarities, rarityRank, type Rarity } from '../content/rarities'
+import { relics, relicSpec, type RelicId, type StockId } from '../content/relics'
 import type { Attempt, Profile } from './profile'
 import { addRelic, addStock, isRelicId, isStock } from './relicary'
 
@@ -9,6 +11,7 @@ export interface Spoil {
   seat: number
   rewards: Partial<Record<StockId, number>>
   relic: RelicId | null
+  rarity?: Rarity
 }
 
 export interface Campaign {
@@ -48,7 +51,9 @@ export function isCampaign(value: unknown): value is Campaign {
     && Array.isArray(last.spoils) && last.spoils.length >= 1 && last.spoils.length <= 4
     && last.spoils.every((loot) => record(loot) && count(loot.seat, 4) && record(loot.rewards)
       && Object.entries(loot.rewards).every(([id, amount]) => isStock(id) && count(amount))
-      && (loot.relic === null || isRelicId(loot.relic)))
+      && (loot.relic === null || isRelicId(loot.relic))
+      && (loot.rarity === undefined || (isRelicId(loot.relic) && isRarity(loot.rarity)
+        && rarityRank(loot.rarity) >= rarityRank(relicSpec(loot.relic).rarity))))
 }
 
 export function localDay(now: number): string {
@@ -70,6 +75,34 @@ function lootRoll(seed: number, seat: number): number {
   return ((Math.imul(seed ^ Math.imul(seat, 2630859367), 1664525) + 1013904223) >>> 0) / 0x100000000
 }
 
+const rarityDrops = balance.loot.repeatRarity
+const relicPool = Object.keys(relics) as RelicId[]
+
+function lootVariation(seed: number, seat: number, salt: number): number {
+  let bits = seed ^ Math.imul(seat, salt)
+  bits = Math.imul(bits ^ (bits >>> 16), 0x45d9f3b)
+  bits = Math.imul(bits ^ (bits >>> 16), 0x45d9f3b)
+  return ((bits ^ (bits >>> 16)) >>> 0) / 0x100000000
+}
+
+function repeatRelicFor(zone: ZoneId, challenge: boolean, seat: number, roll: number): RelicId {
+  if (challenge && bosses[zone].level >= rarityDrops.fullPoolEnemyLevel) return relicPool[Math.floor(roll * relicPool.length)]!
+  if (roll < rarityDrops.localRelicChance) return zones[zone].relic
+  return seat % 2 ? 'ember-loop' : 'hollow-loop'
+}
+
+function repeatRarityFor(relic: RelicId, enemyLevel: number, challenge: boolean, roll: number): Rarity {
+  const weights = challenge ? rarityDrops.challengeWeights : rarityDrops.normalWeights
+  const eligible = rarities.filter((rarity) => weights[rarity] > 0 && enemyLevel >= rarityDrops.minEnemyLevel[rarity])
+  const base = relicSpec(relic).rarity
+  let remaining = roll * eligible.reduce((total, rarity) => total + weights[rarity], 0)
+  for (const rarity of eligible) {
+    remaining -= weights[rarity]
+    if (remaining < 0) return rarityRank(rarity) >= rarityRank(base) ? rarity : base
+  }
+  return base
+}
+
 export function expeditionSpoils(attempt: Attempt, zone: ZoneId, first: boolean): Spoil[] {
   const spec = zones[zone]
   return Array.from({ length: zone === 'nest' ? attempt.teamSize ?? 2 : 1 }, (_, index) => {
@@ -82,8 +115,12 @@ export function expeditionSpoils(attempt: Attempt, zone: ZoneId, first: boolean)
       rewards.ichor = (rewards.ichor ?? 0) + balance.loot.firstClear.ichor
       rewards['curse-core'] = balance.loot.firstClear['curse-core']
     }
-    const relic = first ? spec.relic : roll < balance.loot.repeatRelicChance ? (seat % 2 ? 'ember-loop' : 'hollow-loop') : null
-    return { seat, rewards, relic }
+    const challenge = !!attempt.challenge
+    const relic = first ? spec.relic : roll < balance.loot.repeatRelicChance
+      ? repeatRelicFor(zone, challenge, seat, lootVariation(attempt.seed, seat, 0x19a6bb73)) : null
+    if (!relic) return { seat, rewards, relic }
+    const rarity = first ? relicSpec(relic).rarity : repeatRarityFor(relic, bosses[zone].level, challenge, lootVariation(attempt.seed, seat, 0x6b0a4851))
+    return { seat, rewards, relic, rarity }
   })
 }
 
@@ -95,7 +132,7 @@ export function rewardExpedition(profile: Profile, attempt: Attempt, zone: ZoneI
   const spoils = expeditionSpoils(attempt, zone, first)
   const own = spoils[0]!
   let relicary = addStock(profile.relicary, own.rewards)
-  if (own.relic) relicary = addRelic(relicary, own.relic, `exp-${attempt.id}`, zone)
+  if (own.relic) relicary = addRelic(relicary, own.relic, `exp-${attempt.id}`, zone, own.rarity)
   if (zone === 'watch' && first) relicary = addRelic(relicary, 'ember-loop', 'ember-loop', zone)
   if (zone === 'hollow' && first) relicary = addRelic(relicary, 'hollow-loop', 'hollow-loop', zone)
   return {

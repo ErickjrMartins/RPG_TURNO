@@ -2,8 +2,8 @@ import type { BalanceConfig } from './schema'
 
 // Valores da campanha atual. Null reserva um campo para uma decisão de balanceamento.
 export const balanceDefaults = {
-  schemaVersion: 3,
-  revision: '3.0.0',
+  schemaVersion: 4,
+  revision: '4.0.0',
   experience: {
     hero: { baseXp: 100, exponent: 1.8, maxLevel: 100, xpThresholds: null },
     difference: { zeroAt: 8, penaltyPerLevel: 0.12, bonusAfter: 1, bonusPerLevel: 0.05, maxBonus: 0.25 },
@@ -37,12 +37,27 @@ export const balanceDefaults = {
     affinity: { minGrade: 2, perOathPin: 1 },
     flatScaling: { levelStep: 0.06, refineBase: 1.08, maxMultiplier: 4, maxItemLevel: 100 },
     tierMultipliers: [1, 1.14, 1.46],
-    rarityMultipliers: { Comum: 1, Incomum: 1.08, Rara: 1.18 },
+    rarities: {
+      Comum: { multiplier: 1.00, color: '#b9bfc7', extraSockets: 0, attunement: false, resonance: false },
+      Incomum: { multiplier: 1.15, color: '#87d894', extraSockets: 0, attunement: false, resonance: false },
+      Raro: { multiplier: 1.35, color: '#83b9ff', extraSockets: 1, attunement: false, resonance: false },
+      'Épico': { multiplier: 1.65, color: '#c69aff', extraSockets: 1, attunement: true, resonance: false },
+      'Lendário': { multiplier: 2.00, color: '#ffab67', extraSockets: 2, attunement: true, resonance: true },
+      'Mítico': { multiplier: 2.50, color: '#ff828c', extraSockets: 2, attunement: true, resonance: true },
+      Divino: { multiplier: 3.00, color: '#f5d87b', extraSockets: 3, attunement: true, resonance: true },
+    },
     acquisitionLevels: { ruins: 1, gate: 1, watch: 2, hollow: 2, core: 3, drowned: 3, mothvault: 3, frostpath: 4, observatory: 4, nest: 3, test: 1, craft: 2 },
     percentScaling: {
       criticalChance: { levelStep: 0.008, refineStep: 0.03, itemCap: 0.035, totalCap: 0.10, powerWeight: 300 },
       damageReduction: { levelStep: 0.006, refineStep: 0.025, itemCap: 0.045, totalCap: 0.14, powerWeight: 350 },
       speedBonus: { levelStep: 0.010, refineStep: 0.04, itemCap: 0.06, totalCap: 0.18, powerWeight: 200 },
+    },
+    attunementBonuses: { criticalChance: 0.012, damageReduction: 0.012, speedBonus: 0.018 },
+    setBonuses: {
+      alvor: { rate: 'damageReduction', amount: 0.015 },
+      limiar: { rate: 'criticalChance', amount: 0.015 },
+      vigilia: { rate: 'speedBonus', amount: 0.025 },
+      abismo: { rate: 'damageReduction', amount: 0.018 },
     },
   },
   enhancement: {
@@ -79,6 +94,12 @@ export const balanceDefaults = {
     challengeMarksMultiplier: 2,
     voidShare: 0.24,
     repeatRelicChance: 0.32,
+    repeatRarity: {
+      normalWeights: { Comum: 6200, Incomum: 2700, Raro: 900, 'Épico': 200, 'Lendário': 0, 'Mítico': 0, Divino: 0 },
+      challengeWeights: { Comum: 3300, Incomum: 3000, Raro: 2000, 'Épico': 1100, 'Lendário': 400, 'Mítico': 150, Divino: 50 },
+      minEnemyLevel: { Comum: 1, Incomum: 1, Raro: 3, 'Épico': 4, 'Lendário': 6, 'Mítico': 8, Divino: 9 },
+      localRelicChance: 0.60, fullPoolEnemyLevel: 9,
+    },
     firstClear: { ichor: 3, 'curse-core': 1 },
     fixed: {
       ruins: { ash: 12, ichor: 3, 'pin-power': 1, graft: 1 },

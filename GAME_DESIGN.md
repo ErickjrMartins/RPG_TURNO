@@ -126,6 +126,12 @@ As novas relíquias salvam a chave da instância, nível requerido e origem. Os 
 
 Chance crítica, redução de dano e velocidade da formação progridem linearmente com nível e refino, com tetos por peça e por conjunto equipado. A chance crítica total continua limitada a 35%. A redução das peças soma com o Bastião, até 50%, antes dos escudos. Velocidade afeta a ordem dos aliados na rodada, com o comando do herói abrindo o turno.
 
+O Relicário usa sete raridades, em ordem crescente. Comum é cinza (1,00×), Incomum é verde (1,15×), Raro é azul (1,35×), Épico é roxo (1,65×), Lendário é laranja (2,00×), Mítico é vermelho (2,50×) e Divino é dourado (3,00×). O multiplicador se aplica aos atributos planos das edições com escalamento. A ficha continua comparando os bônus da peça com os do equipamento atual.
+
+Raro e Épico ganham um encaixe extra. Lendário e Mítico ganham dois e Divino ganha três. A partir de Épico, o jogador pode escolher e trocar uma sintonia de crítico, redução de dano ou velocidade no Relicário. Dois modelos diferentes do mesmo conjunto, com pelo menos uma peça Lendária ou superior, ativam a ressonância do conjunto. Sintonia e ressonância respeitam os tetos de atributos.
+
+A primeira conclusão de cada expedição entrega a relíquia de raridade base. Nas repetições, a semente da tentativa resolve item e raridade. A dificuldade e a zona definem quais raridades podem aparecer. O Desafio do Observatório pode entregar qualquer modelo do catálogo e tem acesso a todas as raridades. As peças do acervo anterior ao escalamento preservam atributos e encaixes.
+
 Refinamento determinístico consome Cinzas de Maldição e Coágulos de Icor. A promoção de grau usa núcleos e materiais de campanha. Selos de Enxerto transferem o refinamento para outra relíquia compatível. O grau abre de dois a quatro encaixes para Pregos de Selamento, recuperáveis gratuitamente. Algumas afinidades e Pregos reduzem o custo da Jura.
 
 Três Glifos da Peste dão +10 recurso inicial. Três Glifos do Vazio prolongam penalidades aplicadas pelo herói. Núcleos montam Linhagens Amaldiçoadas, que podem ser reativadas sem pagar novamente. A maestria progride do nível 1 ao 10. As escolhas do Caminho Seguro e do Caminho da Jura nos níveis 5 e 10 podem ser trocadas a qualquer momento na base sem perda do progresso.

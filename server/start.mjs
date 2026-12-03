@@ -30,7 +30,22 @@ async function asset(request, response) {
   if (!file.startsWith(dist + sep) || !type) { response.writeHead(404).end(); return }
   const info = await stat(file).catch(() => null)
   if (!info?.isFile()) { response.writeHead(404).end(); return }
-  response.writeHead(200, { 'Content-Type': type, 'Content-Length': info.size, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' })
+  const headers = { 'Content-Type': type, 'Content-Length': info.size, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' }
+  const audio = type === 'audio/mpeg'
+  if (audio) headers['Accept-Ranges'] = 'bytes'
+  const range = audio && request.method === 'GET' ? /^bytes=([0-9]*)-([0-9]*)$/.exec(request.headers.range ?? '') : null
+  if (range && (range[1] || range[2])) {
+    const start = range[1] ? Number(range[1]) : Math.max(0, info.size - Number(range[2]))
+    const end = range[1] && range[2] ? Math.min(info.size - 1, Number(range[2])) : info.size - 1
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start > end) {
+      response.writeHead(416, { 'Content-Range': `bytes */${info.size}`, 'Accept-Ranges': 'bytes' }).end()
+      return
+    }
+    response.writeHead(206, { ...headers, 'Content-Length': end - start + 1, 'Content-Range': `bytes ${start}-${end}/${info.size}` })
+    createReadStream(file, { start, end }).on('error', () => response.destroy()).pipe(response)
+    return
+  }
+  response.writeHead(200, headers)
   if (request.method === 'HEAD') { response.end(); return }
   createReadStream(file).on('error', () => response.destroy()).pipe(response)
 }
