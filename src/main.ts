@@ -1,4 +1,5 @@
 import { balance } from './content/balance'
+import { isEquipmentRate } from './content/rarities'
 import { Plaza } from './game/plaza'
 import { isBoundCurse } from './content/bindings'
 import { bindCurse } from './domain/bindings'
@@ -25,7 +26,7 @@ import { isAppearance, wearAppearance } from './domain/wardrobe'
 import { harvestFarm, improveBuilding, isBuildingId, updateCity } from './domain/city'
 import { equip, hire, levelFor, isTroop, moveRecruit, newProfile, settleAttempt, startAttempt, trainRecruit, type Profile } from './domain/profile'
 import { grantTestItem, setTestProgress } from './domain/test-admin'
-import { chooseLineage, chooseMastery, dismantleRelics, gradeRelic, isGearSlot, isGlyph, isLineage, isPath, isPin, lockRelic, organizeRelics, refineRelic, removePin, setPin, toggleGlyph, trainMastery, transferRefinement, type Relicary } from './domain/relicary'
+import { attuneRelic, chooseLineage, chooseMastery, dismantleRelics, gradeRelic, isGearSlot, isGlyph, isLineage, isPath, isPin, lockRelic, organizeRelics, refineRelic, removePin, setPin, toggleGlyph, trainMastery, transferRefinement, type Relicary } from './domain/relicary'
 import { GameAudio, type Cue } from './game/audio'
 import type { ArenaScene } from './game/stage'
 import { SaveRepository } from './persistence/save'
@@ -61,7 +62,7 @@ root.innerHTML = `
     <div class="view-width player-hud-slot" data-player-hud hidden></div>
     <main id="view" aria-busy="true"><p class="loading">Carregando Reinos da Aurora…</p></main>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.9.0</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.10.0</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!
@@ -185,8 +186,19 @@ function arrivalActive(): boolean {
   return !skip && !reducedMotion.matches && (stageLoading || !!arena?.entering)
 }
 
+function syncBattleMusic(): void {
+  const attempt = screen === 'battle' && battle && battle.phase !== 'victory' && battle.phase !== 'defeat'
+    ? battle.attempt : null
+  const track = !attempt ? null : attempt.encounter === 'ruins' ? 0
+    : attempt.encounter === 'gate' ? 1 : attempt.id % 2 === 0 ? 1 : 0
+  audio.setBattleMusic(track, paused || document.hidden)
+}
+
+document.addEventListener('visibilitychange', syncBattleMusic)
+
 function render(focusHeading = false, events: readonly BattleEvent[] = []): void {
   inventoryPreview.hide()
+  syncBattleMusic()
   if (walkingMap && screen !== walkingMap) {
     mapWalk.stop()
     walkingMap = undefined
@@ -435,7 +447,9 @@ function record(events: readonly BattleEvent[]): void {
   const spell = battle?.classId === 'mage' && events.find((event) => event.actor === 'hero' && event.spell)?.spell
   const cue = spell ? mageCues[spell] : undefined
   const warriorMove = events.find((event) => event.actor === 'hero' && event.kind === 'action' && (event.spell === 'strike' || event.spell === 'charge'))?.spell
+  const archerMove = events.some((event) => event.actor === 'hero' && event.kind === 'action' && (event.spell === 'shot' || event.spell === 'barrage'))
   if (warriorMove) audio.play(warriorMove === 'charge' ? 'warrior-blast' : 'warrior-strike')
+  else if (archerMove) audio.play('archer-impact', speed)
   else if (cue) audio.play(cue)
   else if (events.some((event) => event.kind === 'heal')) audio.play('heal')
   else if (events.some((event) => event.kind === 'damage')) audio.play('hit')
@@ -506,7 +520,7 @@ function act(targetId: string): void {
           attackFinishing = false
           schedule()
         } : undefined,
-        playCue: (cue) => audio.play(cue),
+        playCue: (cue) => audio.play(cue, cue.startsWith('archer-') ? speed : 1),
       })) {
         attackImpact = impact
         attackFinishing = finishBeforeNextAction
@@ -575,6 +589,7 @@ function relicAction(action: string, value: string | undefined): boolean {
     case 'relic-lock': if (item) modifyRelicary((bag) => lockRelic(bag, item.key)); return true
     case 'relic-refine': if (item) modifyRelicary((bag) => refineRelic(bag, item.key)); return true
     case 'relic-grade': if (item) modifyRelicary((bag) => gradeRelic(bag, item.key)); return true
+    case 'relic-attune': if (item && isEquipmentRate(value)) modifyRelicary((bag) => attuneRelic(bag, item.key, value)); return true
     case 'relic-transfer': {
       const target = view.querySelector<HTMLSelectElement>('#relic-transfer')?.value
       if (item && target) modifyRelicary((bag) => transferRefinement(bag, item.key, target))
@@ -643,6 +658,7 @@ root.addEventListener('click', (event) => {
     renderAudio()
     return
   }
+  audio.resumeBattleMusic()
   if (busy) return
   error = ''
   if (action && relicAction(action, value)) return

@@ -1,17 +1,18 @@
 import { expect, it } from 'vitest'
 import { balance } from '../src/content/balance'
+import { rarities } from '../src/content/rarities'
 import { relics, type RelicId } from '../src/content/relics'
 import { initiative, playerAction, startBattle } from '../src/domain/battle'
 import { combatPowerFor } from '../src/domain/combat-power'
-import { equipmentBonuses, equipmentDetails } from '../src/domain/equipment-scaling'
+import { equipmentBonuses, equipmentDetails, gemSlotsFor, rarityFor } from '../src/domain/equipment-scaling'
 import { xpAtLevel } from '../src/domain/experience'
 import { attributesFor, decodeProfile, equip, newProfile, settleAttempt, startAttempt } from '../src/domain/profile'
-import { addRelic, isRelicary, newRelicary, type Relic } from '../src/domain/relicary'
+import { activeGearSets, addRelic, attuneRelic, dismantleSelection, isRelicary, newRelicary, organizeRelics, type Relic } from '../src/domain/relicary'
 
 it('aplica nível, raridade, tier e refino aos planos e soma as gemas depois', () => {
   const item: Relic = { ...addRelic(newRelicary(), 'gate-insignia', 'drop-1', 'gate').relics[0]!,
     grade: 2, refine: 5, pins: ['pin-power'], edition: { source: 'gate', level: 10 } }
-  const expected = Math.round(5 * (1 + 0.06 * 9) * 1.08 * 1.14 * 1.08 ** 5)
+  const expected = Math.round(5 * (1 + 0.06 * 9) * 1.15 * 1.14 * 1.08 ** 5)
   expect(equipmentBonuses(item).power).toBe(expected + 3)
   expect(equipmentBonuses(JSON.parse(JSON.stringify(item)))).toEqual(equipmentBonuses(item))
   const maxed = { ...item, grade: 3, refine: 10, edition: { ...item.edition!, level: 100 } }
@@ -34,7 +35,8 @@ it('preserva peças antigas com grau, refino, gemas e poder do save', () => {
 it('resolve uma ficha completa para cada modelo e mantém a origem de recompensas reais', () => {
   for (const id of Object.keys(relics) as RelicId[]) {
     const equipment = equipmentDetails(addRelic(newRelicary(), id, 'test-drop', 'test').relics[0]!)
-    expect(equipment).toMatchObject({ key: 'test-drop', requiredLevel: 1, tier: 1, strengthening: 0, gemSlots: 2, source: 'test' })
+    expect(equipment).toMatchObject({ key: 'test-drop', requiredLevel: 1, tier: 1, strengthening: 0, source: 'test' })
+    expect(equipment.gemSlots).toBe(relics[id].rarity === 'Raro' ? 3 : 2)
     expect(equipment.recipe?.outputId).toBe(id)
     expect(equipment.saleValue).toBeGreaterThan(0)
     expect(equipment.slots.length).toBeGreaterThan(0)
@@ -48,6 +50,37 @@ it('resolve uma ficha completa para cada modelo e mantém a origem de recompensa
     { key: 'ember-loop', edition: { source: 'watch', level: 2 } },
   ])
   expect(settleAttempt(won, active.pending!, 'victory', 1)).toBe(won)
+})
+
+it('distingue as sete raridades sem inverter todas as comparações de qualidade', () => {
+  const bag = rarities.reduce((bag, rarity, index) => addRelic(bag, 'veil-edge', `item-${index}`, 'test', rarity), newRelicary())
+  expect(bag.relics.map((item) => equipmentBonuses(item).power)).toEqual([6, 7, 8, 10, 12, 15, 18])
+  expect(bag.relics.map(gemSlotsFor)).toEqual([2, 2, 3, 3, 4, 4, 5])
+  expect(organizeRelics(bag).relics.map(rarityFor)).toEqual([...rarities].reverse())
+  expect(dismantleSelection(bag).map(rarityFor)).toEqual(['Comum', 'Incomum'])
+  const refinedCommon = { ...bag.relics[0]!, grade: 3, refine: 10, pins: ['pin-power' as const] }
+  expect(combatPowerFor(equipmentBonuses(refinedCommon))).toBeGreaterThan(combatPowerFor(equipmentBonuses(bag.relics[6]!)))
+})
+
+it('salva uma sintonia por peça e aplica ressonância apenas com dois modelos distintos', () => {
+  const hero = newProfile('Iara', 'warrior', 'feminine')
+  hero.recruits = [{ id: 'sentry', slot: 0, level: 1 }]
+  const wearer = { owner: 'hero', classId: 'warrior', level: 1 } as const
+  let relicary = addRelic(hero.relicary, 'ember-loop', 'lead-ring', 'test', 'Lendário')
+  relicary = addRelic(relicary, 'ember-loop', 'other-ring', 'test')
+  relicary = addRelic(relicary, 'ash-mantle', 'mantle', 'test')
+  expect(() => attuneRelic(relicary, 'other-ring', 'criticalChance')).toThrow('épica')
+  relicary = attuneRelic(attuneRelic(relicary, 'lead-ring', 'criticalChance'), 'lead-ring', 'damageReduction')
+  const bothRings = equip(equip({ ...hero, relicary }, 'lead-ring'), 'other-ring')
+  expect(activeGearSets(bothRings.relicary, wearer)).toEqual([])
+  const set = equip(bothRings, 'mantle')
+  const loaded = decodeProfile(JSON.parse(JSON.stringify(set)))!
+  expect(loaded.relicary.relics[0]?.edition).toMatchObject({ rarity: 'Lendário', attunement: 'damageReduction' })
+  expect(activeGearSets(loaded.relicary, wearer)).toEqual(['vigilia'])
+  expect(attributesFor(loaded).criticalChance).toBe(0)
+  expect(attributesFor(loaded).damageReduction).toBeCloseTo(0.037)
+  expect(attributesFor(loaded).speedBonus).toBeCloseTo(0.065)
+  expect(activeGearSets(equip(loaded, 'lead-ring', 'sentry').relicary, wearer)).toEqual([])
 })
 
 it('aplica requisitos tanto a heróis como a tropas e vincula raras no primeiro equipamento', () => {

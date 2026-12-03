@@ -1,7 +1,8 @@
 import { balance } from '../content/balance'
+import { isEquipmentRate, isRarity, rarityRank, relicSetIds, type EquipmentRate, type Rarity } from '../content/rarities'
 import type { TroopId } from '../content/adventure'
 import { equipmentRateKeys, gearSlots, pins, relics, relicSpec, stock, type GearSlot, type GlyphId, type Lineage, type MasteryPath, type PinId, type RelicId, type StockId } from '../content/relics'
-import { equipmentBlock, equipmentBonuses, equipmentEdition, gemSlotsFor, type EquipmentEdition, type EquipmentOwner, type EquipmentSource, type GearWearer } from './equipment-scaling'
+import { equipmentBlock, equipmentBonuses, equipmentEdition, gemSlotsFor, rarityFor, type EquipmentEdition, type EquipmentOwner, type EquipmentSource, type GearWearer } from './equipment-scaling'
 
 const enhancement = balance.enhancement
 const inventory = balance.economy.inventory
@@ -52,6 +53,9 @@ function isEdition(value: unknown, id: RelicId): value is EquipmentEdition {
   if (!isRecord(value) || typeof value.source !== 'string' || !Object.hasOwn(balance.equipment.acquisitionLevels, value.source)
     || !within(value.level, 1, 9999)) return false
   const spec = relicSpec(id)
+  if (value.rarity !== undefined && (!isRarity(value.rarity) || rarityRank(value.rarity) < rarityRank(spec.rarity))) return false
+  const rarity = value.rarity ?? spec.rarity
+  if (value.attunement !== undefined && (!isEquipmentRate(value.attunement) || !balance.equipment.rarities[rarity].attunement)) return false
   return value.boundTo === undefined || (spec.binding === 'on-equip'
     && (value.boundTo === 'hero' || (spec.troop === true && (value.boundTo === 'sentry' || value.boundTo === 'bowman'))))
 }
@@ -59,8 +63,9 @@ function isEdition(value: unknown, id: RelicId): value is EquipmentEdition {
 function isRelic(value: unknown): value is Relic {
   return isRecord(value) && typeof value.key === 'string' && /^[a-z0-9-]{1,60}$/.test(value.key)
     && isRelicId(value.id) && within(value.refine, 0, enhancement.refine.maxRank) && within(value.grade, enhancement.grade.min, enhancement.grade.max)
-    && typeof value.locked === 'boolean' && Array.isArray(value.pins) && value.pins.every(isPin) && value.pins.length <= gemSlotsFor({ grade: value.grade })
     && (value.edition === undefined || isEdition(value.edition, value.id))
+    && typeof value.locked === 'boolean' && Array.isArray(value.pins) && value.pins.every(isPin)
+    && value.pins.length <= gemSlotsFor({ id: value.id, grade: value.grade, edition: value.edition })
 }
 
 export function isRelicary(value: unknown): value is Relicary {
@@ -83,10 +88,10 @@ export function isRelicary(value: unknown): value is Relicary {
     && within(value.capacity, inventory.initialCapacity, inventory.maxCapacity)
 }
 
-export function addRelic(relicary: Relicary, id: RelicId, key: string = id, source?: EquipmentSource): Relicary {
+export function addRelic(relicary: Relicary, id: RelicId, key: string = id, source?: EquipmentSource, rarity?: Rarity): Relicary {
   if (relicary.relics.some((entry) => entry.key === key)) return relicary
   const item: Relic = { key, id, refine: 0, grade: enhancement.grade.min, pins: [], locked: false }
-  if (source) item.edition = equipmentEdition(source)
+  if (source) item.edition = equipmentEdition(source, rarity)
   return { ...relicary, relics: [...relicary.relics, item] }
 }
 
@@ -118,6 +123,16 @@ export function quickEquipSlot(relicary: Relicary, item: Relic): GearSlot {
 
 function editRelic(relicary: Relicary, key: string, change: (item: Relic) => Relic): Relicary {
   return { ...relicary, relics: relicary.relics.map((entry) => entry.key === key ? change(entry) : entry) }
+}
+
+export function attuneRelic(relicary: Relicary, key: string, attunement: EquipmentRate): Relicary {
+  const item = findRelic(relicary, key)
+  if (!item.edition || !balance.equipment.rarities[rarityFor(item)].attunement) {
+    throw new Error('A sintonia exige uma relíquia épica ou superior.')
+  }
+  if (item.edition.attunement === attunement) return relicary
+  const edition = { ...item.edition, attunement }
+  return editRelic(relicary, key, (entry) => ({ ...entry, edition }))
 }
 
 function matchesOwner(item: Relic, owner: EquipmentOwner): boolean {
@@ -195,7 +210,7 @@ export function removePin(relicary: Relicary, key: string, index: number): Relic
 
 export function dismantleSelection(relicary: Relicary): Relic[] {
   return relicary.relics.filter((entry) => !entry.locked && !equipped(relicary, entry.key)
-    && relicSpec(entry.id).rarity !== 'Rara')
+    && rarityRank(rarityFor(entry)) < rarityRank('Raro'))
 }
 
 export function dismantleRelics(relicary: Relicary): Relicary {
@@ -208,20 +223,39 @@ export function dismantleRelics(relicary: Relicary): Relicary {
 }
 
 export function organizeRelics(relicary: Relicary): Relicary {
-  const sort = { Rara: 0, Incomum: 1, Comum: 2 }
-  return { ...relicary, relics: [...relicary.relics].sort((a, b) => sort[relicSpec(a.id).rarity] - sort[relicSpec(b.id).rarity]
+  return { ...relicary, relics: [...relicary.relics].sort((a, b) => rarityRank(rarityFor(b)) - rarityRank(rarityFor(a))
     || relicSpec(a.id).name.localeCompare(relicSpec(b.id).name, 'pt-BR')) }
 }
 
 export const relicBonuses = equipmentBonuses
 
-export function gearBonuses(relicary: Relicary, wearer: GearWearer) {
+function equippedFor(relicary: Relicary, wearer: GearWearer) {
   const keys = wearer.owner === 'hero' ? Object.values(relicary.slots) : [relicary.troopGear[wearer.owner]]
-  const values = relicary.relics.filter((item) => keys.includes(item.key) && !equipmentBlock(item, wearer))
+  return relicary.relics.filter((item) => keys.includes(item.key) && !equipmentBlock(item, wearer))
+}
+
+function resonantSets(items: readonly Relic[]) {
+  return relicSetIds.filter((set) => {
+    const pieces = items.filter((item) => relicSpec(item.id).setId === set)
+    return new Set(pieces.map(({ id }) => id)).size >= 2
+      && pieces.some((item) => item.edition && balance.equipment.rarities[rarityFor(item)].resonance)
+  })
+}
+
+export function activeGearSets(relicary: Relicary, wearer: GearWearer) {
+  return resonantSets(equippedFor(relicary, wearer))
+}
+
+export function gearBonuses(relicary: Relicary, wearer: GearWearer) {
+  const values = equippedFor(relicary, wearer)
   const result = { hp: 0, power: 0, defense: 0, precision: 0, resistance: 0, affinity: 0, criticalChance: 0, damageReduction: 0, speedBonus: 0 }
   for (const item of values) {
     const bonus = relicBonuses(item)
     for (const key of Object.keys(result) as (keyof typeof result)[]) result[key] += bonus[key]
+  }
+  for (const set of resonantSets(values)) {
+    const { rate, amount } = balance.equipment.setBonuses[set]
+    result[rate] += amount
   }
   for (const key of equipmentRateKeys) result[key] = Math.min(balance.equipment.percentScaling[key].totalCap, result[key])
   return result

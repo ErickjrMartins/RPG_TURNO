@@ -1,9 +1,30 @@
 import { expect, it } from 'vitest'
 import { abyssSpecs } from '../src/content/adventure'
+import { rarities } from '../src/content/rarities'
+import { relics } from '../src/content/relics'
 import { advanceBattle, availableTargets, playerAction, startBattle, type Battle } from '../src/domain/battle'
 import { energyLeft, exchangeCore, expeditionSpoils, sweepZone } from '../src/domain/campaign'
 import { newProfile, settleAttempt, startAttempt } from '../src/domain/profile'
 import { addStock } from '../src/domain/relicary'
+
+it('sorteia raridade de forma reproduzível e libera todas as categorias no Desafio do Observatório', () => {
+  const attempt = { id: 3, encounter: 'observatory', seed: 827, challenge: true } as const
+  expect(expeditionSpoils(attempt, 'observatory', false)).toEqual(expeditionSpoils(attempt, 'observatory', false))
+  expect(expeditionSpoils(attempt, 'observatory', true)[0]).toMatchObject({ relic: 'abyss-heart', rarity: 'Raro' })
+  const found = new Set<string>()
+  const models = new Set<string>()
+  for (let seed = 0; seed < 30_000; seed++) {
+    const [drop] = expeditionSpoils({ ...attempt, seed }, 'observatory', false)
+    if (drop?.rarity) found.add(drop.rarity)
+    if (drop?.relic) models.add(drop.relic)
+  }
+  expect(found).toEqual(new Set(rarities))
+  expect(models).toEqual(new Set(Object.keys(relics)))
+  for (let seed = 0; seed < 1000; seed++) {
+    const [drop] = expeditionSpoils({ id: 4, encounter: 'watch', seed }, 'watch', false)
+    if (drop?.rarity) expect(['Comum', 'Incomum', 'Raro']).toContain(drop.rarity)
+  }
+})
 
 const score = { rounds: 4, fallen: 0, corrosion: 0 }
 const base = () => ({ ...newProfile('Alda', 'mage', 'feminine'), completed: ['ruins', 'gate'] as ('ruins' | 'gate')[] })

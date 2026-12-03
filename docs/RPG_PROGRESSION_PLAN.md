@@ -1,6 +1,6 @@
 # Plano de progressão e balanceamento — Reinos da Aurora
 
-**Status** · Linha de base medida, curva progressiva ativa e escalamento de equipamentos implementado para revisão.
+**Status** · Linha de base medida, curva progressiva e escalamento ativos, e raridades implementadas para revisão.
 
 **Base analisada** · Mecânicas da `main` em `feb7516` e o cálculo exibido no HUD da prévia 0.7.0, em `a32bec8`.
 
@@ -110,3 +110,10 @@ A consolidação inicial manteve a curva linear de **100 XP por nível** do save
 - Os oito modelos definem categoria, slots, classes compatíveis, raridade, atributos principais, secundários e especiais, conjunto, valor de venda e vinculação. As instâncias guardam chave, tier, refino, encaixes e, nas novas recompensas, nível requerido e origem. Heróis e tropas respeitam esses requisitos ao equipar. [Catálogo](../src/content/relics.ts) · [Equipamento](../src/domain/relicary.ts)
 - O multiplicador dos atributos planos combina nível, raridade, tier e refino e para em 4×. Gemas somam depois. Os percentuais usam progressão linear e tetos separados. O Relicário, o Poder Total e o combate consomem os mesmos bônus. Os saves sem edição usam grau e refino originais. [Cálculo](../src/domain/equipment-scaling.ts) · [Balanceamento](../src/content/balance/defaults.ts)
 - A ficha exibe as receitas e os valores de referência de venda. A execução das transações de fabricação e venda segue no planejamento desses sistemas.
+
+## Etapa 5 — Raridades
+
+- A revisão 4.0.0 centraliza sete multiplicadores, cores, encaixes extras, sintonias e ressonâncias, além dos pesos de saque normal e de Desafio. Instâncias e espólios persistem a raridade sorteada. Saves sem a informação usam a base do modelo. [Configuração](../src/content/balance/defaults.ts)
+- O cálculo mantém o teto plano de 4× e os limites percentuais. Tier, nível, refino e gemas continuam compondo os atributos. A comparação do Relicário usa atributos efetivos. [Escalamento](../src/domain/equipment-scaling.ts)
+- Relíquias raras têm mais encaixes. Épicas podem escolher sintonia. Duas peças diferentes do mesmo conjunto, uma lendária ou superior, ativam o bônus no combate e no Poder Total. [Relicário](../src/domain/relicary.ts)
+- As primeiras conclusões mantêm o modelo e a raridade base da recompensa. Repetições usam uma rolagem determinística de raridade. O Desafio do Observatório tem acesso a todos os modelos e categorias. [Espólios](../src/domain/campaign.ts)

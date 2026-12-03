@@ -8,10 +8,10 @@ const strideRigs: Readonly<Record<string, readonly [number, number]>> = {
   'warrior-feminine': [0.42, 0.59],
   'archer-masculine': [0.27, 0.62],
   'archer-feminine': [0.25, 0.61],
-  bowman: [0.27, 0.62],
+  bowman: [0.38, 0.78],
   'mage-masculine': [0.44, 0.60],
   'mage-feminine': [0.31, 0.72],
-  sentry: [0.22, 0.55],
+  sentry: [0.29, 0.66],
   warden: [0.20, 0.63],
   crawler: [0.12, 0.45],
   rootbound: [0.19, 0.82],
@@ -21,8 +21,8 @@ const strideRigs: Readonly<Record<string, readonly [number, number]>> = {
   'curse-hollow': [0.15, 0.76],
   'curse-veil': [0.29, 0.66],
   'curse-rupture': [0.23, 0.82],
-  'bound-cinder': [0.26, 0.77],
-  'bound-omen': [0.35, 0.62],
+  'bound-cinder': [0.24, 0.76],
+  'bound-omen': [0.35, 0.73],
 }
 
 export const entryFrameCount = 12

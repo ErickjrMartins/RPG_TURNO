@@ -45,7 +45,11 @@ As seis posições e as entradas laterais dos combatentes ficam na faixa de piso
 
 O combate passa por preparação, início de rodada, entrada do jogador, resolução de ações, atualização de efeitos e fim de rodada. Ao fim, inicia outra rodada ou chega à vitória ou à derrota. Durante a resolução, a interface bloqueia novos comandos de ação. A lógica de batalha aplica dano, gasto de energia e recompensas uma única vez por evento válido. As animações exibem o resultado desses eventos.
 
-O Disparo básico do Atirador e da Atiradora carrega o arco e solta uma flecha energizada diretamente contra o adversário selecionado. A Rajada Dupla lança duas flechas para o alto. As duas descem sobre o mesmo alvo e mantêm a cor da energia da soltura. O Disparo altera a Vida no contato. A Rajada Dupla aplica seu dano uma vez, na segunda chegada. As duas habilidades acompanham a pausa e a velocidade de combate. Com **Pular efeitos** ou movimento reduzido, a ação resolve diretamente.
+O Disparo básico do Atirador e da Atiradora carrega o arco e solta uma flecha energizada diretamente contra o adversário selecionado. A Rajada Dupla lança duas flechas para o alto. As duas descem sobre o mesmo alvo e mantêm a cor da energia da soltura. A energização, a corda do arco, o voo e os impactos têm sons próprios. O Disparo altera a Vida no contato. A Rajada Dupla aplica seu dano uma vez, na segunda chegada. As duas habilidades acompanham a pausa e a velocidade de combate. Com **Pular efeitos** ou movimento reduzido, o som de impacto acompanha a resolução imediata.
+
+**Pulso de Neon** toca na Estação Aurora e **Cerco do Véu** no Bloqueio da Linha 7. Os demais combates alternam as duas faixas por tentativa. A faixa se repete durante a batalha, pausa junto com o combate e para ao encerrar o encontro. O botão **Áudio** controla a trilha e os efeitos.
+
+Sentinela, Agente de Alvor, Besteiro, Braseiro e Vigia do Limiar usam o mesmo acabamento ilustrado dos heróis. A Sentinela mantém a lança e o escudo, o Besteiro carrega uma besta e os vínculos preservam suas silhuetas e cores de identificação.
 
 No Golpe Firme, a Vanguarda corre até o adversário selecionado, desfere o corte e corre de volta à posição inicial antes da próxima ação. Os quadros incluem um arco dourado na aparência masculina e um arco violeta na aparência feminina. Faíscas e som marcam o impacto. A Investida usa as armaduras e poses da mesma sequência durante sua corrida, seu salto e sua aterrissagem com explosão.
 
@@ -121,6 +125,12 @@ O Relicário tem seis slots de herói: arma, manto, rosário, dois anéis e tali
 As novas relíquias salvam a chave da instância, nível requerido e origem. Os atributos planos usam base × (1 + 0,06 × (nível − 1)) × raridade × tier × 1,08^refino, limitado a quatro vezes a base. Os Pregos de Selamento ocupam os encaixes de gemas e somam seus efeitos depois do cálculo. A ficha exibe classes, slots, conjunto, vinculação, venda de referência e receita. As raras novas vinculam na primeira vez que são equipadas. As peças existentes nos saves seguem a regra original.
 
 Chance crítica, redução de dano e velocidade da formação progridem linearmente com nível e refino, com tetos por peça e por conjunto equipado. A chance crítica total continua limitada a 35%. A redução das peças soma com o Bastião, até 50%, antes dos escudos. Velocidade afeta a ordem dos aliados na rodada, com o comando do herói abrindo o turno.
+
+O Relicário usa sete raridades, em ordem crescente. Comum é cinza (1,00×), Incomum é verde (1,15×), Raro é azul (1,35×), Épico é roxo (1,65×), Lendário é laranja (2,00×), Mítico é vermelho (2,50×) e Divino é dourado (3,00×). O multiplicador se aplica aos atributos planos das edições com escalamento. A ficha continua comparando os bônus da peça com os do equipamento atual.
+
+Raro e Épico ganham um encaixe extra. Lendário e Mítico ganham dois e Divino ganha três. A partir de Épico, o jogador pode escolher e trocar uma sintonia de crítico, redução de dano ou velocidade no Relicário. Dois modelos diferentes do mesmo conjunto, com pelo menos uma peça Lendária ou superior, ativam a ressonância do conjunto. Sintonia e ressonância respeitam os tetos de atributos.
+
+A primeira conclusão de cada expedição entrega a relíquia de raridade base. Nas repetições, a semente da tentativa resolve item e raridade. A dificuldade e a zona definem quais raridades podem aparecer. O Desafio do Observatório pode entregar qualquer modelo do catálogo e tem acesso a todas as raridades. As peças do acervo anterior ao escalamento preservam atributos e encaixes.
 
 Refinamento determinístico consome Cinzas de Maldição e Coágulos de Icor. A promoção de grau usa núcleos e materiais de campanha. Selos de Enxerto transferem o refinamento para outra relíquia compatível. O grau abre de dois a quatro encaixes para Pregos de Selamento, recuperáveis gratuitamente. Algumas afinidades e Pregos reduzem o custo da Jura.
 

@@ -1,5 +1,6 @@
 import { items } from './adventure'
 import { classIds, type ClassId } from './classes'
+import { equipmentRates, type EquipmentRates, type Rarity, type RelicSetId } from './rarities'
 import type { StockId } from './materials'
 
 export { stock, type StockId } from './materials'
@@ -22,18 +23,13 @@ export interface Bonuses {
   resistance?: number
 }
 
-export interface EquipmentRates {
-  criticalChance: number
-  damageReduction: number
-  speedBonus: number
-}
-
 export const equipmentRateNames = {
   criticalChance: 'Chance crítica', damageReduction: 'Redução de dano', speedBonus: 'Velocidade da formação',
 } as const satisfies Record<keyof EquipmentRates, string>
-export const equipmentRateKeys = Object.keys(equipmentRateNames) as (keyof EquipmentRates)[]
+export const equipmentRateKeys = equipmentRates
+export type { EquipmentRates }
 
-export const relicSets = { alvor: 'Patrulha de Alvor', limiar: 'Selos do Limiar', vigilia: 'Vigília Profana', abismo: 'Ecos do Abismo' } as const
+export const relicSets = { alvor: 'Patrulha de Alvor', limiar: 'Selos do Limiar', vigilia: 'Vigília Profana', abismo: 'Ecos do Abismo' } as const satisfies Record<RelicSetId, string>
 export const relicCategories = { weapon: 'Arma', armor: 'Armadura', accessory: 'Acessório' } as const
 
 interface RelicSpec {
@@ -41,7 +37,7 @@ interface RelicSpec {
   icon: string
   category: keyof typeof relicCategories
   slots: readonly GearSlot[]
-  rarity: 'Comum' | 'Incomum' | 'Rara'
+  rarity: Rarity
   classes: readonly ClassId[]
   primary: Bonuses
   secondary: Bonuses
@@ -78,11 +74,11 @@ export const relics = {
     classes: classIds, primary: { hp: 10 }, secondary: { resistance: 5 }, special: { speedBonus: 0.025 }, setId: 'abismo', saleValue: 16, binding: 'free',
   },
   'veil-rosary': {
-    name: 'Rosário do Limiar', icon: 'relic-veil-rosary.webp', category: 'accessory', slots: ['rosary'], rarity: 'Rara',
+    name: 'Rosário do Limiar', icon: 'relic-veil-rosary.webp', category: 'accessory', slots: ['rosary'], rarity: 'Raro',
     classes: classIds, primary: { defense: 5 }, secondary: { resistance: 8 }, special: { affinity: 3, damageReduction: 0.018 }, setId: 'limiar', saleValue: 22, binding: 'on-equip',
   },
   'abyss-heart': {
-    name: 'Coração do Abismo', icon: 'relic-abyss-heart.webp', category: 'accessory', slots: ['talisman'], rarity: 'Rara',
+    name: 'Coração do Abismo', icon: 'relic-abyss-heart.webp', category: 'accessory', slots: ['talisman'], rarity: 'Raro',
     classes: classIds, primary: { hp: 14, power: 8 }, secondary: {}, special: { affinity: 4, criticalChance: 0.015 }, setId: 'abismo', saleValue: 28, binding: 'on-equip',
   },
 } as const satisfies Record<string, RelicSpec>

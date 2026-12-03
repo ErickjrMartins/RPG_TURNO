@@ -10,6 +10,7 @@ import { abyssRounds, areaTargets, availableTargets, initiative, juraCost, shiel
 import { type Profile } from '../domain/profile'
 import { arenaCamera, arenaHeight, arenaWidth, pointFor } from '../game/layout'
 import { safe, sigil } from './html'
+import { rarityLabel } from './rarity'
 
 export interface BattleDisplay {
   battle: Battle
@@ -152,8 +153,9 @@ export function resultView(encounter: EncounterId, victory: boolean, profile: Pr
         ${victory && !drill ? `<ul class="rewards"><li><strong>+${earned.xp.toLocaleString('pt-BR')}</strong> XP</li><li><strong>+${earned.gold}</strong> Créditos</li><li><strong>+${reward.supplies}</strong> Provisões</li>${reward.itemId ? `<li><strong>${items[reward.itemId].name}</strong></li>` : ''}</ul>` : ''}
         ${last ? `<p>${last.stars}/3 estrelas${last.first && last.zone !== 'nest' ? ' · Primeira Purificação' : ''}</p><ul class="expedition-loot">${last.spoils.map((entry) => {
           const material = (Object.keys(entry.rewards) as StockId[]).map((id) => `${entry.rewards[id]} ${stock[id].name}`)
-          if (entry.relic) material.push(relicSpec(entry.relic).name)
-          return `<li><b>${entry.seat === 1 ? 'Seu espólio' : `Aliado local ${entry.seat}`}</b><span>${material.join(' · ')}</span></li>`
+          const relic = entry.relic ? relicSpec(entry.relic) : null
+          const gear = relic ? `<span>${relic.name} · ${rarityLabel(entry.rarity ?? relic.rarity)}</span>` : ''
+          return `<li><b>${entry.seat === 1 ? 'Seu espólio' : `Aliado local ${entry.seat}`}</b><span>${material.join(' · ')}</span>${gear}</li>`
         }).join('')}</ul>` : ''}
         ${discovered ? `<p><strong>${boundCurses[discovered].name}</strong> disponível para vínculo no Reino dos Céus.</p>` : ''}
         <div class="title-actions">

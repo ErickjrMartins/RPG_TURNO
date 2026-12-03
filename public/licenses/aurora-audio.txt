@@ -1,0 +1,15 @@
+Áudio de Reinos da Aurora
+
+Pulso de Neon e Cerco do Véu são composições originais para o jogo. Os arranjos foram montados com gravações de instrumentos e camadas eletrônicas originais.
+
+Gravações usadas nas trilhas e em detalhes dos efeitos de soltura e impacto da flecha
+
+- Guitarra Fender. Electric Guitar FSBS bridge pickups (dist1), FreePats, CC0 1.0.
+  https://freepats.zenvoid.org/ElectricGuitar/distorted-electric-guitar.html
+- Baixo elétrico Yamaha RBX. Picked Bass YR, Andrea Biasior e FreePats, CC0 1.0.
+  https://freepats.zenvoid.org/ElectricGuitar/clean-electric-bass.html
+- Bateria acústica. Unruly Drums, Karoryfer Samples, CC0 1.0, com amostras preparadas por Audizer.
+  https://shop.karoryfer.com/pages/free-unruly-drums
+  https://audizer.com/free-drum-kits/unruly-snares/
+
+https://creativecommons.org/publicdomain/zero/1.0/

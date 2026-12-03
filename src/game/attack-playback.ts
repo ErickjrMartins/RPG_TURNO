@@ -1,6 +1,6 @@
 import type Phaser from 'phaser'
 
-export type AttackPose = readonly [time: number, texture?: string, frame?: number, anchorX?: number]
+export type AttackPose = readonly [time: number, texture?: string, frame?: number, anchorX?: number, flipX?: boolean]
 
 interface AttackTimeline {
   duration: number
@@ -18,22 +18,23 @@ export function playAttack(
   speed: number, paint: (ink: Phaser.GameObjects.Graphics, time: number) => void, impact: () => void, finish: () => void,
 ): AttackPlayback {
   const idle = sprite.texture.key
-  const { scaleX, scaleY } = sprite
+  const { scaleX, scaleY, flipX } = sprite
   const { originX, originY } = sprite
   const height = sprite.displayHeight
   const ink = scene.add.graphics().setDepth(865)
   let pose = 0
   let arrived = false
   const changePose = () => {
-    const [, key, frame, anchorX] = timeline.poses[pose]!
+    const [, key, frame, anchorX, poseFlip] = timeline.poses[pose]!
     sprite.setTexture(key ?? idle, frame)
     sprite.setScale(key ? height / sprite.height : scaleX, key ? height / sprite.height : scaleY).setOrigin(anchorX ?? originX, originY)
+    sprite.setFlipX(poseFlip ?? flipX)
   }
   changePose()
 
   const dispose = () => {
     ink.destroy()
-    sprite.setTexture(idle).setScale(scaleX, scaleY).setOrigin(originX, originY)
+    sprite.setTexture(idle).setScale(scaleX, scaleY).setOrigin(originX, originY).setFlipX(flipX)
     finish()
   }
   const arrive = () => {
