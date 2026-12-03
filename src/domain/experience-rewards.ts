@@ -8,7 +8,7 @@ import type { Attempt, Profile } from './profile'
 
 const rewards = balance.experience.rewards
 
-export function challengeLevelBonus(attempt: Attempt, heroLevel: number): number {
+export function challengeLevelBonus(attempt: Pick<Attempt, "challenge" | "encounter" | "tier">, heroLevel: number): number {
   if (!attempt.challenge || attempt.encounter !== rewards.scalingChallenge.zone) return 0
   const tier = attempt.tier === undefined ? undefined : equipmentTier(attempt.tier)
   const scaledLevel = tier ? Math.max(tier.minLevel, Math.min(heroLevel, tier.maxLevel)) : heroLevel

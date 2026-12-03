@@ -65,7 +65,7 @@ root.innerHTML = `
     <div class="view-width player-hud-slot" data-player-hud hidden></div>
     <main id="view" aria-busy="true"><p class="loading">Carregando Reinos da Aurora…</p></main>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.11.0</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.12.0</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!
@@ -460,10 +460,10 @@ function record(events: readonly BattleEvent[]): void {
 
 function saveResult(): void {
   if (!battle || (battle.phase !== 'defeat' && battle.phase !== 'victory')) return
-  const { attempt, phase, round, corrosion, units } = battle
+  const { attempt, phase, round, corrosion, units, reinforced } = battle
   const fallen = units.filter((entry) => entry.team === 'allies' && entry.hp === 0).length
   void campaign((current) => {
-    const result = settleAttempt(current, attempt, phase, Date.now(), { rounds: round, corrosion, fallen })
+    const result = settleAttempt(current, attempt, phase, Date.now(), { rounds: round, corrosion, fallen, reinforced })
     earned = { gold: result.gold - current.gold, xp: result.hero.xp - current.hero.xp }
     return result
   }, () => {
@@ -588,10 +588,11 @@ function relicAction(action: string, value: string | undefined): boolean {
       relicState.crafted = ''
       break
     }
+    case 'forge-reassemble':
     case 'forge-craft':
       if (isRelicId(value)) {
         relicState.crafted = ''
-        void campaign((current) => craftRelic(current, value), () => {
+        void campaign((current) => craftRelic(current, value, action === 'forge-reassemble'), () => {
           relicState.crafted = `${relicSpec(value).name} foi para o Relicário.`
         })
       }

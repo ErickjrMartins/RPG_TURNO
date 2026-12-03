@@ -7,6 +7,7 @@ import { materialSpec, stock } from '../content/relics'
 import { energyLeft, tierChallengeBlock, zoneUnlocked } from '../domain/campaign'
 import type { Profile } from '../domain/profile'
 import { safe } from './html'
+import { expeditionLootOdds, lootHistory } from './loot'
 
 export function missionsView(profile: Profile, challenge: boolean, size: number, error: string): string {
   const energy = energyLeft(profile.campaign, Date.now())
@@ -33,6 +34,7 @@ export function missionsView(profile: Profile, challenge: boolean, size: number,
           <h4>${spec.name}</h4><p>${spec.intro}</p>
           <p>Nota máxima: até ${spec.ratingRounds} rodadas, todos os aliados vivos e até 1 Corrosão.</p>
           <p>${current ? 'Primeira Purificação resgatada.' : 'Primeira Purificação: +3 Icor e 1 Núcleo de Maldição.'}</p>
+          ${expeditionLootOdds(profile, id, challenge)}
           <div class="detail-actions">
             <button class="small-button" data-action="expedition" data-value="${id}" ${open ? '' : 'disabled'}>${open ? 'Iniciar capítulo' : `Requer ${next}`}</button>
             <button class="small-button" data-action="sweep" data-value="${id}" ${current?.stars === 3 && energy ? '' : 'disabled'}>Varredura · 1 energia</button>
@@ -46,6 +48,7 @@ export function missionsView(profile: Profile, challenge: boolean, size: number,
       <div class="chapter-grid">${advancedTiers.map((tier) => {
         const blocked = tierChallengeBlock(profile, tier.id)
         return `<article class="chapter"><h3>${tier.label}</h3><p>Níveis ${tier.minLevel}–${tier.maxLevel} · +${balance.loot.tierResiduePerClear} ${materialSpec(tier.materialId).name}</p>
+          ${expeditionLootOdds(profile, tierChallengeZone, true, tier.id)}
           <div class="detail-actions"><button class="small-button" data-action="tier-expedition" data-value="${tier.id}" ${blocked ? 'disabled' : ''}>${blocked ?? 'Iniciar desafio'}</button></div>
         </article>`
       }).join('')}</div>
@@ -54,6 +57,7 @@ export function missionsView(profile: Profile, challenge: boolean, size: number,
       <section class="panel detail-panel">
         <div class="eyebrow">PROTÓTIPO LOCAL</div><h2>Ninhos de Calamidade</h2>
         <p>O herói lidera aliados controlados pelo jogo em uma equipe de 2 a 4 participantes. Cada posição tem seu próprio espólio. O núcleo anuncia quando um Abismo pode partir sua barreira.</p>
+        ${expeditionLootOdds(profile, 'nest', challenge)}
         <div class="detail-actions" aria-label="Tamanho da equipe">${[2, 3, 4].map((number) => `<button class="small-button" data-action="nest-size" data-value="${number}" aria-pressed="${size === number}">${number} participantes</button>`).join('')}</div>
         <button class="button primary" data-action="expedition" data-value="nest" ${zoneUnlocked(profile, 'nest') ? '' : 'disabled'}>${zoneUnlocked(profile, 'nest') ? `Entrar no ${zones.nest.name}` : `Requer ${zones.watch.name}`}</button>
       </section>
@@ -63,5 +67,6 @@ export function missionsView(profile: Profile, challenge: boolean, size: number,
         <div class="detail-actions">${(['pest', 'void'] as const).map((id) => `<button class="small-button" data-action="core" data-value="${id}" ${(bag.marks ?? 0) >= coreExchange && profile.campaign.zones.nest?.clears ? '' : 'disabled'}>${stock[`core-${id}`].name} · ${coreExchange} Marcas</button>`).join('')}</div>
       </section>
     </div>
+    ${lootHistory(profile)}
   </section>`
 }

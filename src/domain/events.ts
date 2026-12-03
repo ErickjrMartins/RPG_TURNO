@@ -2,7 +2,8 @@ import { balance } from '../content/balance'
 import { coutureCost, loginRewards, packs, rechargeGoals, seasonCost, spinCost, spinPity, spinRate, threadCost, type PackId } from '../content/events'
 import { appearance, type AppearanceId } from '../content/wardrobe'
 import type { Profile } from './profile'
-import { gainExperience } from './experience'
+import { gainExperience, levelFor } from './experience'
+import { appendLoot, loginLootTable, rollStock, stockAwards, stockFromAwards, type LootAward } from './loot'
 import { addStock } from './relicary'
 import { unlockAppearance } from './wardrobe'
 
@@ -55,12 +56,20 @@ export function currentEvents(events: Events, now: number): Events {
 export function claimLogin(profile: Profile, now: number): Profile {
   const events = currentEvents(profile.events, now)
   if (profile.pending || events.day === 0 || events.signIns.includes(events.day)) throw new Error('Recompensa de hoje já resgatada ou indisponível.')
-  return {
+  const table = loginLootTable()
+  const heroLevel = levelFor(profile.hero.xp)
+  const seed = (events.cycle * 8 + events.day) >>> 0
+  const rewards = [...stockAwards(loginRewards[events.day - 1]!, table.id),
+    ...rollStock([table], seed, 1, heroLevel)]
+  const xp = gainExperience(profile.hero.xp, balance.experience.rewards.dailyEvent)
+  const awards: LootAward[] = [...rewards]
+  if (xp > profile.hero.xp) awards.push({ kind: 'xp', amount: xp - profile.hero.xp, source: table.id })
+  return appendLoot({
     ...profile, events: { ...events, signIns: [...events.signIns, events.day] },
-    hero: { ...profile.hero, xp: gainExperience(profile.hero.xp, balance.experience.rewards.dailyEvent) },
-    relicary: addStock(profile.relicary, loginRewards[events.day - 1]!),
+    hero: { ...profile.hero, xp },
+    relicary: addStock(profile.relicary, stockFromAwards(rewards)),
     wardrobe: events.day === 7 ? unlockAppearance(profile.wardrobe, 'watch-aura') : profile.wardrobe,
-  }
+  }, { id: `login-${events.cycle}-${events.day}`, at: now, awards, protected: false, context: { seed, heroLevel } })
 }
 
 export function simulateRecharge(profile: Profile, pack: PackId, receipt: string, now: number): Profile {

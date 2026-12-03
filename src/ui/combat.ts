@@ -12,6 +12,7 @@ import { type Profile } from '../domain/profile'
 import { arenaCamera, arenaHeight, arenaWidth, pointFor } from '../game/layout'
 import { safe, sigil } from './html'
 import { rarityLabel } from './rarity'
+import { lootReceipt } from './loot'
 
 export interface BattleDisplay {
   battle: Battle
@@ -145,6 +146,7 @@ export function resultView(encounter: EncounterId, victory: boolean, profile: Pr
   const drill = encounter === 'drill'
   const discovered = victory ? boundCurseIds.find((id) => boundCurses[id].unlock === encounter) : undefined
   const last = victory && profile.campaign.last?.attempt === attemptId ? profile.campaign.last : null
+  const receipt = victory ? profile.loot?.history.find(({ id }) => id === `battle-${attemptId}`) : undefined
   const tier = tierId === undefined ? undefined : equipmentTier(tierId)
   return `
     <section class="view-width camp result">
@@ -158,8 +160,11 @@ export function resultView(encounter: EncounterId, victory: boolean, profile: Pr
           const material = (Object.keys(entry.rewards) as StockId[]).map((id) => `${entry.rewards[id]} ${materialSpec(id).name}`)
           const relic = entry.relic ? relicSpec(entry.relic) : null
           const gear = relic ? `<span>${relic.name} · T${relic.family ?? 1} · ${rarityLabel(entry.rarity ?? relic.rarity)}</span>` : ''
-          return `<li><b>${entry.seat === 1 ? 'Seu espólio' : `Aliado local ${entry.seat}`}</b><span>${material.join(' · ')}</span>${gear}</li>`
+          const enemyGear = entry.enemyGear?.map(({ item, rarity }) =>
+            `<span>${relicSpec(item).name} · ${rarityLabel(rarity)}</span>`).join('') ?? ''
+          return `<li><b>${entry.seat === 1 ? 'Seu espólio' : `Aliado local ${entry.seat}`}</b><span>${material.join(' · ')}</span>${gear}${enemyGear}</li>`
         }).join('')}</ul>` : ''}
+        ${receipt ? `<details class="loot-details"><summary>Registro da recompensa</summary>${lootReceipt(receipt)}</details>` : ''}
         ${discovered ? `<p><strong>${boundCurses[discovered].name}</strong> disponível para vínculo no Reino dos Céus.</p>` : ''}
         <div class="title-actions">
           <button class="button primary" data-action="${victory ? 'camp' : 'retry'}">${victory ? 'Seguir para Alvor' : 'Tentar novamente'} <span aria-hidden="true">→</span></button>
