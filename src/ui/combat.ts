@@ -2,9 +2,10 @@ import { balance } from '../content/balance'
 import { abyssSpecs, effectNames, encounters, items, type EncounterId, type Skill } from '../content/adventure'
 import { boundCurses, boundCurseIds } from '../content/bindings'
 import { regions, zone } from '../content/campaign'
+import { equipmentTier } from '../content/equipment-tiers'
 import { mageIcon } from '../content/mage'
 import { isZone } from '../domain/campaign'
-import { relicSpec, stock, type StockId } from '../content/relics'
+import { materialSpec, relicSpec, type StockId } from '../content/relics'
 import { classes } from '../content/classes'
 import { abyssRounds, areaTargets, availableTargets, initiative, juraCost, shieldOf, skillBlocked, skillUsesMacula, type Battle, type Unit } from '../domain/battle'
 import { type Profile } from '../domain/profile'
@@ -54,6 +55,7 @@ function unitLabel(unit: Unit, actionable: boolean, affected: boolean, aura: boo
 export function battleView(display: BattleDisplay) {
   const { battle, profile, selected, speed, skip, paused, saving, error, history, overcharge, opening, arriving, heroArriving } = display
   const location = encounters[battle.attempt.encounter]
+  const tier = battle.attempt.tier === undefined ? undefined : equipmentTier(battle.attempt.tier)
   const region = isZone(battle.attempt.encounter) ? zone(battle.attempt.encounter).region : 'fields'
   const canAct = battle.phase === 'player' && !paused && !saving && !arriving
   const selectedBlocked = skillBlocked(battle, selected)
@@ -78,7 +80,7 @@ export function battleView(display: BattleDisplay) {
   const heading = `
       <header class="battle-head">
         <div>
-          <div class="eyebrow"><span></span> ${regions[region]}</div>
+          <div class="eyebrow"><span></span> ${regions[region]}${tier ? ` · ${tier.label}` : ''}</div>
           <h1 id="battle-title">${location.name}</h1>
         </div>
         <div class="battle-tools">
@@ -138,23 +140,24 @@ export function battleView(display: BattleDisplay) {
   return { heading, arenaClass, arenaStyle, arena, body }
 }
 
-export function resultView(encounter: EncounterId, victory: boolean, profile: Profile, earned: { gold: number; xp: number }, attemptId: number): string {
+export function resultView(encounter: EncounterId, victory: boolean, profile: Profile, earned: { gold: number; xp: number }, attemptId: number, tierId?: number): string {
   const reward = encounters[encounter].reward
   const drill = encounter === 'drill'
   const discovered = victory ? boundCurseIds.find((id) => boundCurses[id].unlock === encounter) : undefined
   const last = victory && profile.campaign.last?.attempt === attemptId ? profile.campaign.last : null
+  const tier = tierId === undefined ? undefined : equipmentTier(tierId)
   return `
     <section class="view-width camp result">
       <div class="panel camp-panel result-panel">
         <div class="result-sigil">${sigil}</div>
-        <div class="eyebrow">${encounters[encounter].name}</div>
+        <div class="eyebrow">${encounters[encounter].name}${tier ? ` · ${tier.label}` : ''}</div>
         <h1>${victory ? 'Vitória' : 'Derrota'}</h1>
         <p>${drill ? 'Exercício concluído. O treinamento está disponível para repetir.' : victory ? `A passagem está livre, ${safe(profile.hero.name)}. Seu progresso foi salvo.` : 'Sua formação recuou. Reagrupe-se e tente o encontro novamente.'}</p>
         ${victory && !drill ? `<ul class="rewards"><li><strong>+${earned.xp.toLocaleString('pt-BR')}</strong> XP</li><li><strong>+${earned.gold}</strong> Créditos</li><li><strong>+${reward.supplies}</strong> Provisões</li>${reward.itemId ? `<li><strong>${items[reward.itemId].name}</strong></li>` : ''}</ul>` : ''}
         ${last ? `<p>${last.stars}/3 estrelas${last.first && last.zone !== 'nest' ? ' · Primeira Purificação' : ''}</p><ul class="expedition-loot">${last.spoils.map((entry) => {
-          const material = (Object.keys(entry.rewards) as StockId[]).map((id) => `${entry.rewards[id]} ${stock[id].name}`)
+          const material = (Object.keys(entry.rewards) as StockId[]).map((id) => `${entry.rewards[id]} ${materialSpec(id).name}`)
           const relic = entry.relic ? relicSpec(entry.relic) : null
-          const gear = relic ? `<span>${relic.name} · ${rarityLabel(entry.rarity ?? relic.rarity)}</span>` : ''
+          const gear = relic ? `<span>${relic.name} · T${relic.family ?? 1} · ${rarityLabel(entry.rarity ?? relic.rarity)}</span>` : ''
           return `<li><b>${entry.seat === 1 ? 'Seu espólio' : `Aliado local ${entry.seat}`}</b><span>${material.join(' · ')}</span>${gear}</li>`
         }).join('')}</ul>` : ''}
         ${discovered ? `<p><strong>${boundCurses[discovered].name}</strong> disponível para vínculo no Reino dos Céus.</p>` : ''}

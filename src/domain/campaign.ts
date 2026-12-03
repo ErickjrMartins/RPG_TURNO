@@ -1,10 +1,12 @@
 import { balance } from '../content/balance'
 import { bosses } from '../content/bosses'
 import { challengeBonus, coreExchange, dailyEnergy, sweepCost, zones, type ZoneId } from '../content/campaign'
+import { equipmentTier, tierChallengeZone } from '../content/equipment-tiers'
 import { isRarity, rarities, rarityRank, type Rarity } from '../content/rarities'
-import { relics, relicSpec, type RelicId, type StockId } from '../content/relics'
+import { recruitsRelics, relicSpec, type RelicId, type StockId } from '../content/relics'
 import type { Attempt, Profile } from './profile'
 import { addRelic, addStock, isRelicId, isStock } from './relicary'
+import { levelFor } from './experience'
 
 interface RecordOfZone { clears: number; stars: number }
 export interface Spoil {
@@ -71,12 +73,20 @@ export function zoneUnlocked(profile: Profile, zone: ZoneId): boolean {
   return prerequisite === 'gate' ? profile.completed.includes('gate') : !!profile.campaign.zones[prerequisite as ZoneId]?.clears
 }
 
+export function tierChallengeBlock(profile: Profile, id: number): string | undefined {
+  const tier = equipmentTier(id)
+  if (!tier || id === 1) return 'Tier de desafio indisponível.'
+  if (!zoneUnlocked(profile, tierChallengeZone)) return `Desbloqueie ${zones[tierChallengeZone].name}.`
+  if (levelFor(profile.hero.xp) < tier.minLevel) return `Requer nível ${tier.minLevel}.`
+  return undefined
+}
+
 function lootRoll(seed: number, seat: number): number {
   return ((Math.imul(seed ^ Math.imul(seat, 2630859367), 1664525) + 1013904223) >>> 0) / 0x100000000
 }
 
 const rarityDrops = balance.loot.repeatRarity
-const relicPool = Object.keys(relics) as RelicId[]
+const relicPool = Object.keys(recruitsRelics) as (keyof typeof recruitsRelics)[]
 
 function lootVariation(seed: number, seat: number, salt: number): number {
   let bits = seed ^ Math.imul(seat, salt)
@@ -85,7 +95,9 @@ function lootVariation(seed: number, seat: number, salt: number): number {
   return ((bits ^ (bits >>> 16)) >>> 0) / 0x100000000
 }
 
-function repeatRelicFor(zone: ZoneId, challenge: boolean, seat: number, roll: number): RelicId {
+function repeatRelicFor(zone: ZoneId, challenge: boolean, seat: number, roll: number, family?: number): RelicId {
+  const tier = family === undefined ? undefined : equipmentTier(family)
+  if (tier) return roll < 0.5 ? tier.weapon : tier.armor
   if (challenge && bosses[zone].level >= rarityDrops.fullPoolEnemyLevel) return relicPool[Math.floor(roll * relicPool.length)]!
   if (roll < rarityDrops.localRelicChance) return zones[zone].relic
   return seat % 2 ? 'ember-loop' : 'hollow-loop'
@@ -110,6 +122,8 @@ export function expeditionSpoils(attempt: Attempt, zone: ZoneId, first: boolean)
     const chance = Math.min(1, spec.rate + (attempt.challenge ? challengeBonus : 0))
     const roll = lootRoll(attempt.seed, seat)
     const rewards: Spoil['rewards'] = { ...spec.loot, marks: spec.marks * (attempt.challenge ? balance.loot.challengeMarksMultiplier : 1) }
+    const tier = attempt.tier === undefined ? undefined : equipmentTier(attempt.tier)
+    if (tier) rewards[tier.materialId] = balance.loot.tierResiduePerClear
     if (roll < chance) rewards[roll < chance * balance.loot.voidShare ? 'core-void' : 'core-pest'] = 1
     if (first && zone !== 'nest') {
       rewards.ichor = (rewards.ichor ?? 0) + balance.loot.firstClear.ichor
@@ -117,9 +131,9 @@ export function expeditionSpoils(attempt: Attempt, zone: ZoneId, first: boolean)
     }
     const challenge = !!attempt.challenge
     const relic = first ? spec.relic : roll < balance.loot.repeatRelicChance
-      ? repeatRelicFor(zone, challenge, seat, lootVariation(attempt.seed, seat, 0x19a6bb73)) : null
+      ? repeatRelicFor(zone, challenge, seat, lootVariation(attempt.seed, seat, 0x19a6bb73), tier?.id) : null
     if (!relic) return { seat, rewards, relic }
-    const rarity = first ? relicSpec(relic).rarity : repeatRarityFor(relic, bosses[zone].level, challenge, lootVariation(attempt.seed, seat, 0x6b0a4851))
+    const rarity = first ? relicSpec(relic).rarity : repeatRarityFor(relic, tier?.minLevel ?? bosses[zone].level, challenge, lootVariation(attempt.seed, seat, 0x6b0a4851))
     return { seat, rewards, relic, rarity }
   })
 }

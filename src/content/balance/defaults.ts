@@ -2,8 +2,8 @@ import type { BalanceConfig } from './schema'
 
 // Valores da campanha atual. Null reserva um campo para uma decisão de balanceamento.
 export const balanceDefaults = {
-  schemaVersion: 4,
-  revision: '4.0.0',
+  schemaVersion: 5,
+  revision: '5.0.0',
   experience: {
     hero: { baseXp: 100, exponent: 1.8, maxLevel: 100, xpThresholds: null },
     difference: { zeroAt: 8, penaltyPerLevel: 0.12, bonusAfter: 1, bonusPerLevel: 0.05, maxBonus: 0.25 },
@@ -36,7 +36,19 @@ export const balanceDefaults = {
     refinementBonuses: { hpPerRank: 2, powerPerRank: 1, ranksPerDefense: 2 },
     affinity: { minGrade: 2, perOathPin: 1 },
     flatScaling: { levelStep: 0.06, refineBase: 1.08, maxMultiplier: 4, maxItemLevel: 100 },
-    tierMultipliers: [1, 1.14, 1.46],
+    gradeMultipliers: [1, 1.14, 1.46],
+    tiers: [
+      { name: 'Recruta', minLevel: 1, maxLevel: 9, statBudget: 1, specialization: 'damageReduction' },
+      { name: 'Guardião', minLevel: 10, maxLevel: 19, statBudget: 1.45, specialization: 'damageReduction' },
+      { name: 'Profanado', minLevel: 20, maxLevel: 29, statBudget: 1.80, specialization: 'criticalChance' },
+      { name: 'Abissal', minLevel: 30, maxLevel: 39, statBudget: 2.20, specialization: 'speedBonus' },
+      { name: 'Ancestral', minLevel: 40, maxLevel: 49, statBudget: 2.60, specialization: 'damageReduction' },
+      { name: 'Imperial', minLevel: 50, maxLevel: 59, statBudget: 3.05, specialization: 'criticalChance' },
+      { name: 'Primordial', minLevel: 60, maxLevel: 69, statBudget: 3.45, specialization: 'speedBonus' },
+      { name: 'Celestial', minLevel: 70, maxLevel: 79, statBudget: 3.90, specialization: 'damageReduction' },
+      { name: 'Caótico', minLevel: 80, maxLevel: 89, statBudget: 4.35, specialization: 'criticalChance' },
+      { name: 'Divino', minLevel: 90, maxLevel: 100, statBudget: 4.80, specialization: 'speedBonus' },
+    ],
     rarities: {
       Comum: { multiplier: 1.00, color: '#b9bfc7', extraSockets: 0, attunement: false, resonance: false },
       Incomum: { multiplier: 1.15, color: '#87d894', extraSockets: 0, attunement: false, resonance: false },
@@ -78,7 +90,7 @@ export const balanceDefaults = {
     { id: 'forge-hollow-loop', outputId: 'hollow-loop', outputQuantity: 1, materials: { ash: 16, ichor: 4, 'glyph-void': 1 }, credits: 16, successChance: null },
     { id: 'forge-veil-rosary', outputId: 'veil-rosary', outputQuantity: 1, materials: { ash: 18, ichor: 5, 'curse-core': 1 }, credits: 22, successChance: null },
     { id: 'forge-abyss-heart', outputId: 'abyss-heart', outputQuantity: 1, materials: { ash: 22, ichor: 6, awakening: 2, 'curse-core': 1 }, credits: 28, successChance: null },
-  ] },
+  ], tierRecipes: { residue: 6, ash: 12, ichor: 3, baseCredits: 14, creditsPerTier: 4 } },
   loot: {
     zones: {
       watch: { rate: 0.15, marks: 2, materials: { ash: 9, ichor: 2, 'glyph-pest': 1, 'pin-life': 1, graft: 1 } },
@@ -94,6 +106,7 @@ export const balanceDefaults = {
     challengeMarksMultiplier: 2,
     voidShare: 0.24,
     repeatRelicChance: 0.32,
+    tierResiduePerClear: 2,
     repeatRarity: {
       normalWeights: { Comum: 6200, Incomum: 2700, Raro: 900, 'Épico': 200, 'Lendário': 0, 'Mítico': 0, Divino: 0 },
       challengeWeights: { Comum: 3300, Incomum: 3000, Raro: 2000, 'Épico': 1100, 'Lendário': 400, 'Mítico': 150, Divino: 50 },

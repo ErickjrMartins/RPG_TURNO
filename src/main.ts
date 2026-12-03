@@ -1,5 +1,7 @@
 import { balance } from './content/balance'
 import { isEquipmentRate } from './content/rarities'
+import { equipmentTier, tierChallengeZone } from './content/equipment-tiers'
+import { relicSpec } from './content/relics'
 import { Plaza } from './game/plaza'
 import { isBoundCurse } from './content/bindings'
 import { bindCurse } from './domain/bindings'
@@ -21,12 +23,13 @@ import { styleSlotsIds, type StyleSlot } from './content/wardrobe'
 import type { BuildingId } from './content/city'
 import { advanceBattle, playerAction, skillBlocked, startBattle, type Battle, type BattleEvent } from './domain/battle'
 import { exchangeCore, isZone, redeemEnergy, sweepZone } from './domain/campaign'
+import { craftRelic } from './domain/crafting'
 import { claimLogin, claimRecharge, earnAppearance, isPack, openSeason, simulateRecharge, spinAltar } from './domain/events'
 import { isAppearance, wearAppearance } from './domain/wardrobe'
 import { harvestFarm, improveBuilding, isBuildingId, updateCity } from './domain/city'
 import { equip, hire, levelFor, isTroop, moveRecruit, newProfile, settleAttempt, startAttempt, trainRecruit, type Profile } from './domain/profile'
 import { grantTestItem, setTestProgress } from './domain/test-admin'
-import { attuneRelic, chooseLineage, chooseMastery, dismantleRelics, gradeRelic, isGearSlot, isGlyph, isLineage, isPath, isPin, lockRelic, organizeRelics, refineRelic, removePin, setPin, toggleGlyph, trainMastery, transferRefinement, type Relicary } from './domain/relicary'
+import { attuneRelic, chooseLineage, chooseMastery, dismantleRelics, gradeRelic, isGearSlot, isGlyph, isLineage, isPath, isPin, isRelicId, lockRelic, organizeRelics, refineRelic, removePin, setPin, toggleGlyph, trainMastery, transferRefinement, type Relicary } from './domain/relicary'
 import { GameAudio, type Cue } from './game/audio'
 import type { ArenaScene } from './game/stage'
 import { SaveRepository } from './persistence/save'
@@ -62,7 +65,7 @@ root.innerHTML = `
     <div class="view-width player-hud-slot" data-player-hud hidden></div>
     <main id="view" aria-busy="true"><p class="loading">Carregando Reinos da Aurora…</p></main>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.10.0</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.11.0</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!
@@ -115,7 +118,7 @@ const plaza = new Plaza((state) => {
   if (screen === 'plaza' && profile && view.querySelector('.plaza-screen')) paintPlaza(view, profile, state, mapWalk.pose)
 })
 window.addEventListener('pagehide', () => plaza.leave())
-const relicState = { filter: 'Tudo' as RelicFilter, chosen: '', bulk: false }
+const relicState = { filter: 'Tudo' as RelicFilter, chosen: '', bulk: false, family: 1, crafted: '' }
 let relicFromSky = false
 let sky: SkyState = { position: skySpawn, step: false, showBindings: false }
 
@@ -243,7 +246,7 @@ function render(focusHeading = false, events: readonly BattleEvent[] = []): void
     bossHud.paint(view.querySelector<HTMLElement>('[data-boss-hud]')!, battle, events, !skip && !reducedMotion.matches, paused, speed)
     view.querySelector('[data-stage-slot]')?.append(stageHost)
   } else if (screen === 'result' && profile && battle) {
-    view.innerHTML = resultView(battle.attempt.encounter, battle.phase === 'victory', profile, earned, battle.attempt.id)
+    view.innerHTML = resultView(battle.attempt.encounter, battle.phase === 'victory', profile, earned, battle.attempt.id, battle.attempt.tier)
   } else if (screen === 'plaza' && profile) {
     view.innerHTML = plazaView()
     paintPlaza(view, profile, plaza.state, mapWalk.pose)
@@ -576,6 +579,23 @@ function relicAction(action: string, value: string | undefined): boolean {
       document.getElementById('relic-details')?.scrollIntoView({ block: 'start' })
       return true
     }
+    case 'forge-recipes':
+      document.getElementById('tier-forge-title')?.scrollIntoView({ block: 'start' })
+      return true
+    case 'forge-family': {
+      const tier = equipmentTier(Number(value))
+      if (tier) relicState.family = tier.id
+      relicState.crafted = ''
+      break
+    }
+    case 'forge-craft':
+      if (isRelicId(value)) {
+        relicState.crafted = ''
+        void campaign((current) => craftRelic(current, value), () => {
+          relicState.crafted = `${relicSpec(value).name} foi para o Relicário.`
+        })
+      }
+      return true
     case 'relic-organize': modifyRelicary(organizeRelics); return true
     case 'relic-dismantle': modifyRelicary(dismantleRelics, () => { relicState.bulk = false }); return true
     case 'relic-expand':
@@ -753,6 +773,7 @@ root.addEventListener('click', (event) => {
     case 'mage-slot': void campaign((current) => toggleMageSlot(current, mageNode)); return
     case 'mage-reset': void campaign(resetMageTree); return
     case 'missions': screen = 'missions'; break
+    case 'tier-missions': screen = 'missions'; break
     case 'wardrobe': {
       wardrobeSlot = styleSlotsIds.find((slot) => slot === value) ?? wardrobeSlot
       screen = 'wardrobe'
@@ -782,6 +803,7 @@ root.addEventListener('click', (event) => {
     case 'challenge': challenge = !challenge; break
     case 'nest-size': partySize = Number(value); break
     case 'expedition': if (isZone(value)) begin(value, { challenge, teamSize: partySize }); return
+    case 'tier-expedition': begin(tierChallengeZone, { challenge: true, tier: Number(value) }); return
     case 'sweep': if (isZone(value)) void campaign((current) => sweepZone(current, value, Date.now())); return
     case 'energy': void campaign((current) => redeemEnergy(current, Date.now())); return
     case 'core': if (isLineage(value)) void campaign((current) => exchangeCore(current, value)); return
@@ -813,6 +835,11 @@ root.addEventListener('click', (event) => {
   audio.play('select')
   const sameView = ['class', 'presentation', 'speed', 'skip', 'pause', 'building', 'jura', 'challenge', 'nest-size', 'style-slot', 'mage-node', 'sky-bonds'].includes(action)
   render(!sameView)
+  if (action === 'tier-missions') {
+    const heading = document.getElementById('tier-challenge-title')
+    heading?.setAttribute('tabindex', '-1')
+    heading?.focus()
+  }
   if (screen === 'sky' && sky.showBindings && (action === 'sky-bonds' || action === 'sky-vinculos')) {
     const heading = view.querySelector<HTMLElement>('#sky-bind-title')
     heading?.setAttribute('tabindex', '-1')

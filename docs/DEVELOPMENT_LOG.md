@@ -1,5 +1,12 @@
 # Registro de desenvolvimento
 
+## Tiers de equipamentos · 0.11.0
+
+- Base de trabalho no PR #33 já mesclado. As dez famílias vão de Recruta (1–9) a Divino (90–100). O BalanceConfig 5.0.0 valida faixas contínuas e separa orçamento de tier de grau de aprimoramento.
+- O Relicário exibe a família na bolsa, prévia e ficha. A Forja fabrica os modelos originais e as duas peças de cada família avançada, com cobrança atômica de estoque e créditos.
+- T2 a T10 usam desafios graduados da Torre das Cinzas. A vitória garante o resíduo da família e libera a chance de obter arma ou armadura nas repetições. O desafio padrão mantém seu saque de Recruta.
+- Os 108 testes cobrem configuração, faixa do chefe, concessão única, fabricação, ressonância, persistência e comparação entre equipamento refinado e o próximo tier. TypeScript, lint e build aprovados. O Chromium validou a campanha e o fluxo do desafio Guardião até a fabricação e o equipamento em 1440 px e 390 px, com o celular offline.
+
 ## Sete raridades · 0.10.0
 
 - As raridades ganharam multiplicadores de 1,00× a 3,00× e cores na bolsa, prévia, ficha e espólio. O cálculo da qualidade também considera nível, tier, refino, gemas e atributos percentuais.

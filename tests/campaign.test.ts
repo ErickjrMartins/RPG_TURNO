@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { abyssSpecs } from '../src/content/adventure'
 import { rarities } from '../src/content/rarities'
-import { relics } from '../src/content/relics'
+import { recruitsRelics } from '../src/content/relics'
 import { advanceBattle, availableTargets, playerAction, startBattle, type Battle } from '../src/domain/battle'
 import { energyLeft, exchangeCore, expeditionSpoils, sweepZone } from '../src/domain/campaign'
 import { newProfile, settleAttempt, startAttempt } from '../src/domain/profile'
@@ -19,7 +19,7 @@ it('sorteia raridade de forma reproduzível e libera todas as categorias no Desa
     if (drop?.relic) models.add(drop.relic)
   }
   expect(found).toEqual(new Set(rarities))
-  expect(models).toEqual(new Set(Object.keys(relics)))
+  expect(models).toEqual(new Set(Object.keys(recruitsRelics)))
   for (let seed = 0; seed < 1000; seed++) {
     const [drop] = expeditionSpoils({ id: 4, encounter: 'watch', seed }, 'watch', false)
     if (drop?.rarity) expect(['Comum', 'Incomum', 'Raro']).toContain(drop.rarity)

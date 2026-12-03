@@ -1,10 +1,11 @@
 import { balance } from '../content/balance'
 import { encounters, troops, type EncounterId, type TroopId } from '../content/adventure'
 import { classIds, classes, type ClassId, type Presentation } from '../content/classes'
+import { equipmentTier, tierChallengeZone } from '../content/equipment-tiers'
 
 import { goldLimit, isCity, newCity, updateCity, type City } from './city'
 import { maxBuildingLevel } from '../content/city'
-import { isCampaign, isZone, newCampaign, rewardExpedition, zoneUnlocked, type BattleScore, type Campaign } from './campaign'
+import { isCampaign, isZone, newCampaign, rewardExpedition, tierChallengeBlock, zoneUnlocked, type BattleScore, type Campaign } from './campaign'
 import { eventMission, isEvents, newEvents, type Events } from './events'
 import { isWardrobe, newWardrobe, styleBonuses, type Wardrobe } from './wardrobe'
 import { relicSpec } from '../content/relics'
@@ -33,6 +34,7 @@ export interface Attempt {
   encounter: EncounterId
   seed: number
   challenge?: true
+  tier?: number
   teamSize?: number
 }
 
@@ -154,6 +156,8 @@ function isAttempt(value: unknown): value is Attempt {
   return isRecord(value) && isCount(value.id) && value.id > 0 && isEncounter(value.encounter)
     && isCount(value.seed) && value.seed <= 0xffffffff
     && (value.challenge === undefined || (value.challenge === true && isZone(value.encounter)))
+    && (value.tier === undefined || (value.challenge === true && value.encounter === tierChallengeZone
+      && isCount(value.tier) && value.tier > 1 && !!equipmentTier(value.tier)))
     && (value.teamSize === undefined || (value.encounter === 'nest' && isCount(value.teamSize) && value.teamSize >= 2 && value.teamSize <= 4))
 }
 
@@ -230,18 +234,26 @@ export function decodeProfile(value: unknown): Profile | null {
   return null
 }
 
-export function startAttempt(profile: Profile, encounter: EncounterId, seed: number, options: { challenge?: boolean; teamSize?: number } = {}): Profile {
+export function startAttempt(profile: Profile, encounter: EncounterId, seed: number, options: { challenge?: boolean; teamSize?: number; tier?: number } = {}): Profile {
   if (profile.pending) {
-    if (profile.pending.encounter !== encounter) throw new Error('Conclua o encontro atual antes de abrir outro.')
+    if (profile.pending.encounter !== encounter || (options.tier !== undefined && options.tier !== profile.pending.tier)) {
+      throw new Error('Conclua o encontro atual antes de abrir outro.')
+    }
     return profile
   }
   if (isZone(encounter) && !zoneUnlocked(profile, encounter)) throw new Error('Conclua o encontro anterior.')
   if (profile.completed.includes(encounter)) throw new Error('Este encontro já foi concluído.')
   if (encounter !== 'ruins' && !profile.completed.includes('ruins')) throw new Error(`Conclua a operação na ${encounters.ruins.name} primeiro.`)
+  if (options.tier !== undefined) {
+    if (encounter !== tierChallengeZone || !options.challenge) throw new Error('Escolha um desafio de tier na Torre.')
+    const blocked = tierChallengeBlock(profile, options.tier)
+    if (blocked) throw new Error(blocked)
+  }
   return {
     ...profile,
     pending: { id: profile.nextAttempt, encounter, seed,
       ...(options.challenge && isZone(encounter) ? { challenge: true as const } : {}),
+      ...(options.tier !== undefined ? { tier: options.tier } : {}),
       ...(encounter === 'nest' ? { teamSize: Math.min(4, Math.max(2, Math.floor(options.teamSize ?? 2))) } : {}),
     },
     nextAttempt: profile.nextAttempt + 1,

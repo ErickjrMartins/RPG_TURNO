@@ -1,4 +1,4 @@
-import { stock, type StockId } from '../materials'
+import { baseStock, type BaseStockId } from '../base-materials'
 import { equipmentRates, isEquipmentRate, rarities, relicSetIds } from '../rarities'
 
 type Reader<Value> = (value: unknown, path: string) => Value
@@ -67,10 +67,10 @@ const probability = numberIn(0, 1)
 const multiplier = numberIn(Number.MIN_VALUE, Number.MAX_SAFE_INTEGER)
 const slug = textMatching(/^[a-z][a-z0-9-]{0,59}$/)
 
-type MaterialAmounts = Readonly<Partial<Record<StockId, number>>>
+type MaterialAmounts = Readonly<Partial<Record<BaseStockId, number>>>
 const materialAmounts: Reader<MaterialAmounts> = (value, path) =>
   Object.freeze(Object.fromEntries(Object.entries(record(value, path)).map(([id, amount]) => {
-    if (!Object.hasOwn(stock, id)) invalid(`${path}.${id}`, 'material desconhecido')
+    if (!Object.hasOwn(baseStock, id)) invalid(`${path}.${id}`, 'material desconhecido')
     return [id, positiveCount(amount, `${path}.${id}`)]
   })))
 
@@ -83,11 +83,13 @@ const growth = object({ hp: count, power: count, defense: count })
 const money = object({ gold: count, supplies: count })
 const baseAttributes = object({ hp: positiveCount, power: count, defense: count, speed: positiveCount })
 const equipmentRate = object({ levelStep: probability, refineStep: probability, itemCap: probability, totalCap: probability, powerWeight: nonNegative })
+const rateId = (value: unknown, path: string) => isEquipmentRate(value) ? value : invalid(path, 'atributo percentual desconhecido')
+const familyName = textMatching(/^[\p{L}][\p{L}\d -]{0,39}$/u)
 const boolean: Reader<boolean> = (value, path) => typeof value === 'boolean' ? value : invalid(path, 'esperava um booleano')
 
 const configReader = object({
-  schemaVersion: (value: unknown, path: string): 4 => {
-    if (value !== 4) invalid(path, 'schema incompatível')
+  schemaVersion: (value: unknown, path: string): 5 => {
+    if (value !== 5) invalid(path, 'schema incompatível')
     return value
   },
   revision: textMatching(/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/),
@@ -121,7 +123,11 @@ const configReader = object({
     refinementBonuses: object({ hpPerRank: count, powerPerRank: count, ranksPerDefense: positiveCount }),
     affinity: object({ minGrade: positiveCount, perOathPin: count }),
     flatScaling: object({ levelStep: probability, refineBase: numberIn(1, 1.5), maxMultiplier: numberIn(1, 10), maxItemLevel: numberIn(1, 9999, true) }),
-    tierMultipliers: list(numberIn(1, 10)),
+    gradeMultipliers: list(numberIn(1, 10)),
+    tiers: list(object({
+      name: familyName, minLevel: positiveCount, maxLevel: positiveCount, statBudget: numberIn(1, 100),
+      specialization: rateId,
+    })),
     rarities: table(rarities, object({
       multiplier: numberIn(1, 10), color: textMatching(/^#[0-9a-fA-F]{6}$/), extraSockets: numberIn(0, 6, true),
       attunement: boolean, resonance: boolean,
@@ -130,7 +136,7 @@ const configReader = object({
     percentScaling: table(equipmentRates, equipmentRate),
     attunementBonuses: table(equipmentRates, probability),
     setBonuses: table(relicSetIds, object({
-      rate: (value: unknown, path: string) => isEquipmentRate(value) ? value : invalid(path, 'atributo percentual desconhecido'),
+      rate: rateId,
       amount: probability,
     })),
   }),
@@ -145,6 +151,7 @@ const configReader = object({
   }),
   crafting: object({
     recipes: nullable(list(object({ id: slug, outputId: slug, outputQuantity: positiveCount, materials: materialAmounts, credits: count, successChance: nullable(probability) }))),
+    tierRecipes: object({ residue: positiveCount, ash: count, ichor: count, baseCredits: count, creditsPerTier: count }),
   }),
   loot: object({
     zones: table(zones, object({ rate: probability, marks: count, materials: materialAmounts })),
@@ -152,6 +159,7 @@ const configReader = object({
     challengeMarksMultiplier: positiveCount,
     voidShare: probability,
     repeatRelicChance: probability,
+    tierResiduePerClear: positiveCount,
     repeatRarity: object({
       normalWeights: table(rarities, count), challengeWeights: table(rarities, count), minEnemyLevel: table(rarities, positiveCount),
       localRelicChance: probability, fullPoolEnemyLevel: positiveCount,
@@ -237,9 +245,17 @@ export function parseBalanceConfig(value: unknown): BalanceConfig {
     || Object.values(equipment.setBonuses).some(({ rate, amount }) => amount > equipment.percentScaling[rate].totalCap)) {
     invalid('equipment', 'bônus de sintonia ou conjunto acima dos tetos')
   }
-  if (equipment.tierMultipliers.length !== grade.max - grade.min + 1
-      || equipment.tierMultipliers.some((value, index) => index > 0 && value < equipment.tierMultipliers[index - 1]!)) {
-    invalid('equipment.tierMultipliers', 'os multiplicadores devem cobrir todos os graus e ser crescentes')
+  if (equipment.gradeMultipliers.length !== grade.max - grade.min + 1
+      || equipment.gradeMultipliers.some((value, index) => index > 0 && value < equipment.gradeMultipliers[index - 1]!)) {
+    invalid('equipment.gradeMultipliers', 'os multiplicadores devem cobrir todos os graus e ser crescentes')
+  }
+  const tiers = equipment.tiers
+  if (tiers.some((tier, index) => {
+    const previous = tiers[index - 1]
+    return tier.minLevel !== (previous ? previous.maxLevel + 1 : 1) || tier.maxLevel < tier.minLevel
+      || tier.maxLevel > equipment.flatScaling.maxItemLevel || !!previous && tier.statBudget <= previous.statBudget
+  })) {
+    invalid('equipment.tiers', 'as faixas devem ser contínuas desde o nível 1 e seu orçamento deve crescer')
   }
   if (Object.values(equipment.acquisitionLevels).some((level) => level > equipment.flatScaling.maxItemLevel)) {
     invalid('equipment.acquisitionLevels', 'a origem supera o nível máximo da peça')

@@ -2,8 +2,9 @@ import { balance } from '../content/balance'
 import { encounters } from '../content/adventure'
 import { baseName } from '../content/city'
 import { coreExchange, dailyEnergy, regions, zones, zonesIds, type Region } from '../content/campaign'
-import { stock } from '../content/relics'
-import { energyLeft, zoneUnlocked } from '../domain/campaign'
+import { advancedTiers, tierChallengeZone } from '../content/equipment-tiers'
+import { materialSpec, stock } from '../content/relics'
+import { energyLeft, tierChallengeBlock, zoneUnlocked } from '../domain/campaign'
 import type { Profile } from '../domain/profile'
 import { safe } from './html'
 
@@ -38,6 +39,16 @@ export function missionsView(profile: Profile, challenge: boolean, size: number,
           </div>
         </article>`
       }).join('')}</div></div>`).join('')}
+    </section>
+    <section class="panel detail-panel" aria-labelledby="tier-challenge-title">
+      <h2 id="tier-challenge-title">Desafios da ${zones[tierChallengeZone].name}</h2>
+      <p>Ganhe resíduos para a Forja ao vencer. Depois da primeira purificação da Torre, também podem cair peças do tier escolhido.</p>
+      <div class="chapter-grid">${advancedTiers.map((tier) => {
+        const blocked = tierChallengeBlock(profile, tier.id)
+        return `<article class="chapter"><h3>${tier.label}</h3><p>Níveis ${tier.minLevel}–${tier.maxLevel} · +${balance.loot.tierResiduePerClear} ${materialSpec(tier.materialId).name}</p>
+          <div class="detail-actions"><button class="small-button" data-action="tier-expedition" data-value="${tier.id}" ${blocked ? 'disabled' : ''}>${blocked ?? 'Iniciar desafio'}</button></div>
+        </article>`
+      }).join('')}</div>
     </section>
     <div class="base-tools">
       <section class="panel detail-panel">
