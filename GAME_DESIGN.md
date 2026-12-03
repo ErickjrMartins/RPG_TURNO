@@ -120,7 +120,7 @@ A paleta acompanha a invocação do reforço do Custódio e a quebra da barreira
 
 ### Inventário e equipamentos
 
-O Relicário tem seis slots de herói: arma, manto, rosário, dois anéis e talismã. Algumas relíquias podem equipar as tropas. Na grade, passar o mouse ou focar com o teclado abre uma prévia. Um clique ou toque seleciona os detalhes, onde há botões para escolher o slot. Dois cliques em uma relíquia equipam no primeiro slot compatível livre, ou no primeiro compatível quando todos estão ocupados. O equipamento atualiza atributos e aparece na comparação com ganhos e perdas. A grade começa com 48 posições, seis colunas no desktop, filtros e materiais em pilhas de até 999. Excedentes entram em reserva. É possível organizar, expandir com ouro e confirmar o desmonte de peças comuns ou incomuns elegíveis. Peças equipadas, bloqueadas ou raras ficam protegidas.
+O Relicário tem oito slots de herói: arma, manto, rosário, dois anéis, talismã, luvas e botas. Algumas relíquias podem equipar as tropas. Na grade, passar o mouse ou focar com o teclado abre uma prévia. Um clique ou toque seleciona os detalhes, onde há botões para escolher o slot. Dois cliques em uma relíquia equipam no primeiro slot compatível livre, ou no primeiro compatível quando todos estão ocupados. O equipamento atualiza atributos e aparece na comparação com ganhos e perdas. A grade começa com 48 posições, seis colunas no desktop, filtros e materiais em pilhas de até 999. Excedentes entram em reserva. É possível organizar, expandir com ouro e confirmar o desmonte de peças comuns ou incomuns elegíveis. Peças equipadas, bloqueadas ou raras ficam protegidas.
 
 As novas relíquias salvam a chave da instância, nível requerido e origem. Os atributos planos usam a base da peça multiplicada pelo orçamento do tier e por um fator de qualidade limitado a 4×. O fator combina nível dentro da faixa, raridade e grau. Cada novo fortalecimento multiplica por 1,08 os atributos planos aprimoráveis, antes do refino por atributo e dos Pregos de Selamento. Peças já fortalecidas continuam a partir dos atributos do grau de fortalecimento registrado no save. A ficha exibe classes, slots, conjunto, vinculação, venda de referência e receita. Os modelos com vinculação atrelam a peça ao primeiro portador.
 
@@ -128,7 +128,21 @@ Chance crítica, redução de dano e velocidade da formação progridem linearme
 
 O Relicário usa sete raridades, em ordem crescente. Comum é cinza (1,00×), Incomum é verde (1,15×), Raro é azul (1,35×), Épico é roxo (1,65×), Lendário é laranja (2,00×), Mítico é vermelho (2,50×) e Divino é dourado (3,00×). O multiplicador se aplica aos atributos planos das edições com escalamento. A ficha continua comparando os bônus da peça com os do equipamento atual.
 
-Raro e Épico ganham um encaixe extra. Lendário e Mítico ganham dois e Divino ganha três. A partir de Épico, o jogador pode escolher e trocar uma sintonia de crítico, redução de dano ou velocidade no Relicário. Dois modelos diferentes do mesmo conjunto, com pelo menos uma peça Lendária ou superior, ativam a ressonância do conjunto. Sintonia e ressonância respeitam os tetos de atributos.
+Raro e Épico ganham um encaixe extra. Lendário e Mítico ganham dois e Divino ganha três. A partir de Épico, o jogador pode escolher e trocar uma sintonia de crítico, redução de dano ou velocidade no Relicário. Dois modelos diferentes do mesmo conjunto original, com pelo menos uma peça Lendária ou superior e ambos sem sigilo aplicado, ativam a ressonância do conjunto. Sintonia e ressonância respeitam os tetos de atributos.
+
+Com **Sigilo de conjunto**, o jogador escolhe um estilo por peça na base após a primeira missão. Aplicar, trocar ou restaurar o conjunto original é gratuito. Cada peça equipada e elegível conta no sigilo escolhido. Cada sigilo acumula bônus de atributos com duas e quatro peças, um efeito de combate com seis e uma passiva exclusiva com oito. Misturas como 4+4, 6+2 e 2+2+2+2 combinam benefícios dentro de uma mesma classe.
+
+| Sigilo | Estilo | Efeito com 6 | Passiva com 8 |
+|---|---|---|---|
+| Ruptura Rubra | Ofensivo | Dano em habilidades com custo | Dano contra alvos com até 35% de Vida |
+| Vigília de Ferro | Defensivo | Escudo ao entrar em combate | Redução de dano com até 40% de Vida |
+| Olho do Predador | Crítico | Críticos mais fortes | Crítico recupera recurso uma vez por ação |
+| Círculo Profano | Mágico | Marca, Fraqueza e Queimadura mais longas | Dano direto durante a Jura |
+| Pacto da Guarda | Suporte | Curas e escudos mais fortes | Cura periódica em outro aliado ferido |
+| Passo do Véu | Velocidade | Recurso inicial extra | Recurso extra a cada nova rodada |
+| Limiar Duplo | Híbrido | Escudo e recurso iniciais | Dano em habilidades gratuitas |
+
+Luvas e botas podem ser forjadas desde Recruta. As famílias avançadas também oferecem versões dos acessórios para todos os slots. Os bônus de combate são determinados ao iniciar a tentativa com o equipamento atual do herói e respeitam os tetos existentes. O Índice de Calamidade incorpora os atributos permanentes de duas e quatro peças.
 
 A primeira conclusão de cada expedição entrega a relíquia de raridade base. Em novas purificações, a semente da tentativa resolve o drop do chefe, depois a raridade e o modelo. A distribuição condicional completa vai de 45% Comum a 0,05% Divino. O nível do inimigo, o do herói e a dificuldade controlam a disponibilidade. A tabela redistribui proporcionalmente o peso entre as raridades elegíveis. O desafio padrão da Torre das Cinzas dá acesso a todos os modelos de Recruta conforme a raridade sorteada.
 

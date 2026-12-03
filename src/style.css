@@ -640,6 +640,11 @@ img { max-width: 100%; }
 .comparison { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin: 8px 0; }
 .comparison > div { border: 1px solid var(--line); padding: 8px; display: grid; gap: 3px; }
 .comparison small, .comparison span { color: var(--muted); font-size: 12px; }
+.set-panel { margin-top: 10px; }
+.set-panel summary { overflow-wrap: anywhere; }
+.set-milestones { list-style: none; padding: 0; }
+.set-milestones li { padding: 7px 0; border-top: 1px solid var(--line); }
+.set-milestones small { display: block; color: var(--muted); }
 .strengthening-panel { border: 1px solid var(--line); padding: 12px; margin: 8px 0; }
 .strengthening-costs { margin-top: 12px; }
 .strengthening-costs summary { cursor: pointer; }

@@ -3,6 +3,7 @@ import { equipmentRates, isEquipmentRate, isRarity, rarities, relicSetIds } from
 import { monsterIds } from '../monsters'
 import { lootCategory } from '../loot'
 import { materialFamilyIds, materialRegions, materialSources } from '../material-families'
+import { equipmentSetEffectLimits, equipmentSetIds, equipmentSetStats, type SetEffectId } from '../equipment-sets'
 
 type Reader<Value> = (value: unknown, path: string) => Value
 type Shape = Record<string, Reader<unknown>>
@@ -102,10 +103,19 @@ const lootRows = list(object({
 const gearTable = object({ chance: probability, maxRarity: rarity })
 const enemyIds = ['crawler', 'wisp', ...monsterIds] as const
 const preservedUpgrades = object({ strengthening: boolean, grade: boolean, gems: boolean, polishedAttribute: boolean, enchantment: boolean, attunement: boolean })
+const setStat = object({
+  stat: (value, path) => equipmentSetStats.find((stat) => stat === value) ?? invalid(path, 'atributo de conjunto desconhecido'),
+  amount: numberIn(Number.MIN_VALUE, 30),
+})
+const setEffect = object({
+  effect: (value, path) => typeof value === 'string' && Object.hasOwn(equipmentSetEffectLimits, value)
+    ? value as SetEffectId : invalid(path, 'efeito de conjunto desconhecido'),
+  amount: numberIn(Number.MIN_VALUE, 20),
+})
 
 const configReader = object({
-  schemaVersion: (value: unknown, path: string): 11 => {
-    if (value !== 11) invalid(path, 'schema incompatível')
+  schemaVersion: (value: unknown, path: string): 12 => {
+    if (value !== 12) invalid(path, 'schema incompatível')
     return value
   },
   revision: textMatching(/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/),
@@ -155,6 +165,12 @@ const configReader = object({
       rate: rateId,
       amount: probability,
     })),
+    collections: object({
+      flatPerLevel: numberIn(0, 0.05), shieldRounds: numberIn(1, 3, true),
+      executeAt: numberIn(0.1, 0.5), guardAt: numberIn(0.1, 0.5),
+      recruitsArmor: object({ ash: positiveCount, ichor: positiveCount, credits: positiveCount }),
+      sets: table(equipmentSetIds, object({ two: list(setStat), four: list(setStat), six: list(setEffect), eight: list(setEffect) })),
+    }),
   }),
   enhancement: object({
     refine: object({
@@ -304,6 +320,20 @@ export function parseBalanceConfig(value: unknown): BalanceConfig {
   const equipment = config.equipment
   const { enchant, ascend, refine, evolution, transfer } = config.enhancement
   const goldLimit = Math.max(...config.economy.city.goldLimits)
+  if (equipment.collections.recruitsArmor.credits > goldLimit) invalid('equipment.collections.recruitsArmor', 'custo acima da tesouraria')
+  for (const [id, milestones] of Object.entries(equipment.collections.sets)) {
+    for (const stats of [milestones.two, milestones.four]) {
+      if (new Set(stats.map(({ stat }) => stat)).size !== stats.length || stats.some(({ stat, amount }) =>
+        isEquipmentRate(stat) ? amount > equipment.percentScaling[stat].totalCap : !Number.isSafeInteger(amount))) {
+        invalid(`equipment.collections.sets.${id}`, 'atributo duplicado ou acima do limite')
+      }
+    }
+    const effects = [...milestones.six, ...milestones.eight]
+    if (new Set(effects.map(({ effect }) => effect)).size !== effects.length || effects.some(({ effect, amount }) =>
+      amount > equipmentSetEffectLimits[effect] || (equipmentSetEffectLimits[effect] >= 1 && !Number.isSafeInteger(amount)))) {
+      invalid(`equipment.collections.sets.${id}`, 'efeito duplicado ou fora dos limites')
+    }
+  }
   if (evolution.firstTier >= equipment.tiers.length || evolution.minGrade < grade.min || evolution.minGrade > grade.max
     || evolution.minStrengthening > refine.maxRank || evolution.baseCredits + evolution.creditsPerTier * (equipment.tiers.length - 1) > goldLimit) {
     invalid('enhancement.evolution', 'tier, requisitos ou custo fora dos limites')

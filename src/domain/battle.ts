@@ -8,11 +8,12 @@ import { boundCurses, isBoundCurse, type BoundCurseId } from '../content/binding
 import { bindingAttributes, bindingRank } from './bindings'
 import type { Attributes, ClassId } from '../content/classes'
 import type { EquipmentRates } from '../content/relics'
+import type { SetCombatEffects } from '../content/equipment-sets'
 import { configuredMageSpell, isMageSpell, mageBonuses } from './mage'
 import { isZone } from './campaign'
 import { styleBonuses } from './wardrobe'
-import { glyphFamily, type Mastery } from './relicary'
-import { attributesFor, levelFor, recruitAttributes, type Attempt, type Profile } from './profile'
+import { equipmentSetEffects, glyphFamily, type Mastery } from './relicary'
+import { attributesFor, heroGearWearer, levelFor, recruitAttributes, type Attempt, type Profile } from './profile'
 
 export type Team = 'allies' | 'enemies'
 export type Phase = 'player' | 'resolution' | 'victory' | 'defeat'
@@ -73,6 +74,7 @@ export interface Battle {
   magePulse: number
   mageHealing: number
   sealed: boolean
+  setEffects?: SetCombatEffects
 }
 
 export interface BattleEvent {
@@ -100,6 +102,7 @@ const {
 const basicNpcSkill: Skill = {
   id: 'npc-attack', name: 'Ataque', icon: '', description: '', cost: 0, cooldown: 0, target: 'front', damage: 1,
 }
+const setRules = balance.equipment.collections
 
 function unit(id: string, name: string, art: Art, team: Team, slot: number, attributes: Attributes & { precision?: number; resistance?: number }): Unit {
   return { id, name, art, team, slot, ...attributes, maxHp: attributes.hp, precision: attributes.precision ?? 0, resistance: attributes.resistance ?? 0, effects: [] }
@@ -112,6 +115,10 @@ export function startBattle(profile: Profile): Battle {
   const heroLevel = levelFor(profile.hero.xp)
   const challengeLevels = challengeLevelBonus(attempt, heroLevel)
   const hero = unit('hero', profile.hero.name, 'hero', 'allies', 1, heroStats)
+  const setEffects = equipmentSetEffects(profile.relicary, heroGearWearer(profile.hero))
+  if (setEffects.openingShield) {
+    hero.effects.push({ kind: 'shield', strength: Math.max(1, Math.round(hero.maxHp * setEffects.openingShield)), rounds: setRules.shieldRounds })
+  }
   const units = [hero]
   if (attempt.encounter === 'ruins') {
     units.push(
@@ -172,7 +179,8 @@ export function startBattle(profile: Profile): Battle {
     phase: 'player',
     round: 1,
     units,
-    energy: (glyph === 'pest' ? resources.pestGlyphEnergy : resources.energyInitial) + styleBonuses(profile.wardrobe).energy + arcana.focus,
+    energy: Math.min(resources.energyCap, (glyph === 'pest' ? resources.pestGlyphEnergy : resources.energyInitial)
+      + styleBonuses(profile.wardrobe).energy + arcana.focus + (setEffects.openingEnergy ?? 0)),
     cooldowns: {},
     skills: jurasUnlocked ? [...readySkills, abyss] : baseSkills.filter((skill) => skill.id !== 'chorus'),
     seed: attempt.seed,
@@ -191,6 +199,7 @@ export function startBattle(profile: Profile): Battle {
     magePulse: arcana.pulse,
     mageHealing: 1 + arcana.healing,
     sealed: false,
+    setEffects,
   }
 }
 
@@ -272,7 +281,8 @@ function damage(state: Battle, target: Unit, amount: number, source: string, eve
   }
   const bastion = state.abyss?.classId === 'warrior' && target.team === 'allies'
     ? 1 - (state.abyss.rank === 2 ? abyssConfig.bastionDamageRankTwo : abyssConfig.bastionDamage) : 0
-  const reduction = Math.min(damageConfig.maxDamageReduction, bastion + (target.damageReduction ?? 0))
+  const guard = target.id === 'hero' && target.hp <= target.maxHp * setRules.guardAt ? state.setEffects?.criticalGuard ?? 0 : 0
+  const reduction = Math.min(damageConfig.maxDamageReduction, bastion + (target.damageReduction ?? 0) + guard)
   if (reduction > 0) {
     amount = Math.max(damageConfig.minimum, Math.round(amount * (1 - reduction)))
   }
@@ -294,11 +304,14 @@ function heal(target: Unit, potency: number, actor: string, events: BattleEvent[
   events.push({ kind: 'heal', actor, target: target.id, amount, text: `${target.name} recuperou ${amount} de vida.` })
 }
 
-function applySkill(state: Battle, actor: Unit, targets: Unit[], skill: Skill, events: BattleEvent[], powerUp = 1): void {
+function applySkill(state: Battle, actor: Unit, targets: Unit[], skill: Skill, events: BattleEvent[], powerUp = 1, overcharge = false): void {
   const visual = skill.visual ?? (skill.heal ? 'heal' : actor.art === 'bowman' ? 'arrow' : 'slash')
   events.push({ kind: 'action', actor: actor.id, target: targets[0]?.id, targets: targets.map((entry) => entry.id), visual, spell: skill.id,
     ability: actor.boss && skill.name !== basicNpcSkill.name ? skill.name : undefined, text: `${actor.name} usou ${skill.name}.` })
-  const healingPower = powerUp * (actor.id === 'hero' ? state.mageHealing : 1)
+  const sets = actor.id === 'hero' ? state.setEffects : undefined
+  const supportPower = 1 + (sets?.supportPower ?? 0)
+  const healingPower = powerUp * (actor.id === 'hero' ? state.mageHealing * supportPower : 1)
+  let earnedCriticalEnergy = false
   for (const target of targets) {
     if (skill.damage) {
       const hunter = state.abyss?.classId === 'archer' && state.abyss.target === target.id && actor.team === 'allies'
@@ -307,23 +320,38 @@ function applySkill(state: Battle, actor: Unit, targets: Unit[], skill: Skill, e
       const roll = random(state)
       const critical = roll < Math.min(criticalConfig.maxChance, criticalConfig.baseChance + actor.precision / criticalConfig.precisionDivisor + (actor.criticalChance ?? 0))
       const challenge = state.attempt.challenge && actor.team === 'enemies' ? balance.enemies.challengeDamageMultiplier : 1
-      const rollFactor = critical ? criticalConfig.multiplier : damageConfig.ordinaryBase + roll * damageConfig.ordinarySpread
+      const rollFactor = critical ? criticalConfig.multiplier * (1 + (sets?.criticalDamage ?? 0)) : damageConfig.ordinaryBase + roll * damageConfig.ordinarySpread
       const power = actor.power * skill.damage * powerUp * challenge * (1 - weak) * rollFactor
       const inCircle = actor.id === 'hero' && state.abyss?.classId === 'mage' && (target.slot >= 3) === state.abyss.rear
-      const amount = Math.max(damageConfig.minimum, Math.round((power - target.defense * damageConfig.defenseFactor) * (1 + mark) * (inCircle ? abyssConfig.circleDamage : 1)))
+      const attackBonus = (skill.cost ? sets?.paidDamage ?? 0 : sets?.basicDamage ?? 0)
+        + (overcharge ? sets?.oathDamage ?? 0 : 0)
+        + (target.hp <= target.maxHp * setRules.executeAt ? sets?.executeDamage ?? 0 : 0)
+      const amount = Math.max(damageConfig.minimum,
+        Math.round((power - target.defense * damageConfig.defenseFactor) * (1 + mark) * (inCircle ? abyssConfig.circleDamage : 1) * (1 + attackBonus)))
+      const before = sets?.criticalEnergy && critical ? target.hp + shieldOf(target) : 0
       damage(state, target, amount, actor.id, events)
-      if (critical) events.push({ kind: 'effect', target: target.id, text: 'Acerto crítico!' })
+      if (critical) {
+        if (before > target.hp + shieldOf(target)) earnedCriticalEnergy = true
+        events.push({ kind: 'effect', target: target.id, text: 'Acerto crítico!' })
+      }
     }
     if (skill.heal || skill.healPercent) heal(target, ((skill.heal ?? 0) + (skill.healPercent ?? 0) * target.maxHp) * healingPower, actor.id, events)
     if (skill.effect && target.hp > 0) {
       const effect = skill.effect
       const friendly = effect.kind === 'shield' || effect.kind === 'mending'
-      const scaled = effect.strength * (effect.kind === 'mending' ? healingPower : powerUp)
+      const scaled = effect.strength * (effect.kind === 'mending' ? healingPower : effect.kind === 'shield' ? powerUp * supportPower : powerUp)
       const strength = effect.kind === 'shield' || effect.kind === 'burning' ? Math.round(scaled) : scaled
       const rounds = friendly ? effect.rounds : Math.max(effectConfig.minimumEnemyRounds, effect.rounds - Math.floor(target.resistance / effectConfig.resistancePerRound))
-        + (state.glyph === 'void' && actor.id === 'hero' ? effectConfig.voidGlyphRounds : 0)
+        + (state.glyph === 'void' && actor.id === 'hero' ? effectConfig.voidGlyphRounds : 0) + (sets?.debuffRounds ?? 0)
       target.effects = [...target.effects.filter((entry) => entry.kind !== effect.kind), { kind: effect.kind, strength, rounds }]
       events.push({ kind: 'effect', target: target.id, text: `${target.name} recebeu ${effectNames[effect.kind]}.` })
+    }
+  }
+  if (earnedCriticalEnergy && sets?.criticalEnergy) {
+    const gained = Math.min(sets.criticalEnergy, resources.energyCap - state.energy)
+    if (gained > 0) {
+      state.energy += gained
+      events.push({ kind: 'effect', target: actor.id, text: `O acerto crítico recuperou ${gained} de recurso.` })
     }
   }
 }
@@ -436,7 +464,7 @@ export function playerAction(previous: Battle, skillId: string, targetId: string
     const chosenPath = overcharge ? 'oath' : 'safe'
     const branch = Number(mastery?.[5] === chosenPath) + Number(mastery?.[10] === chosenPath)
     const potency = 1 + (overcharge ? oath.potencyBonus : 0) + ((mastery?.level ?? 1) - 1) * masteryConfig.potencyPerRank + branch * masteryConfig.potencyPerMilestone
-    applySkill(state, actor, targets, skill, events, potency)
+    applySkill(state, actor, targets, skill, events, potency, overcharge)
   }
   checkOutcome(state, events)
   state.queue = initiative(state).map((entry) => entry.id)
@@ -534,8 +562,14 @@ export function advanceBattle(previous: Battle): Transition {
   }
   checkOutcome(state, events)
   if (state.phase === 'resolution') {
+    const allyHeal = state.setEffects?.allyHeal
+    if (allyHeal) {
+      const wounded = state.units.filter((unit) => unit.team === 'allies' && unit.id !== 'hero' && unit.hp > 0 && unit.hp < unit.maxHp)
+        .sort((first, second) => first.hp / first.maxHp - second.hp / second.maxHp || first.slot - second.slot)[0]
+      if (wounded) heal(wounded, Math.max(1, wounded.maxHp * allyHeal), hero.id, events)
+    }
     state.round++
-    state.energy = Math.min(resources.energyCap, state.energy + resources.energyPerRound)
+    state.energy = Math.min(resources.energyCap, state.energy + resources.energyPerRound + (state.setEffects?.roundEnergy ?? 0))
     for (const key of Object.keys(state.cooldowns)) state.cooldowns[key] = Math.max(0, (state.cooldowns[key] ?? 0) - 1)
     state.phase = 'player'
     events.push({ kind: 'round', text: `Rodada ${state.round}. Escolha sua habilidade.` })

@@ -34,7 +34,11 @@ type EquipmentRecipe = Omit<NonNullable<typeof balance.crafting.recipes>[number]
 
 export function equipmentRecipe(id: Relic['id']): EquipmentRecipe | undefined {
   const tier = equipmentTier(relicSpec(id).family ?? 1)!
-  if (tier.id === 1) return recipes.get(id)
+  if (tier.id === 1) {
+    if (!relicSpec(id).family) return recipes.get(id)
+    const { ash, ichor, credits } = equipment.collections.recruitsArmor
+    return { id: `forge-${id}`, outputId: id, outputQuantity: 1, materials: { ash, ichor }, credits, successChance: null }
+  }
   const { residue, ash, ichor, baseCredits, creditsPerTier } = balance.crafting.tierRecipes
   return {
     id: `forge-${id}`, outputId: id, outputQuantity: 1,

@@ -1,5 +1,12 @@
 # Registro de desenvolvimento
 
+## Conjuntos de equipamentos · 0.18.0
+
+- Base no PR #40 mesclado. O BalanceConfig 12.0.0 define sete sigilos, bônus cumulativos de 2/4/6/8 e efeitos com limites explícitos. O Relicário mostra os patamares ativos e as peças restantes.
+- Dois novos slots e suas receitas tornam possível chegar a oito peças desde o T1. As famílias avançadas receberam receitas para completar o equipamento. Sigilos podem ser trocados na base e combinados entre slots.
+- Passaram 150 testes, lint e build. No Chromium, a forja de luvas e botas, a troca de sigilo, a leitura do save e a ativação da passiva em combate foram verificadas em 1440 px e 390 px. A sessão de 390 px usou toque e modo offline.
+- A calibragem inicial separa estilos por situações de combate. A comparação de popularidade e desempenho com partidas reais fica pendente.
+
 ## Evolução e transferência de equipamentos · 0.17.0
 
 - Base no PR #39 mesclado. O BalanceConfig 11.0.0 define evolução para o próximo tier nas famílias de Lâminas e Mantos e regras independentes de preservação de melhorias.
