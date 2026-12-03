@@ -1,5 +1,12 @@
 # Registro de desenvolvimento
 
+## Evolução e transferência de equipamentos · 0.17.0
+
+- Base no PR #39 mesclado. O BalanceConfig 11.0.0 define evolução para o próximo tier nas famílias de Lâminas e Mantos e regras independentes de preservação de melhorias.
+- A evolução mantém a chave da peça. O Enxerto desconta o Selo e move as melhorias habilitadas em uma transação. O Ferreiro mostra requisitos, materiais, atributos e resultado nas peças antes de confirmar.
+- Passaram 144 testes, lint e build. A evolução de T4 a T7, a transferência e a recarga do save foram verificadas no Chromium em 1440 px e 390 px. A validação de 390 px usou toque e modo offline.
+- Os custos iniciais de evolução usam Resíduos da Torre das Cinzas e o Selo já disponível no Relicário. A transferência conserva o custo anterior de um Selo. A calibragem com tempo de obtenção de jogadores fica pendente.
+
 ## Fortalecimento de equipamentos · 0.16.0
 
 - Base no PR #38 mesclado. O BalanceConfig 10.0.0 define custos, probabilidades por nível e proteção de azar. O +15 começa com 25% de chance. A proteção acrescenta dez pontos percentuais por falha, com garantia na sexta tentativa da mesma peça.

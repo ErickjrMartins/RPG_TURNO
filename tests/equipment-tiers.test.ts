@@ -1,3 +1,4 @@
+import { transferEquipment } from '../src/domain/equipment-migration'
 import { expect, it } from 'vitest'
 import { balance, parseBalanceConfig } from '../src/content/balance'
 import { advancedTiers, equipmentTier, equipmentTiers, tierChallengeZone } from '../src/content/equipment-tiers'
@@ -9,7 +10,7 @@ import { equipmentBonuses, equipmentDetails } from '../src/domain/equipment-scal
 import { xpAtLevel } from '../src/domain/experience'
 import { victoryExperience } from '../src/domain/experience-rewards'
 import { decodeProfile, equip, heroGearWearer, newProfile, settleAttempt, startAttempt, type Profile } from '../src/domain/profile'
-import { activeGearSets, addRelic, addStock, newRelicary, transferRefinement } from '../src/domain/relicary'
+import { activeGearSets, addRelic, addStock, newRelicary } from '../src/domain/relicary'
 import { missionsView } from '../src/ui/campaign'
 import { relicaryView } from '../src/ui/relicary'
 
@@ -110,7 +111,7 @@ it('mantém o investimento de refino ao avançar entre famílias', () => {
     expect(equipmentBonuses(low).power).toBeLessThan(equipmentBonuses(high).power)
     expect(equipmentBonuses({ ...low, refine: 5 }).power).toBeGreaterThan(equipmentBonuses(high).power)
   }
-  const transferred = transferRefinement({ ...bag, stock: { graft: 1 }, relics: [improved, next] }, old.key, next.key)
+  const transferred = transferEquipment({ ...ready(10), completed: ['ruins'], relicary: { ...bag, stock: { graft: 1 }, relics: [improved, next] } }, old.key, next.key).relicary
   expect(transferred.relics.map(({ refine }) => refine)).toEqual([0, 8])
 })
 

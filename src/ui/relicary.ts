@@ -14,7 +14,7 @@ import { activeGearSets, dismantleSelection, equipped, glyphFamily, isStock, qui
 import { safe } from './html'
 import { rarityLabel } from './rarity'
 import { materialInfo, materialWorkshop, type MaterialWorkshopState } from './materials'
-import { attributeSummary, dismantleYield, forgeView, gearAmount, gearStatNames, smithDismantle, smithUpgrades, strengtheningView, type RelicSmithViewState } from './smithing'
+import { attributeSummary, dismantleYield, forgeView, gearAmount, gearStatNames, smithDismantle, smithMigration, smithUpgrades, strengtheningView, type RelicSmithViewState } from './smithing'
 
 export const filters = ['Tudo', 'Relíquias', 'Selos & Núcleos', 'Materiais', 'Consumíveis / Baús'] as const
 export type RelicFilter = typeof filters[number]
@@ -80,13 +80,13 @@ function detail(profile: Profile, item: Relic, smith: RelicSmithViewState): stri
   const active = activeGearSets(relicary, wearer).includes(spec.setId)
   const recipe = craftingDetails(profile, item.id, craftMethodFor(spec.recipeId)).recipe
   const sourceName = spec.source === 'legacy' ? 'Acervo anterior' : spec.source === 'test' ? 'Painel de testes'
+    : spec.source === 'evolution' ? 'Evolução na Forja de Selamento'
     : spec.source === 'craft' ? recipe?.origin ?? 'Forja de Selamento' : encounters[spec.source].name
   const binding = spec.boundTo ? (spec.boundTo === 'hero' ? 'Vinculada ao herói' : `Vinculada a ${troops[spec.boundTo].name}`)
     : spec.binding === 'on-equip' ? 'Vincula ao equipar' : 'Livre'
   const ingredients = recipe ? (Object.keys(recipe.materials) as StockId[]).map((id) => `${recipe.materials[id]} ${materialSpec(id).name}`) : []
   if (recipe?.credits) ingredients.push(`${recipe.credits} créditos`)
   const selectedPins = (Object.keys(pins) as PinId[]).filter((id) => (relicary.stock[id] ?? 0) > 0)
-  const transfers = relicary.relics.filter((entry) => !entry.refine && item.refine && !item.locked && entry.key !== item.key)
   return `<section class="panel detail-panel" aria-labelledby="relic-details">
     <div class="eyebrow">${rarityLabel(spec.rarity)} · GRAU ${item.grade} · REFINO +${item.refine}</div>
     <h2 id="relic-details" class="relic-heading">${itemIcon(spec.icon)}${spec.name}</h2>
@@ -118,8 +118,8 @@ function detail(profile: Profile, item: Relic, smith: RelicSmithViewState): stri
     ${strengtheningView(profile, item, smith)}
     <div class="detail-actions">
       <button class="small-button" data-action="relic-grade" ${item.grade >= grade.max ? 'disabled' : ''}>Evoluir grau · ${grade.curseCore} núcleo + ${firstGrade ? grade.firstIchor : grade.laterAwakening} ${firstGrade ? 'icor' : 'despertar'}</button>
-      ${transfers.length ? `<label for="relic-transfer">Destino do refinamento</label><select id="relic-transfer">${transfers.map((entry) => `<option value="${entry.key}">${relicSpec(entry.id).name}</option>`).join('')}</select><button class="small-button" data-action="relic-transfer">Transferir · ${enhancement.transferGraft} Selo de Enxerto</button>` : ''}
     </div>
+    ${smithMigration(profile, item, smith)}
     ${smithUpgrades(profile, item, smith)}
     <h3>Gemas de Selamento · ${item.pins.length}/${pinSlots}</h3>
     <div class="detail-actions">

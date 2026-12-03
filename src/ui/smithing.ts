@@ -4,7 +4,8 @@ import { zones } from '../content/campaign'
 import { equipmentTier, equipmentTiers, tierChallengeZone } from '../content/equipment-tiers'
 import { equipmentRateKeys, equipmentRateNames, materialSpec, relicAttributes, relicSets, relicSpec, recruitsRelics, type RelicId, type StockId } from '../content/relics'
 import { craftingDetails, type CraftMethod } from '../domain/crafting'
-import { baseRelicAttributes, equipmentBonuses, rarityFor } from '../domain/equipment-scaling'
+import { evolutionDetails, transferCompatibility, transferDetails } from '../domain/equipment-migration'
+import { baseRelicAttributes, equipmentBonuses, gemSlotsFor, rarityFor } from '../domain/equipment-scaling'
 import type { Profile } from '../domain/profile'
 import { dismantleRewards, equipped, type Relic } from '../domain/relicary'
 import { smithingDetails, type SmithingAction } from '../domain/smithing'
@@ -16,6 +17,8 @@ export interface RelicSmithViewState {
   mode?: SmithingAction['kind']
   dismantle?: string
   strengthening?: { key: string; feedback: string }
+  transferTarget?: string
+  migration?: { key: string; kind: 'evolution' | 'transfer'; feedback?: string }
 }
 
 export const gearStatNames = { hp: 'Vida', power: 'Ataque', defense: 'Defesa', precision: 'Precisão', resistance: 'Resistência', affinity: 'Afinidade' } as const
@@ -146,6 +149,61 @@ export function smithUpgrades(profile: Profile, item: Relic, state: RelicSmithVi
     <details class="loot-details" ${state.mode === 'ascend' ? 'open' : ''}><summary>Ascensão</summary>
       <p>Eleva a raridade em uma categoria, uma vez por peça.</p>
       ${smithOption(profile, item, { kind: 'ascend' }, 'Ascender raridade', 'ascend')}</details>`
+}
+
+function migrationCost({ materials, credits }: Pick<ReturnType<typeof transferDetails>, 'materials' | 'credits'>): string {
+  return [...materials.map(({ name, amount, available }) => `${name} ${available}/${amount}`), ...(credits ? [`${credits} Créditos`] : [])].join(' · ')
+}
+
+function migrationUpgrades(item: Relic): string {
+  return [
+    `Fortalecimento +${item.refine}`, `Grau ${item.grade}`, `Gemas ${item.pins.length}/${gemSlotsFor(item)}`,
+    ...(item.refinedAttribute ? [`Refino de ${gearStatNames[item.refinedAttribute]}`] : []),
+    ...(item.enchantment ? [`Encantamento de ${equipmentRateNames[item.enchantment]}`] : []),
+    ...(item.edition?.attunement ? [`Sintonia de ${equipmentRateNames[item.edition.attunement]}`] : []),
+  ].join(' · ')
+}
+
+export function smithMigration(profile: Profile, item: Relic, state: RelicSmithViewState): string {
+  const evolution = evolutionDetails(profile, item)
+  const destinations = profile.relicary.relics.filter((entry) => !transferCompatibility(item, entry))
+  const target = destinations.find((entry) => entry.key === state.transferTarget)
+  const transfer = target && transferDetails(profile, item, target)
+  const activity = state.migration?.key === item.key ? state.migration : undefined
+  const status = (kind: NonNullable<RelicSmithViewState['migration']>['kind']) =>
+    activity?.kind === kind && activity.feedback ? `<p role="status">${safe(activity.feedback)}</p>` : ''
+  return `
+    ${evolution || activity?.kind === 'evolution' ? `<details class="loot-details" ${activity?.kind === 'evolution' ? 'open' : ''}>
+      <summary>Evoluir tier</summary>${status('evolution')}
+      ${evolution ? `<p><strong>${relicSpec(evolution.next.id).name}</strong> · ${evolution.tier.label} · Nível ${evolution.tier.minLevel}</p>
+      <div class="comparison">
+        <div><small>Antes · ${relicSpec(item.id).name}</small><span>${attributeSummary(equipmentBonuses(item))}</span></div>
+        <div><small>Após a evolução</small><span>${attributeSummary(equipmentBonuses(evolution.next))}</span></div>
+      </div>
+      <p>${migrationUpgrades(evolution.next)}</p>
+      <p>A peça evolui no mesmo lugar na bolsa. A proteção de azar reinicia.${evolution.returnedGems.length ? ' As gemas saem da peça e voltam ao estoque.' : ''}</p>
+      <p><b>Custo</b> · ${migrationCost(evolution)}</p>
+      ${evolution.restriction ? `<p>${evolution.restriction}</p>` : ''}
+      <button class="small-button" data-action="relic-evolve" data-value="${item.id}" ${evolution.restriction ? 'disabled' : ''}>Confirmar evolução para T${evolution.tier.id}</button>`
+      : '<p>Esta peça chegou ao último tier.</p>'}
+    </details>` : ''}
+    <details class="loot-details" ${target || activity?.kind === 'transfer' ? 'open' : ''}>
+      <summary>Transferir melhorias</summary>${status('transfer')}
+      <p>Escolha outra peça compatível do mesmo tier ou superior. As melhorias transferidas saem da origem.</p>
+      ${destinations.length ? `<label for="relic-transfer">Peça de destino</label>
+        <select id="relic-transfer"><option value="">Selecione a peça</option>${destinations.map((entry, i) =>
+          `<option value="${safe(entry.key)}" ${entry === target ? 'selected' : ''}>${relicSpec(entry.id).name} · +${entry.refine} · Grau ${entry.grade} (#${i + 1})</option>`).join('')}</select>`
+      : '<p>Você ainda não tem uma peça de destino compatível.</p>'}
+      ${target && transfer ? `
+        <div class="comparison">
+          <div><small>Origem após a transferência</small><span>${migrationUpgrades(transfer.origin)}</span><span>${attributeSummary(equipmentBonuses(transfer.origin))}</span></div>
+          <div><small>Destino após a transferência</small><span>${migrationUpgrades(transfer.destination)}</span><span>${attributeSummary(equipmentBonuses(transfer.destination))}</span></div>
+        </div>
+        <p><b>Custo</b> · ${migrationCost(transfer)}</p>
+        ${transfer.move.strengthening ? '<p>A proteção de azar reinicia nas duas peças.</p>' : ''}
+        ${transfer.restriction ? `<p>${transfer.restriction}</p>` : ''}
+        <button class="small-button" data-action="relic-transfer" data-value="${safe(target.key)}" ${transfer.restriction ? 'disabled' : ''}>Confirmar transferência</button>` : ''}
+    </details>`
 }
 
 export function dismantleYield(items: readonly Relic[]): string {

@@ -132,7 +132,7 @@ Raro e Épico ganham um encaixe extra. Lendário e Mítico ganham dois e Divino 
 
 A primeira conclusão de cada expedição entrega a relíquia de raridade base. Em novas purificações, a semente da tentativa resolve o drop do chefe, depois a raridade e o modelo. A distribuição condicional completa vai de 45% Comum a 0,05% Divino. O nível do inimigo, o do herói e a dificuldade controlam a disponibilidade. A tabela redistribui proporcionalmente o peso entre as raridades elegíveis. O desafio padrão da Torre das Cinzas dá acesso a todos os modelos de Recruta conforme a raridade sorteada.
 
-As famílias vão de T1 Recruta (níveis 1–9) a T10 Divino (90–100). O tier da família define requisito de entrada, orçamento de atributos e conjunto. O grau de promoção vai de 1 a 3 dentro da peça. Refino, gemas e transferência de refinamento permitem aproveitar peças de uma família anterior.
+As famílias vão de T1 Recruta (níveis 1–9) a T10 Divino (90–100). O tier da família define requisito de entrada, orçamento de atributos e conjunto. O grau de promoção vai de 1 a 3 dentro da peça. Lâminas e Mantos das famílias T2 a T9 podem evoluir um tier por vez. A evolução exige grau 3, fortalecimento +5, nível do herói correspondente ao destino, 6 Resíduos do tier de destino, 1 Selo de Enxerto e Créditos que crescem com o tier.
 
 Recruta reúne a campanha inicial, as expedições, as relíquias e materiais existentes. Cada família de T2 a T10 tem uma arma, uma armadura, um conjunto, um resíduo de fabricação e um desafio na Torre das Cinzas. Os inimigos desses desafios acompanham o nível do herói dentro da faixa escolhida. A vitória garante dois resíduos e, depois da primeira Purificação da Torre, pode render uma peça da família. As receitas padrão avançadas usam resíduos, cinzas, icor e créditos. Os nomes e os coeficientes podem ser editados no BalanceConfig.
 
@@ -160,7 +160,11 @@ A evolução chega ao grau 3. O refino escolhe um atributo de base e soma 12% an
 
 O custo de cada ingrediente começa em `ceil(base × 1,30^(tier − 1) × raridade da receita × categoria da peça × classe do material)`. O rendimento esperado de fontes repetíveis limita o resultado. O orçamento considera a dificuldade da rota e as alternativas de fundição, conversão e concentração de resíduos. Materiais comuns entram em maior volume, raros têm peso menor e núcleos de chefe recebem um teto próprio. O Ferreiro mostra e cobra as mesmas quantidades calculadas.
 
-Refinamento determinístico consome Cinzas de Maldição e Coágulos de Icor. A promoção de grau usa núcleos e materiais de campanha. Selos de Enxerto transferem o refinamento para outra relíquia compatível. O grau abre de dois a quatro encaixes para Pregos de Selamento, recuperáveis gratuitamente. Algumas afinidades e Pregos reduzem o custo da Jura.
+A promoção de grau usa núcleos e materiais de campanha. Evoluir tier mantém a peça equipada no mesmo slot e preserva raridade, grau, fortalecimento, gemas, refino por atributo, encantamento e sintonia na configuração inicial. A proteção de azar recomeça. Os atributos base e o conjunto passam a ser os da nova família.
+
+A transferência custa inicialmente 1 Selo de Enxerto e move o fortalecimento da origem para uma peça compatível +0 do mesmo tier ou de um tier superior. Armas e armaduras exigem um encaixe de equipamento em comum. Acessórios podem ter encaixes diferentes. Ambas precisam estar desbloqueadas e o jogador precisa atingir o nível requerido pelo destino. A proteção de azar recomeça em ambas. A configuração pode habilitar transferência de grau, gemas, refino por atributo, encantamento e sintonia com validação de espaço, compatibilidade e vínculo. O Ferreiro mostra o resultado em cada peça antes da confirmação.
+
+O grau abre de dois a quatro encaixes básicos para Pregos de Selamento, recuperáveis gratuitamente. Algumas afinidades e Pregos reduzem o custo da Jura.
 
 Três Glifos da Peste dão +10 recurso inicial. Três Glifos do Vazio prolongam penalidades aplicadas pelo herói. Núcleos montam Linhagens Amaldiçoadas, que podem ser reativadas sem pagar novamente. A maestria progride do nível 1 ao 10. As escolhas do Caminho Seguro e do Caminho da Jura nos níveis 5 e 10 podem ser trocadas a qualquer momento na base sem perda do progresso.
 

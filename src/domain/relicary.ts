@@ -194,21 +194,6 @@ export function gradeRelic(relicary: Relicary, key: string): Relicary {
     (entry) => ({ ...entry, grade: entry.grade + 1 }))
 }
 
-export function transferRefinement(relicary: Relicary, source: string, destination: string): Relicary {
-  const from = findRelic(relicary, source)
-  const to = findRelic(relicary, destination)
-  if (from.key === to.key || !from.refine || to.refine || from.locked) throw new Error('O destino precisa estar sem refinamento e a origem desbloqueada.')
-  const paid = addStock(relicary, { graft: -enhancement.transferGraft })
-  return {
-    ...paid,
-    relics: paid.relics.map((entry) => {
-      if (entry.key === source) return { ...entry, refine: 0, strengtheningStart: undefined, strengtheningFailures: undefined }
-      if (entry.key === destination) return { ...entry, refine: from.refine, strengtheningStart: from.strengtheningStart, strengtheningFailures: undefined }
-      return entry
-    }),
-  }
-}
-
 export function setPin(relicary: Relicary, key: string, pin: PinId): Relicary {
   const item = findRelic(relicary, key)
   if (item.pins.length >= gemSlotsFor(item)) throw new Error('Todos os encaixes estão ocupados.')

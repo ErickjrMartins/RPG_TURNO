@@ -2,8 +2,8 @@ import type { BalanceConfig } from './schema'
 
 // Valores da campanha atual. Null reserva um campo para uma decisão de balanceamento.
 export const balanceDefaults = {
-  schemaVersion: 10,
-  revision: '10.0.0',
+  schemaVersion: 11,
+  revision: '11.0.0',
   experience: {
     hero: { baseXp: 100, exponent: 1.8, maxLevel: 100, xpThresholds: null },
     difference: { zeroAt: 8, penaltyPerLevel: 0.12, bonusAfter: 1, bonusPerLevel: 0.05, maxBonus: 0.25 },
@@ -58,7 +58,7 @@ export const balanceDefaults = {
       'Mítico': { multiplier: 2.50, color: '#ff828c', extraSockets: 2, attunement: true, resonance: true },
       Divino: { multiplier: 3.00, color: '#f5d87b', extraSockets: 3, attunement: true, resonance: true },
     },
-    acquisitionLevels: { ruins: 1, gate: 1, watch: 2, hollow: 2, core: 3, drowned: 3, mothvault: 3, frostpath: 4, observatory: 4, nest: 3, test: 1, craft: 2 },
+    acquisitionLevels: { ruins: 1, gate: 1, watch: 2, hollow: 2, core: 3, drowned: 3, mothvault: 3, frostpath: 4, observatory: 4, nest: 3, test: 1, craft: 2, evolution: 1 },
     percentScaling: {
       criticalChance: { levelStep: 0.008, refineStep: 0.03, itemCap: 0.035, totalCap: 0.10, powerWeight: 300 },
       damageReduction: { levelStep: 0.006, refineStep: 0.025, itemCap: 0.045, totalCap: 0.14, powerWeight: 350 },
@@ -81,7 +81,15 @@ export const balanceDefaults = {
     grade: { min: 1, max: 3, curseCore: 1, firstIchor: 2, laterAwakening: 2 },
     successChance: null,
     pinSlotsAboveGrade: 1,
-    transferGraft: 1,
+    evolution: {
+      firstTier: 2, categories: { weapon: true, armor: true }, minGrade: 3, minStrengthening: 5,
+      residue: 6, graft: 1, baseCredits: 20, creditsPerTier: 5,
+      preserve: { strengthening: true, grade: true, gems: true, polishedAttribute: true, enchantment: true, attunement: true },
+    },
+    transfer: {
+      graft: 1, credits: 0,
+      preserve: { strengthening: true, grade: false, gems: false, polishedAttribute: false, enchantment: false, attunement: false },
+    },
     dismantleAsh: 2,
     polish: { stone: 2, crystal: 2, fraction: 0.12 },
     enchant: { grade: 2, essence: 3, catalyst: 2, bonuses: { criticalChance: 0.008, damageReduction: 0.009, speedBonus: 0.012 } },
