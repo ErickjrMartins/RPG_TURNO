@@ -1,8 +1,9 @@
 import { balance } from '../content/balance'
 import type { TroopId } from '../content/adventure'
 import type { ClassId } from '../content/classes'
+import { equipmentTier } from '../content/equipment-tiers'
 import type { EquipmentRate, Rarity } from '../content/rarities'
-import { equipmentRateKeys, pins, relicSpec, type Bonuses, type EquipmentRates } from '../content/relics'
+import { equipmentRateKeys, pins, relicSpec, type Bonuses, type EquipmentRates, type StockId } from '../content/relics'
 import type { Relic } from './relicary'
 
 const equipment = balance.equipment
@@ -21,8 +22,25 @@ export interface EquipmentEdition {
 
 export type GearWearer = { owner: 'hero'; classId: ClassId; level: number } | { owner: TroopId; level: number }
 
-export function equipmentEdition(source: EquipmentSource, rarity?: Rarity): EquipmentEdition {
-  return { source, level: equipment.acquisitionLevels[source], ...(rarity ? { rarity } : {}) }
+export function equipmentEdition(id: Relic['id'], source: EquipmentSource, rarity?: Rarity): EquipmentEdition {
+  const family = relicSpec(id).family
+  const level = family === undefined ? equipment.acquisitionLevels[source] : equipmentTier(family)!.minLevel
+  return { source, level, ...(rarity ? { rarity } : {}) }
+}
+
+type EquipmentRecipe = Omit<NonNullable<typeof balance.crafting.recipes>[number], 'materials'> & {
+  materials: Readonly<Partial<Record<StockId, number>>>
+}
+
+export function equipmentRecipe(id: Relic['id']): EquipmentRecipe | undefined {
+  const tier = equipmentTier(relicSpec(id).family ?? 1)!
+  if (tier.id === 1) return recipes.get(id)
+  const { residue, ash, ichor, baseCredits, creditsPerTier } = balance.crafting.tierRecipes
+  return {
+    id: `forge-${id}`, outputId: id, outputQuantity: 1,
+    materials: { [tier.materialId]: residue, ...(ash ? { ash } : {}), ...(ichor ? { ichor } : {}) },
+    credits: baseCredits + creditsPerTier * (tier.id - 1), successChance: null,
+  }
 }
 
 export function rarityFor(item: Pick<Relic, 'id' | 'edition'>): Rarity {
@@ -50,10 +68,10 @@ export function equipmentDetails(item: Relic) {
     rarity: rarityFor(item),
     key: item.key,
     requiredLevel: item.edition?.level ?? 1,
-    tier: item.grade,
+    tier: equipmentTier(spec.family ?? 1)!,
     strengthening: item.refine,
     gemSlots: gemSlotsFor(item),
-    recipe: recipes.get(item.id),
+    recipe: equipmentRecipe(item.id),
     source: item.edition?.source ?? ('legacy' as const),
     binding: item.edition ? spec.binding : ('free' as const),
     boundTo: item.edition?.boundTo,
@@ -69,8 +87,11 @@ export function equipmentBonuses(item: Relic): Required<Bonuses> & EquipmentRate
   if (item.edition) {
     const { levelStep, refineBase, maxMultiplier, maxItemLevel } = equipment.flatScaling
     const levels = Math.min(item.edition.level, maxItemLevel) - 1
-    const tier = equipment.tierMultipliers[item.grade - balance.enhancement.grade.min]!
-    const multiplier = Math.min(maxMultiplier, (1 + levelStep * levels) * equipment.rarities[rarityFor(item)].multiplier * tier * refineBase ** item.refine)
+    const tier = equipmentTier(spec.family ?? 1)!
+    const grade = equipment.gradeMultipliers[item.grade - balance.enhancement.grade.min]!
+    const levelsInTier = Math.max(0, levels + 1 - tier.minLevel)
+    const multiplier = tier.statBudget * Math.min(maxMultiplier,
+      (1 + levelStep * levelsInTier) * equipment.rarities[rarityFor(item)].multiplier * grade * refineBase ** item.refine)
     for (const key of flatKeys) result[key] = Math.round((base[key] ?? 0) * multiplier)
     for (const key of equipmentRateKeys) {
       const curve = equipment.percentScaling[key]

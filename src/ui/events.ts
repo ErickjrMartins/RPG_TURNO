@@ -1,7 +1,7 @@
 import { balance } from '../content/balance'
 import { baseName } from '../content/city'
 import { coutureCost, loginRewards, packs, rechargeGoals, seasonCost, spinCost, spinPity, spinRate, threadCost } from '../content/events'
-import { stock, type StockId } from '../content/relics'
+import { materialSpec, type StockId } from '../content/relics'
 import { appearance, appearanceIds, styleSets, styleSlots, styleSlotsIds, type StyleSlot } from '../content/wardrobe'
 import { heroArt } from '../content/classes'
 import { currentEvents } from '../domain/events'
@@ -66,7 +66,7 @@ export function wardrobeView(profile: Profile, slot: StyleSlot, error: string): 
 }
 
 function rewardLine(reward: Partial<Record<StockId, number>>): string {
-  return (Object.keys(reward) as StockId[]).map((id) => `${reward[id]} ${stock[id].name}`).join(' · ')
+  return (Object.keys(reward) as StockId[]).map((id) => `${reward[id]} ${materialSpec(id).name}`).join(' · ')
 }
 
 export function eventsView(profile: Profile, error: string, receiptChecked: boolean): string {

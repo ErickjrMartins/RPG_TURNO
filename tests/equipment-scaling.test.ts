@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { balance } from '../src/content/balance'
 import { rarities } from '../src/content/rarities'
-import { relics, type RelicId } from '../src/content/relics'
+import { recruitsRelics } from '../src/content/relics'
 import { initiative, playerAction, startBattle } from '../src/domain/battle'
 import { combatPowerFor } from '../src/domain/combat-power'
 import { equipmentBonuses, equipmentDetails, gemSlotsFor, rarityFor } from '../src/domain/equipment-scaling'
@@ -33,10 +33,10 @@ it('preserva peças antigas com grau, refino, gemas e poder do save', () => {
 })
 
 it('resolve uma ficha completa para cada modelo e mantém a origem de recompensas reais', () => {
-  for (const id of Object.keys(relics) as RelicId[]) {
+  for (const id of Object.keys(recruitsRelics) as (keyof typeof recruitsRelics)[]) {
     const equipment = equipmentDetails(addRelic(newRelicary(), id, 'test-drop', 'test').relics[0]!)
-    expect(equipment).toMatchObject({ key: 'test-drop', requiredLevel: 1, tier: 1, strengthening: 0, source: 'test' })
-    expect(equipment.gemSlots).toBe(relics[id].rarity === 'Raro' ? 3 : 2)
+    expect(equipment).toMatchObject({ key: 'test-drop', requiredLevel: 1, tier: { id: 1, name: 'Recruta' }, strengthening: 0, source: 'test' })
+    expect(equipment.gemSlots).toBe(recruitsRelics[id].rarity === 'Raro' ? 3 : 2)
     expect(equipment.recipe?.outputId).toBe(id)
     expect(equipment.saleValue).toBeGreaterThan(0)
     expect(equipment.slots.length).toBeGreaterThan(0)

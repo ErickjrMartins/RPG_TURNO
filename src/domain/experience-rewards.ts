@@ -2,14 +2,17 @@ import { balance } from '../content/balance'
 import { bosses } from '../content/bosses'
 import { zone } from '../content/campaign'
 import type { Attributes } from '../content/classes'
+import { equipmentTier } from '../content/equipment-tiers'
 import { enemyXpMultiplier, experienceFor } from './experience'
 import type { Attempt, Profile } from './profile'
 
 const rewards = balance.experience.rewards
 
 export function challengeLevelBonus(attempt: Attempt, heroLevel: number): number {
-  return attempt.challenge && attempt.encounter === rewards.scalingChallenge.zone
-    ? Math.max(0, heroLevel - bosses[attempt.encounter].level) : 0
+  if (!attempt.challenge || attempt.encounter !== rewards.scalingChallenge.zone) return 0
+  const tier = attempt.tier === undefined ? undefined : equipmentTier(attempt.tier)
+  const scaledLevel = tier ? Math.max(tier.minLevel, Math.min(heroLevel, tier.maxLevel)) : heroLevel
+  return Math.max(0, scaledLevel - bosses[attempt.encounter].level)
 }
 
 export function scaleChallengeEnemy(stats: Attributes, levelBonus: number): Attributes {
@@ -40,7 +43,7 @@ export function victoryExperience(profile: Profile, attempt: Attempt): number {
   const firstClearXp = first ? rewards.sideQuestFirstClear + (id === 'observatory' ? rewards.campaign.observatory : 0) : 0
   const extraChallenge = attempt.challenge ? Math.floor((kills + dungeon) * rewards.challengeBonus) : 0
   const earned = kills + dungeon + extraChallenge
-  const challengeFloor = attempt.challenge && id === rewards.scalingChallenge.zone && level >= bossLevel
+  const challengeFloor = attempt.challenge && id === rewards.scalingChallenge.zone && level === bossLevel
     ? Math.floor(required * rewards.scalingChallenge.xpFraction) : 0
   return Math.max(earned, challengeFloor) + firstClearXp
 }

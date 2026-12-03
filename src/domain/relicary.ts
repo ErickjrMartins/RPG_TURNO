@@ -1,7 +1,7 @@
 import { balance } from '../content/balance'
-import { isEquipmentRate, isRarity, rarityRank, relicSetIds, type EquipmentRate, type Rarity } from '../content/rarities'
+import { isEquipmentRate, isRarity, rarityRank, type EquipmentRate, type Rarity } from '../content/rarities'
 import type { TroopId } from '../content/adventure'
-import { equipmentRateKeys, gearSlots, pins, relics, relicSpec, stock, type GearSlot, type GlyphId, type Lineage, type MasteryPath, type PinId, type RelicId, type StockId } from '../content/relics'
+import { equipmentRateKeys, gearSlots, materialSpec, pins, relics, relicSetBonuses, relicSpec, stock, type GearSlot, type GlyphId, type Lineage, type MasteryPath, type PinId, type RelicId, type StockId } from '../content/relics'
 import { equipmentBlock, equipmentBonuses, equipmentEdition, gemSlotsFor, rarityFor, type EquipmentEdition, type EquipmentOwner, type EquipmentSource, type GearWearer } from './equipment-scaling'
 
 const enhancement = balance.enhancement
@@ -63,6 +63,7 @@ function isEdition(value: unknown, id: RelicId): value is EquipmentEdition {
 function isRelic(value: unknown): value is Relic {
   return isRecord(value) && typeof value.key === 'string' && /^[a-z0-9-]{1,60}$/.test(value.key)
     && isRelicId(value.id) && within(value.refine, 0, enhancement.refine.maxRank) && within(value.grade, enhancement.grade.min, enhancement.grade.max)
+    && (value.edition !== undefined || !relicSpec(value.id).family)
     && (value.edition === undefined || isEdition(value.edition, value.id))
     && typeof value.locked === 'boolean' && Array.isArray(value.pins) && value.pins.every(isPin)
     && value.pins.length <= gemSlotsFor({ id: value.id, grade: value.grade, edition: value.edition })
@@ -91,7 +92,7 @@ export function isRelicary(value: unknown): value is Relicary {
 export function addRelic(relicary: Relicary, id: RelicId, key: string = id, source?: EquipmentSource, rarity?: Rarity): Relicary {
   if (relicary.relics.some((entry) => entry.key === key)) return relicary
   const item: Relic = { key, id, refine: 0, grade: enhancement.grade.min, pins: [], locked: false }
-  if (source) item.edition = equipmentEdition(source, rarity)
+  if (source || relicSpec(id).family) item.edition = equipmentEdition(id, source ?? 'test', rarity)
   return { ...relicary, relics: [...relicary.relics, item] }
 }
 
@@ -99,7 +100,7 @@ export function addStock(relicary: Relicary, changes: Partial<Record<StockId, nu
   const next = { ...relicary.stock }
   for (const id of Object.keys(changes) as StockId[]) {
     const count = (next[id] ?? 0) + (changes[id] ?? 0)
-    if (!Number.isSafeInteger(count) || count < 0) throw new Error(`Quantidade insuficiente de ${stock[id].name}.`)
+    if (!Number.isSafeInteger(count) || count < 0) throw new Error(`Quantidade insuficiente de ${materialSpec(id).name}.`)
     if (count) next[id] = count
     else delete next[id]
   }
@@ -224,6 +225,7 @@ export function dismantleRelics(relicary: Relicary): Relicary {
 
 export function organizeRelics(relicary: Relicary): Relicary {
   return { ...relicary, relics: [...relicary.relics].sort((a, b) => rarityRank(rarityFor(b)) - rarityRank(rarityFor(a))
+    || (relicSpec(b.id).family ?? 1) - (relicSpec(a.id).family ?? 1)
     || relicSpec(a.id).name.localeCompare(relicSpec(b.id).name, 'pt-BR')) }
 }
 
@@ -235,11 +237,17 @@ function equippedFor(relicary: Relicary, wearer: GearWearer) {
 }
 
 function resonantSets(items: readonly Relic[]) {
-  return relicSetIds.filter((set) => {
-    const pieces = items.filter((item) => relicSpec(item.id).setId === set)
+  const sets = new Map<ReturnType<typeof relicSpec>['setId'], Relic[]>()
+  for (const item of items) {
+    const id = relicSpec(item.id).setId
+    const pieces = sets.get(id)
+    if (pieces) pieces.push(item)
+    else sets.set(id, [item])
+  }
+  return [...sets.entries()].filter(([, pieces]) => {
     return new Set(pieces.map(({ id }) => id)).size >= 2
       && pieces.some((item) => item.edition && balance.equipment.rarities[rarityFor(item)].resonance)
-  })
+  }).map(([id]) => id)
 }
 
 export function activeGearSets(relicary: Relicary, wearer: GearWearer) {
@@ -254,7 +262,7 @@ export function gearBonuses(relicary: Relicary, wearer: GearWearer) {
     for (const key of Object.keys(result) as (keyof typeof result)[]) result[key] += bonus[key]
   }
   for (const set of resonantSets(values)) {
-    const { rate, amount } = balance.equipment.setBonuses[set]
+    const { rate, amount } = relicSetBonuses[set]!
     result[rate] += amount
   }
   for (const key of equipmentRateKeys) result[key] = Math.min(balance.equipment.percentScaling[key].totalCap, result[key])
