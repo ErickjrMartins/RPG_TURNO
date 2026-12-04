@@ -2,6 +2,7 @@ import { balance } from '../content/balance'
 import { mageNodeIds, mageNodes, magePassives, mageSpells, mageStarterSpells, maxMageActives, maxMagePassives,
   type MageActiveId, type MageNodeId, type MagePassiveId, type MageSpellId } from '../content/mage'
 import type { Skill } from '../content/adventure'
+import { levelFor } from './experience'
 import type { Profile } from './profile'
 
 export type MageRanks = Partial<Record<MageNodeId, number>>
@@ -38,8 +39,8 @@ export function isMageNode(value: unknown): value is MageNodeId {
 }
 
 function pointBudget(xp: number): number {
-  const { hero, magePoints } = balance.experience
-  return magePoints.initial + magePoints.perLevel * Math.floor(xp / hero.xpPerLevel)
+  const { initial, perLevel } = balance.experience.magePoints
+  return initial + perLevel * (levelFor(xp) - 1)
 }
 
 export function magePoints(profile: Pick<Profile, 'hero' | 'mageRanks'>): number {

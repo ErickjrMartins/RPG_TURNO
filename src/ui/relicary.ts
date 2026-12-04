@@ -4,6 +4,7 @@ import { skillsByClass, troops } from '../content/adventure'
 import { assetUrl } from '../assets'
 import { styledHero } from './events'
 import { gearSlots, masteryPaths, pins, relicSpec, stock, type GearSlot, type GlyphId, type Lineage, type PinId } from '../content/relics'
+import { combatPowerFor } from '../domain/combat-power'
 import { attributesFor, type Profile } from '../domain/profile'
 import { dismantleSelection, equipped, glyphFamily, refinementCost, relicBonuses, stockPiles, type Relic } from '../domain/relicary'
 import { safe } from './html'
@@ -12,14 +13,9 @@ export const filters = ['Tudo', 'Relíquias', 'Selos & Núcleos', 'Materiais', '
 export type RelicFilter = typeof filters[number]
 const stats = { hp: 'Vida', power: 'Ataque', defense: 'Defesa', precision: 'Precisão', resistance: 'Resistência' } as const
 const slots = Object.keys(gearSlots) as GearSlot[]
-const weights = balance.combatPower.legacyRelicaryWeights
 const enhancement = balance.enhancement
 const inventory = balance.economy.inventory
 const keys = Object.keys(stats) as (keyof typeof stats)[]
-
-function gearIndex(bonus: ReturnType<typeof relicBonuses>): number {
-  return keys.reduce((sum, key) => sum + weights[key] * bonus[key], 0)
-}
 
 function bonusText(item: Relic): string {
   const bonus = relicBonuses(item)
@@ -116,7 +112,7 @@ export function relicaryView(profile: Profile, state: { chosen: string; filter: 
   const shownPiles = storedPiles.filter(({ id }) => filter === 'Tudo' || stock[id].category === filter)
   const entry = relicary.relics.find((item) => item.key === chosen) ?? shownRelics[0]
   const stockItem = (Object.keys(stock) as (keyof typeof stock)[]).find((id) => chosen === `stock:${id}`)
-  const strength = gearIndex(attr)
+  const strength = combatPowerFor(attr)
   const eligible = dismantleSelection(relicary)
   return `<section class="view-width base-screen" aria-labelledby="relic-title">
     <button class="back" data-action="${fromSky ? 'sky' : 'camp'}">← &nbsp; ${fromSky ? 'Reino dos Céus' : baseName}</button>
@@ -142,7 +138,7 @@ export function relicaryView(profile: Profile, state: { chosen: string; filter: 
             const wearing = relicary.relics.find((other) => other.key === (slot && relicary.slots[slot]))
             const level = relicBonuses(item)
             const current = wearing && relicBonuses(wearing)
-            const better = !equipped(relicary, item.key) && (!current || gearIndex(level) > gearIndex(current))
+            const better = !equipped(relicary, item.key) && (!current || combatPowerFor(level) > combatPowerFor(current))
             return `<button class="inventory-cell relic-cell" data-action="relic-select" data-value="${item.key}" aria-pressed="${entry?.key === item.key && !stockItem}">${spec.icon ? relicIcon(spec.icon) : '<span aria-hidden="true">◇</span>'}<b>${spec.name}</b><small>${item.locked ? 'Bloqueada' : equipped(relicary, item.key) ? 'Equipada' : better ? '<em>↑ Melhora</em>' : spec.rarity}</small></button>`
           }).join('')}
           ${shownPiles.map(({ id, amount }) => `<button class="inventory-cell" data-action="relic-select" data-value="stock:${id}"><span aria-hidden="true">✧</span><b>${stock[id].name}</b><small>×${amount}</small></button>`).join('')}

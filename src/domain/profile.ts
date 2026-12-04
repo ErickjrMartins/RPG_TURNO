@@ -13,9 +13,11 @@ import { addRelic, addStock, equipRelic, gearBonuses, isRelicary, isRelicId, new
 import { startingMageLoadout, validMageLoadout, validMageRanks, type MageLoadout, type MageRanks } from './mage'
 
 import { isBindings, newBindings, rewardBinding, type Bindings } from './bindings'
+import { levelFor } from './experience'
+
+export { levelFor } from './experience'
 
 export const schemaVersion = 9
-export const xpPerLevel = balance.experience.hero.xpPerLevel
 
 export interface Hero {
   name: string
@@ -60,10 +62,6 @@ export interface Profile {
 
 export function validName(name: string): boolean {
   return name.trim().length >= 2 && name.trim().length <= 24 && !/[\u0000-\u001f\u007f]/u.test(name)
-}
-
-export function levelFor(xp: number): number {
-  return Math.floor(xp / xpPerLevel) + 1
 }
 
 export function attributesFor(profile: Profile) {

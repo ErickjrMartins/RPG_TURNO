@@ -1,6 +1,6 @@
 # Plano de progressão e balanceamento — Reinos da Aurora
 
-**Status** · Linha de base medida. Fundação de balanceamento entregue para revisão.
+**Status** · Linha de base medida, fundação de balanceamento aprovada e consolidação de XP entregue para revisão.
 
 **Base analisada** · Mecânicas da `main` em `feb7516` e o cálculo exibido no HUD da prévia 0.7.0, em `a32bec8`.
 
@@ -18,7 +18,7 @@ A estrutura proposta é **expedição → saque → escolha de equipamento ou me
 | Tropas e vínculos | Tropas treinam até o nível do Quartel, com custo de `8 × nível atual` em créditos e `2 × nível atual` em provisões. Ganham **+10 Vida, +3 Poder, +1 Defesa** por avanço, além do equipamento. O vínculo ativo recebe **24 XP por vitória de campanha**, sobe a cada **30 XP** até o nível 5 e ganha **+7 Vida, +2 Poder, +1 Defesa** por nível acima do primeiro. |
 | Progressão de habilidades | O Canalizador tem árvore, pré-requisitos e seleção de habilidades e passivas. Seu orçamento é `2 + 2 × floor(XP / 100)` menos os pontos investidos. As classes compartilham Maestria por habilidade e os sistemas de Glifos, Linhagens e Abismos. |
 
-**A desenvolver.** Curva calibrada por capítulo, pontos de chegada para builds iniciais e veteranas, uma fonte de verdade para os limites de XP e uma regra explícita para preservar o nível e o progresso dos saves se a curva mudar. Hoje o divisor de XP também aparece na árvore do Canalizador. Vanguarda e Atirador têm Maestria e habilidades próprias, com árvore específica reservada para avaliação posterior. [Classes](../src/content/classes.ts) · [Perfil](../src/domain/profile.ts) · [Canalizador](../src/domain/mage.ts) · [Vínculos](../src/domain/bindings.ts) · [Indumentárias](../src/domain/wardrobe.ts) · [HUD 0.7.0](https://github.com/ErickjrMartins/RPG_TURNO/blob/a32bec8d61d4e87fdbd8dbee7a7c108b0e387a31/src/ui/player-hud.ts)
+**A desenvolver.** Curva calibrada por capítulo, pontos de chegada para builds iniciais e veteranas e uma regra explícita para preservar o nível e o progresso dos saves se a curva mudar. Vanguarda e Atirador têm Maestria e habilidades próprias, com árvore específica reservada para avaliação posterior. [Classes](../src/content/classes.ts) · [Perfil](../src/domain/profile.ts) · [Canalizador](../src/domain/mage.ts) · [Vínculos](../src/domain/bindings.ts) · [Indumentárias](../src/domain/wardrobe.ts) · [HUD](../src/ui/player-hud.ts)
 
 ### Equipamentos, inventário, Poder Total e Ferreiro
 
@@ -26,7 +26,7 @@ A estrutura proposta é **expedição → saque → escolha de equipamento ou me
 | --- | --- | --- |
 | Relicário | Oito modelos de relíquia, seis slots do herói, peças compatíveis com tropas, instâncias por chave, três raridades, peças bloqueáveis, organização e desmontagem. Capacidade inicial **48**, expansão de **6 por 25 créditos** até **120**. O excedente fica na reserva por posição na lista e a apresentação do estoque agrupa até **999 por pilha**. | Definir comportamento estável da reserva ao ordenar, mover e receber saques. A posição na lista hoje determina a disponibilidade para equipar. |
 | Fórmula dos equipamentos | `bônus = base × grau + refino + Pregos`, com contribuições de refino diferentes por atributo. Cada ponto dá **+2 Vida** e **+1 Poder**, cada dois dão **+1 Defesa**. Precisão e Resistência vêm de base × grau e Pregos. Afinidade vem da peça no grau ≥ 2 e de cada Prego da Jura encaixado. | Medir a contribuição de cada slot e o peso dos ganhos universais de refino antes de acrescentar novos graus ou raridades. |
-| Poder Total | O **Poder** da ficha e do HUD é o atributo ofensivo. O Relicário já exibe o **Índice de Calamidade** com a fórmula legada: Vida + 3 × Poder + 2 × Defesa + Precisão + Resistência. | Calibrar um **Poder Total do herói** com critérios por classe. A pontuação legada continua disponível enquanto os novos pesos são avaliados. |
+| Poder Total | O HUD e o Relicário compartilham o **Índice de Calamidade**: Vida máxima + 3 × Ataque + 2 × Defesa + Precisão + Resistência. O combate usa o atributo ofensivo da ficha para o dano. | Calibrar pesos com exemplos das três classes, preservando a pontuação atual até a aprovação de novos valores. |
 | Forja e fabricação | O atalho **Forja / Enxerto Rápido** abre os detalhes no Relicário. Refino vai até **+10**, por `2 + refino atual` Cinzas e **1 Icor** por nível. Grau vai de **1 a 3**, com **1 Núcleo de Maldição** e **2 Icores** na primeira subida ou **2 Matérias de Despertar** na segunda. Transferir refino gasta **1 Selo de Enxerto** e exige destino +0. Encaixe aceita até `grau + 1` Pregos e devolve o Prego ao remover. Desmontagem retorna **2 Cinzas por peça** e os Pregos, com proteção para raras, equipadas e bloqueadas. | Desenvolver catálogo de receitas, prévia de custos e resultado, requisito de desbloqueio e fabricação de uma peça nova em transação única. Reusar estoque, chaves e operações existentes do Relicário. |
 
 Um refino do +0 ao +10 consome **65 Cinzas e 10 Icores**. As duas primeiras vitórias entregam juntas **30 Cinzas e 9 Icores**, antes das expedições, eventos e desmontagem. Esse é um primeiro ponto de comparação entre receita e gasto. [Catálogo](../src/content/relics.ts) · [Relicário](../src/domain/relicary.ts) · [Custos e recompensas](../src/domain/profile.ts) · [Atalho da Forja](../src/main.ts)
@@ -91,3 +91,9 @@ A configuração ativa é uma cópia validada e imutável de `balanceDefaults`. 
 **Validação.** Os 80 testes, lint, build e campanha no Chromium desktop e móvel, incluindo offline, passaram. Os 960 registros completos da linha de base coincidiram antes e depois. [Linha de base](RPG_PROGRESSION_BASELINE.md) · [Testes de configuração](../tests/balance-config.test.ts)
 
 **Próxima etapa proposta.** Consolidar o cálculo de nível, faixa de XP e pontos do Canalizador, com casos de save antigo e limiares de nível. Curvas, limites, pesos definitivos, receitas e ajustes quantitativos ficam para suas etapas de revisão. [Registro da fase e arquivos](DEVELOPMENT_LOG.md)
+
+## Fase 2 — Nível e XP
+
+`domain/experience` concentra a conversão de XP total em nível, o limiar de entrada de cada nível e a faixa exibida no HUD. O Perfil mantém o contrato `levelFor` e usa o nível para derivar atributos. O Canalizador usa esse nível para calcular e validar seu orçamento de pontos. O painel de testes mantém o XP parcial quando o nível fica igual e usa o limiar ao mudar de nível. [Domínio de XP](../src/domain/experience.ts) · [HUD](../src/ui/player-hud.ts)
+
+A curva ativa segue linear em **100 XP por nível**. O save v9 guarda XP total e o leitor continua aceitando versões anteriores já suportadas. Testes cobrem os limiares e saltos de nível, as vitórias de 60 e 80 XP, os pontos investidos e a retomada. A futura curva por capítulo requer metas e uma regra de migração aprovadas em entrega própria. [Testes de XP](../tests/experience.test.ts) · [Registro da fase](DEVELOPMENT_LOG.md)

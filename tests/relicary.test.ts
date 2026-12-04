@@ -1,8 +1,30 @@
 import 'fake-indexeddb/auto'
 import { expect, it } from 'vitest'
+import { combatPowerFor } from '../src/domain/combat-power'
 import { attributesFor, newProfile } from '../src/domain/profile'
 import { addRelic, addStock, chooseLineage, chooseMastery, dismantleRelics, dismantleSelection, equipRelic, glyphFamily, gradeRelic, lockRelic, newRelicary, organizeRelics, refineRelic, removePin, setPin, stockPiles, toggleGlyph, trainMastery, transferRefinement } from '../src/domain/relicary'
 import { SaveRepository } from '../src/persistence/save'
+
+it('soma apenas itens equipados e aumenta o poder total com melhorias defensivas', () => {
+  const profile = newProfile('Ana', 'warrior', 'feminine')
+  let relicary = addStock(profile.relicary, { ash: 2, ichor: 1 })
+  relicary = addRelic(addRelic(addRelic(relicary, 'dawn-brooch'), 'veil-rosary'), 'ash-mantle')
+  const attributes = () => attributesFor({ ...profile, relicary })
+
+  expect(combatPowerFor(attributes())).toBe(237)
+  relicary = equipRelic(relicary, 'dawn-brooch', 'rosary')
+  expect(combatPowerFor(attributes())).toBe(250)
+  expect(attributes().power).toBe(28)
+
+  relicary = equipRelic(relicary, 'veil-rosary', 'rosary')
+  expect(combatPowerFor(attributes())).toBe(255)
+  expect(attributes().power).toBe(25)
+
+  relicary = equipRelic(relicary, 'ash-mantle', 'mantle')
+  expect(combatPowerFor(attributes())).toBe(281)
+  relicary = refineRelic(relicary, 'ash-mantle')
+  expect(combatPowerFor(attributes())).toBe(286)
+})
 
 it('refina, transfere, eleva o grau, encaixa e devolve o Prego', () => {
   let bag = addStock(newRelicary(), { ash: 20, ichor: 6, graft: 1, 'pin-power': 1, 'curse-core': 1 })

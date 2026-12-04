@@ -26,7 +26,7 @@ async function newHero(page, name, profession) {
   await page.getByRole('textbox', { name: 'Nome do herói' }).fill(name)
   await page.getByRole('button', { name: 'Começar aventura' }).click()
   await page.getByRole('heading', { name: 'Estação Aurora' }).waitFor()
-  await page.locator('.hero-vitals [role=meter]').waitFor()
+  await page.getByRole('meter', { name: 'Vida do personagem' }).waitFor()
   await quickBattle(page)
   return problems
 }

@@ -1,5 +1,20 @@
 # Registro de desenvolvimento
 
+## Correção · Poder total do HUD · 0.7.2
+
+- O HUD passou a usar a mesma fórmula do Índice de Calamidade do Relicário, agora em `src/domain/combat-power.ts`. Equipar ou refinar peças recalcula o número a partir dos atributos permanentes do herói.
+- O jogo preserva os cálculos de dano, os pesos do Índice de Calamidade e o formato de save. A calibração de novos pesos segue no plano de progressão.
+- Os 89 testes, o lint e a build passaram. No Chromium, equipar o Broche aumentou o Poder total em 13 mesmo após recarregar, e encaixar o Prego de Defesa acrescentou 6 ao HUD e ao Relicário. Os 960 registros da linha de base coincidiram com a Fase 2.
+
+## Fase 2 · Nível e XP · 0.7.1
+
+- `src/domain/experience.ts` concentra nível, XP inicial do nível e faixa atual. Perfil, Canalizador, painel de testes e HUD usam essas consultas.
+- A curva permanece em 100 XP por nível. As recompensas, o crescimento por nível e o formato do save v9 foram preservados. O painel mantém XP parcial quando o nível escolhido é o mesmo.
+- A branch parte do PR #24 e inclui o HUD do PR #21 como dependência. O rodapé e o pacote passam a mostrar a versão 0.7.1.
+- Os 88 testes passaram, assim como lint e build. Os 960 registros completos da linha de base mantiveram o SHA-256 da Fase 1. [Testes de XP](../tests/experience.test.ts)
+- A campanha foi verificada no Chromium com as três classes, incluindo o HUD com 60 XP, a passagem para o nível 2 com 40/100 XP, a retomada após recarregar e o celular offline. [Teste no navegador](../tests/browser.mjs)
+- Uma curva por capítulo e qualquer migração de progresso ficam para revisão separada. [Plano de progressão](RPG_PROGRESSION_PLAN.md)
+
 ## Fase 1 · Central de Balanceamento
 
 **Base** · motor 0.6.6 em `db42fe1`, com a linha de base do PR #23. O plano aprovado do PR #22 entrou na branch para receber o registro da fase.
