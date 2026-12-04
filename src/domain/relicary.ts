@@ -119,7 +119,10 @@ export function addRelic(relicary: Relicary, id: RelicId, key: string = id, sour
 export function addStock(relicary: Relicary, changes: Partial<Record<StockId, number>>): Relicary {
   const next = { ...relicary.stock }
   for (const id of Object.keys(changes) as StockId[]) {
-    const count = (next[id] ?? 0) + (changes[id] ?? 0)
+    const delta = changes[id]
+    const amount = delta === undefined ? 0 : delta
+    if (!isStock(id) || !Number.isSafeInteger(amount)) throw new Error('Material ou quantidade inválida.')
+    const count = (next[id] ?? 0) + amount
     if (!Number.isSafeInteger(count) || count < 0) throw new Error(`Quantidade insuficiente de ${materialSpec(id).name}.`)
     if (count) next[id] = count
     else delete next[id]

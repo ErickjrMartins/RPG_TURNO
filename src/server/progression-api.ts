@@ -1,0 +1,91 @@
+import { applyProgression, decodeCampaign, viewCampaign } from './progression-engine'
+import { parseProgressionCommand, ProgressionError } from './progression-command'
+import { readCampaign, readReceipt, writeProgression, type ProgressionDatabase, type StoredReceipt } from './progression-storage'
+
+export const progressionPath = '/api/progression'
+export const progressionBodyLimit = 4096
+
+function json(data: unknown, status = 200) {
+  return Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } })
+}
+
+async function readCommand(request: Request): Promise<unknown> {
+  const reader = request.body?.getReader()
+  if (!reader) throw new ProgressionError(400, 'Informe um comando JSON.')
+  const decoder = new TextDecoder('utf-8', { fatal: true })
+  let text = ''
+  let size = 0
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      size += value.length
+      if (size > progressionBodyLimit) {
+        await reader.cancel()
+        throw new ProgressionError(413, 'Comando acima do limite de tamanho.')
+      }
+      text += decoder.decode(value, { stream: true })
+    }
+    return JSON.parse(text + decoder.decode())
+  } catch (cause) {
+    if (cause instanceof ProgressionError) throw cause
+    throw new ProgressionError(400, 'Comando JSON inválido.')
+  }
+}
+
+async function fingerprint(value: string): Promise<string> {
+  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)))
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
+export async function handleProgression(request: Request, player: string | null, db?: ProgressionDatabase): Promise<Response> {
+  if (!player || player.length > 250) return json({ error: 'Entre na sua conta para abrir o progresso online.' }, 403)
+  if (!db) return json({ error: 'Progresso online indisponível.' }, 503)
+  if (request.method !== 'GET' && request.method !== 'POST') return json({ error: 'Método inválido.' }, 405)
+  if (request.method === 'POST' && (request.headers.get('origin') !== new URL(request.url).origin
+    || !/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type') ?? ''))) return json({ error: 'Origem da operação inválida.' }, 403)
+
+  const selected = player
+  const snapshot = async () => {
+    const stored = await readCampaign(db, selected)
+    return { revision: stored?.revision ?? 0, campaign: stored ? viewCampaign(decodeCampaign(stored.state)) : null }
+  }
+  try {
+    if (request.method === 'GET') return json(await snapshot())
+    const command = parseProgressionCommand(await readCommand(request))
+    const stamp = await fingerprint(JSON.stringify(command))
+    const respondReplay = async (receipt: StoredReceipt) => {
+      if (receipt.fingerprint !== stamp) return json({ error: 'Esta chave pertence a outro comando.' }, 409)
+      return json({ ...(await snapshot()), receipt: { revision: receipt.revision, outcome: JSON.parse(receipt.outcome) }, replayed: true })
+    }
+    const previousReceipt = await readReceipt(db, selected, command.requestId)
+    if (previousReceipt) return await respondReplay(previousReceipt)
+    const stored = await readCampaign(db, selected)
+    const conflict = async () => {
+      const receipt = await readReceipt(db, selected, command.requestId)
+      return receipt ? respondReplay(receipt) : json({ error: 'O progresso mudou. Atualize o estado antes de enviar outro comando.' }, 409)
+    }
+    if ((stored?.revision ?? 0) !== command.expected) return await conflict()
+    const current = stored ? decodeCampaign(stored.state) : null
+    const now = Date.now()
+    let result: ReturnType<typeof applyProgression>
+    try {
+      result = applyProgression(current, command, now, () => crypto.getRandomValues(new Uint32Array(1))[0]!)
+    } catch (cause) {
+      if (cause instanceof ProgressionError) throw cause
+      if (cause instanceof Error && cause.constructor === Error) throw new ProgressionError(422, cause.message)
+      throw cause
+    }
+    const revision = command.expected + 1
+    const committed = await writeProgression(db, {
+      player: selected, requestId: command.requestId, expected: command.expected, fingerprint: stamp, revision, now,
+      state: JSON.stringify(result.next), outcome: JSON.stringify(result.outcome),
+    })
+    if (!committed) return await conflict()
+    return json({ revision, campaign: viewCampaign(result.next), receipt: { revision, outcome: result.outcome }, replayed: false },
+      command.kind === 'create' ? 201 : 200)
+  } catch (cause) {
+    if (cause instanceof ProgressionError) return json({ error: cause.message }, cause.status)
+    return json({ error: 'Não foi possível processar o progresso online.' }, 503)
+  }
+}

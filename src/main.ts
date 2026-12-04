@@ -31,7 +31,7 @@ import { smithingAction, smithRelic } from './domain/smithing'
 import { claimLogin, claimRecharge, earnAppearance, isPack, openSeason, simulateRecharge, spinAltar } from './domain/events'
 import { isAppearance, wearAppearance } from './domain/wardrobe'
 import { harvestFarm, improveBuilding, isBuildingId, updateCity } from './domain/city'
-import { equip, hire, levelFor, isTroop, moveRecruit, newProfile, settleAttempt, startAttempt, trainRecruit, type Profile } from './domain/profile'
+import { equip, expandRelicary, hire, levelFor, isTroop, moveRecruit, newProfile, settleAttempt, startAttempt, trainRecruit, type Profile } from './domain/profile'
 import { grantTestItem, setTestProgress } from './domain/test-admin'
 import { attuneRelic, chooseLineage, chooseMastery, dismantleRelic, dismantleRelics, gradeRelic, isGearSlot, isGlyph, isLineage, isPath, isPin, isRelicId, lockRelic, markRelicSet, organizeRelics, removePin, setPin, toggleGlyph, trainMastery, type Relicary } from './domain/relicary'
 import { isEquipmentSet } from './content/equipment-sets'
@@ -78,7 +78,7 @@ root.innerHTML = `
     <div class="view-width player-hud-slot" data-player-hud hidden></div>
     <main id="view" aria-busy="true"><p class="loading">Carregando Reinos da Aurora…</p></main>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.24.0 · BALANCEAMENTO ${balance.revision}</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.25.0 · BALANCEAMENTO ${balance.revision}</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!
@@ -700,13 +700,7 @@ function relicAction(action: string, value: string | undefined): boolean {
       return true
     case 'relic-organize': modifyRelicary(organizeRelics); return true
     case 'relic-dismantle': modifyRelicary(dismantleRelics, () => { relicState.bulk = false }); return true
-    case 'relic-expand':
-      void campaign((current) => {
-        const { expansionCredits, expansionSlots, maxCapacity } = balance.economy.inventory
-        if (current.gold < expansionCredits || current.relicary.capacity >= maxCapacity) throw new Error('Espaço ou créditos insuficientes.')
-        return { ...current, gold: current.gold - expansionCredits, relicary: { ...current.relicary, capacity: current.relicary.capacity + expansionSlots } }
-      })
-      return true
+    case 'relic-expand': void campaign(expandRelicary); return true
     case 'equip-slot': if (item && (isGearSlot(value) || isTroop(value))) void campaign((current) => equip(current, item.key, value)); return true
     case 'relic-lock': if (item) modifyRelicary((bag) => lockRelic(bag, item.key)); return true
     case 'relic-set-mark': {

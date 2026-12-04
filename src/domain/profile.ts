@@ -379,6 +379,15 @@ export function equip(profile: Profile, key: string, slot?: Parameters<typeof eq
   return { ...profile, relicary: equipRelic(profile.relicary, key, destination) }
 }
 
+export function expandRelicary(profile: Profile): Profile {
+  const { expansionCredits, expansionSlots, maxCapacity } = balance.economy.inventory
+  if (profile.pending) throw new Error('Expanda o Relicário na base.')
+  if (profile.gold < expansionCredits || profile.relicary.capacity + expansionSlots > maxCapacity) {
+    throw new Error('Espaço ou créditos insuficientes.')
+  }
+  return { ...profile, gold: profile.gold - expansionCredits, relicary: { ...profile.relicary, capacity: profile.relicary.capacity + expansionSlots } }
+}
+
 export function trainingCost(level: number) {
   const cost = balance.economy.troopTrainingPerLevel
   return { gold: cost.gold * level, supplies: cost.supplies * level }
