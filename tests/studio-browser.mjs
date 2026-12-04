@@ -42,6 +42,10 @@ try {
   const candidate = await browser.newPage({ reducedMotion: 'reduce' })
   assert.equal(await begin(candidate, 'Candidata'), baseline + 20)
   const activated = (await (await admin.request.get(new URL('api/balance/active', url).href)).json()).config.revision
+  const cached = await browser.newPage({ reducedMotion: 'reduce' })
+  await cached.goto(url)
+  await cached.locator('.game-footer').getByText(new RegExp(activated.replaceAll('.', '\\.'))).waitFor()
+  await cached.waitForFunction(() => navigator.serviceWorker.controller !== null)
   await game.reload()
   await game.getByRole('button', { name: 'Continuar' }).click()
   assert.equal(Number(await game.getByRole('meter', { name: 'Vida do personagem' }).getAttribute('aria-valuemax')), baseline)
@@ -55,7 +59,10 @@ try {
   await candidate.getByRole('button', { name: 'Continuar' }).click()
   assert.equal(Number(await candidate.getByRole('meter', { name: 'Vida do personagem' }).getAttribute('aria-valuemax')), baseline + 20)
   await candidate.locator('.game-footer').getByText(new RegExp(activated.replaceAll('.', '\\.'))).waitFor()
-  console.log('Studio em 390 px: edição, simulação, publicação e restauração verificadas. Duas batalhas mantiveram as revisões originais.')
+  await cached.context().setOffline(true)
+  assert.equal(await begin(cached, 'Offline'), baseline + 20)
+  await cached.locator('.game-footer').getByText(new RegExp(activated.replaceAll('.', '\\.'))).waitFor()
+  console.log('Studio em 390 px: edição, simulação, publicação, restauração, duas batalhas com revisões fixas e cache offline verificados.')
 } finally {
   await browser.close()
 }

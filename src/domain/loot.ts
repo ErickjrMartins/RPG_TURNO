@@ -62,8 +62,6 @@ export interface LootState {
   history: LootReceipt[]
 }
 
-const config = balance.loot
-const equipment = config.equipment
 const recruits = Object.keys(recruitsRelics) as (keyof typeof recruitsRelics)[]
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -107,7 +105,7 @@ export function appendLoot(profile: Profile, receipt: Omit<LootReceipt, 'revisio
   const misses = { ...current.misses }
   if (streak?.misses) misses[streak.key] = streak.misses
   else if (streak) delete misses[streak.key]
-  const history = [{ ...receipt, revision: balance.revision }, ...current.history].slice(0, config.historyLimit)
+  const history = [{ ...receipt, revision: balance.revision }, ...current.history].slice(0, balance.loot.historyLimit)
   return { ...profile, loot: { misses, history } }
 }
 
@@ -149,11 +147,11 @@ export function stockOdds(tables: readonly LootTable[], heroLevel: number) {
 }
 
 export function loginLootTable(): LootTable {
-  return { id: 'event:login', label: 'Login diário', level: 0, rows: config.tables.events.login }
+  return { id: 'event:login', label: 'Login diário', level: 0, rows: balance.loot.tables.events.login }
 }
 
 export function battleLootTables(attempt: Parameters<typeof encounterScale>[0], reinforced = false): LootTable[] {
-  const tables = config.tables
+  const tables = balance.loot.tables
   const { encounter } = attempt
   if (encounter === 'drill') return []
   const scale = encounterScale(attempt)
@@ -196,10 +194,10 @@ export function battleLootTables(attempt: Parameters<typeof encounterScale>[0], 
 }
 
 function enemyTable({ boss, model, level, name }: EnemyDefinition, slot: number): LootTable {
-  if (boss) return { id: `boss:${boss}`, label: name, level, rows: config.tables.bosses[boss] }
+  if (boss) return { id: `boss:${boss}`, label: name, level, rows: balance.loot.tables.bosses[boss] }
   const id = model!
   const label = id === 'crawler' ? 'Rastejante de Concreto' : id === 'wisp' ? 'Vulto do Véu' : monsters[id].name
-  return { id: `enemy:${id}:${slot}`, label, level, rows: config.tables.enemies[id], enemy: id }
+  return { id: `enemy:${id}:${slot}`, label, level, rows: balance.loot.tables.enemies[id], enemy: id }
 }
 
 export function gearStreak(zoneId: ZoneId, challenge: boolean, tier?: number): string {
@@ -208,6 +206,7 @@ export function gearStreak(zoneId: ZoneId, challenge: boolean, tier?: number): s
 
 export function gearOdds(zoneId: ZoneId, heroLevel: number, challenge: boolean, tierId: number | undefined, misses: number) {
   const tier = tierId === undefined ? undefined : equipmentTier(tierId)
+  const { equipment } = balance.loot
   const mode = challenge ? 'challenge' : 'normal'
   const table = tier ? equipment.tier : equipment.bosses[zoneId]?.[mode] ?? equipment[mode]
   const protectedDrop = table.chance > 0 && equipment.pityAfter > 0 && misses + 1 >= equipment.pityAfter
@@ -218,6 +217,7 @@ export function gearOdds(zoneId: ZoneId, heroLevel: number, challenge: boolean, 
 }
 
 function rarityOdds(ceiling: Rarity, enemyLevel: number, heroLevel: number, minimum?: Rarity) {
+  const { equipment } = balance.loot
   const level = Math.min(enemyLevel, heroLevel + equipment.maxLevelAboveHero)
   const allowed = rarities.filter((rarity) => rarityRank(rarity) <= rarityRank(ceiling)
     && equipment.rarityWeights[rarity] > 0 && equipment.minEnemyLevel[rarity] <= level)
@@ -228,6 +228,7 @@ function rarityOdds(ceiling: Rarity, enemyLevel: number, heroLevel: number, mini
 }
 
 export function dungeonGearOdds(dungeon: NonNullable<ReturnType<typeof encounterScale>['dungeon']>, heroLevel: number, misses: number) {
+  const { equipment } = balance.loot
   const { gearChance, minRarity, maxRarity } = dungeon.rules
   const protectedDrop = gearChance > 0 && equipment.pityAfter > 0 && misses + 1 >= equipment.pityAfter
   return { chance: protectedDrop ? 1 : gearChance, protectedDrop,
@@ -251,7 +252,7 @@ function drawRarity(odds: ReturnType<typeof rarityOdds>, roll: number): Rarity {
 
 export function enemyGearOdds(tables: readonly LootTable[], heroLevel: number) {
   return tables.flatMap(({ id, enemy, label, level }) => {
-    const table = enemy && equipment.enemies[enemy]
+    const table = enemy && balance.loot.equipment.enemies[enemy]
     if (!table || table.chance <= 0 || level < table.minEnemy || heroLevel < table.minHero) return []
     return [{ id, label, chance: table.chance, rarities: rarityOdds(table.maxRarity, level, heroLevel) }]
   })
@@ -275,6 +276,7 @@ export function rollEquipment(attempt: Attempt, zoneId: ZoneId, heroLevel: numbe
   const rarity = drawRarity(odds.rarities, lootRandom(attempt.seed, seat, 'equipment:rarity'))
   const tier = attempt.tier === undefined ? undefined : equipmentTier(attempt.tier)
   const spec = zone(zoneId)
+  const { equipment } = balance.loot
   const allModels = challenge && bosses[zoneId].level >= equipment.fullPoolEnemyLevel
   const pool = tier ? [tier.weapon, tier.armor] : allModels ? recruits : [...new Set<RelicId>([spec.relic, 'ember-loop', 'hollow-loop'])]
   const eligible = pool.filter((id) => rarityRank(relicSpec(id).rarity) <= rarityRank(rarity))

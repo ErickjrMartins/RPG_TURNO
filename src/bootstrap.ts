@@ -1,4 +1,5 @@
 import { bundledBalance, installBalance } from './content/balance/runtime'
+import { validateStudioBalance } from './content/balance/studio-fields'
 import { readCampaignHeader } from './persistence/database'
 
 const cacheKey = `aurora-balance-${bundledBalance.schemaVersion}`
@@ -6,7 +7,7 @@ const cacheKey = `aurora-balance-${bundledBalance.schemaVersion}`
 async function loadBalance(): Promise<void> {
   const campaign = await readCampaignHeader().catch(() => undefined)
   if (campaign?.pending) {
-    try { installBalance(campaign.pendingBalance ?? bundledBalance) } catch { /* A revisão da build segue disponível. */ }
+    try { installBalance(campaign.pendingBalance ? validateStudioBalance(campaign.pendingBalance) : bundledBalance) } catch { /* A revisão da build segue disponível. */ }
     return
   }
   try {
@@ -16,13 +17,13 @@ async function loadBalance(): Promise<void> {
       })
       if (response.ok) {
         const { config } = await response.json()
-        installBalance(config)
+        installBalance(validateStudioBalance(config))
         try { localStorage.setItem(cacheKey, JSON.stringify(config)) } catch { /* Jogável sem espaço para cache. */ }
         return
       }
     }
   } catch { /* O modo offline usa a última revisão válida. */ }
-  try { installBalance(JSON.parse(localStorage.getItem(cacheKey) ?? 'null')) } catch { /* Usa a revisão da build. */ }
+  try { installBalance(validateStudioBalance(JSON.parse(localStorage.getItem(cacheKey) ?? 'null'))) } catch { /* Usa a revisão da build. */ }
 }
 
 if (import.meta.env.MODE !== 'portable' && new URL(location.href).searchParams.has('balance-studio')) {

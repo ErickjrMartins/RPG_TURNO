@@ -19,10 +19,9 @@ export interface RecipeScale {
 }
 type MaterialKind = keyof Scaling['materials']
 type Yield = Partial<Record<StockId, number>>
-const defaults = balance.crafting.scaling
-const directYields = new Map<number, Yield>()
+const yieldsByRevision = new WeakMap<BalanceConfig, Map<number, Yield>>()
 
-export function scaledMaterialQuantity(base: number, scale: RecipeScale, kind: MaterialKind, yieldPerEffort: number, config = defaults) {
+export function scaledMaterialQuantity(base: number, scale: RecipeScale, kind: MaterialKind, yieldPerEffort: number, config = balance.crafting.scaling) {
   const multiplier = config.rarity[scale.rarity] * config.category[scale.category] * config.materials[kind]
   const quantity = Math.ceil(base * config.tierBase ** (scale.tier - 1) * multiplier)
   const budget = config.budget[scale.method] * (kind === 'boss' ? config.bossBudgetFraction : 1)
@@ -33,7 +32,7 @@ export function scaledMaterialQuantity(base: number, scale: RecipeScale, kind: M
 function expeditionYield(zone: ZoneId, challenge: boolean, tier?: number): Yield {
   const attempt = { encounter: zone, challenge: challenge ? true as const : undefined, tier }
   const { level } = encounterScale(attempt)
-  const weights = defaults.effort
+  const weights = balance.crafting.scaling.effort
   const effort = tier ? weights.tierChallenge + weights.tierStep * (tier - 2) : challenge ? weights.challenge : weights.normal
   const result: Yield = {}
   for (const { item, amount } of repeatableExpeditionAwards(zone, challenge, tier)) result[item] = amount / effort
@@ -44,6 +43,11 @@ function expeditionYield(zone: ZoneId, challenge: boolean, tier?: number): Yield
 }
 
 function bestRepeatableYield(tier: number): Yield {
+  let directYields = yieldsByRevision.get(balance)
+  if (!directYields) {
+    directYields = new Map()
+    yieldsByRevision.set(balance, directYields)
+  }
   const saved = directYields.get(tier)
   if (saved) return saved
   const routes = tier === 1

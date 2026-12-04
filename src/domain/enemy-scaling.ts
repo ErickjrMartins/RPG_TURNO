@@ -46,7 +46,6 @@ export interface EncounterScale {
   dungeon?: NonNullable<ReturnType<typeof dungeonSelection>>
 }
 
-const config = balance.enemies
 const { stationLevel, commonLevelsBelowBoss } = balance.experience.rewards
 const creatures = { crawler: { name: 'Rastejante de Concreto', art: 'crawler', hp: 50, power: 14, defense: 5, speed: 6 },
   wisp: { name: 'Vulto do Véu', art: 'wisp', hp: 37, power: 14, defense: 3, speed: 9 } } as const
@@ -63,12 +62,13 @@ export function encounterScale(attempt: EncounterSelection): EncounterScale {
     encounter, region, baseLevel, tier: dungeon?.route.tier.id ?? tier?.id ?? 1, difficulty: attempt.challenge && expedition ? 'challenge' : 'normal',
     content: dungeon ? 'dungeon' : encounter === 'nest' ? 'nest' : tower ? 'tower' : expedition ? 'expedition' : encounter === 'drill' ? 'training' : 'campaign',
     participants: encounter === 'nest' ? Math.min(4, Math.max(1, attempt.teamSize ?? 1)) : 1,
-    level: dungeon?.level ?? tier?.minLevel ?? (tower ? Math.max(baseLevel, config.towerLevel) : baseLevel),
+    level: dungeon?.level ?? tier?.minLevel ?? (tower ? Math.max(baseLevel, balance.enemies.towerLevel) : baseLevel),
     ...(dungeon ? { dungeon } : {}),
   }
 }
 
 function scaledEnemy(base: EnemyBase, scale: EncounterScale, level: number, anchor: number, category: EnemyCategory, boss?: BossId): EnemyStats {
+  const config = balance.enemies
   const factors = [config.categories[category], config.regions[scale.region], config.difficulty[scale.difficulty], config.content[scale.content]]
   if (scale.dungeon) factors.push(scale.dungeon.rules.stats)
   if (boss) factors.push(config.bossStats[boss])
@@ -86,6 +86,7 @@ function scaledEnemy(base: EnemyBase, scale: EncounterScale, level: number, anch
 }
 
 function suggestion(scale: EncounterScale, stats: EnemyStats, boss: BossId): number {
+  const config = balance.enemies
   const { hp, power, defense, mechanic } = config.recommendedPower
   const baseline = Object.entries(balance.character.classes).map(([id, base]) => {
     const growth = balance.character.heroGrowth.overrides[id as keyof typeof balance.character.classes] ?? balance.character.heroGrowth.standard

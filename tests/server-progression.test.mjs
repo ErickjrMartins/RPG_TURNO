@@ -2,11 +2,14 @@ import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { expect, it } from 'vitest'
 import { balance } from '../src/content/balance/index.ts'
+import { withBalance } from '../src/content/balance/runtime.ts'
+import { startBattle } from '../src/domain/battle.ts'
 import { craftingDetails } from '../src/domain/crafting.ts'
 import { addStock } from '../src/domain/relicary.ts'
 import { strengtheningDetails } from '../src/domain/strengthening.ts'
 import { handleProgression, progressionPath } from '../src/server/progression-api.ts'
 import { decodeCampaign } from '../src/server/progression-engine.ts'
+import { activeBalancePath, adminBalancePath, handleBalanceRequest } from '../src/studio/api.ts'
 
 const origin = 'https://aurora.example'
 const url = origin + progressionPath
@@ -18,13 +21,15 @@ function setup() {
   const sqlite = new DatabaseSync(':memory:')
   sqlite.exec(migration('0000_balance_versions.sql'))
   sqlite.prepare('INSERT INTO balance_versions VALUES (?, ?, ?, ?, ?, ?)')
-    .run(1, 'Revisão anterior', 'dono', '2026-12-04', null, JSON.stringify(balance))
+    .run(1, 'Revisão anterior', 'dono', '2026-12-04', null, JSON.stringify({ ...balance, schemaVersion: 17 }))
   sqlite.exec(migration('0001_server_progression.sql'))
   const db = {
     prepare(sql) {
       const statement = sqlite.prepare(sql)
-      const bound = (...args) => ({ bind: bound, first: async () => statement.get(...args) ?? null,
-        write: () => ({ meta: { changes: Number(statement.run(...args).changes) } }) })
+      const bound = (...args) => {
+        const write = () => ({ meta: { changes: Number(statement.run(...args).changes) } })
+        return { bind: bound, first: async () => statement.get(...args) ?? null, run: async () => write(), write }
+      }
       return bound()
     },
     async batch(statements) {
@@ -43,8 +48,11 @@ function setup() {
     method: 'POST', headers: { Origin: caller, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   } : {}), account, db)
   const count = () => sqlite.prepare('SELECT COUNT(*) AS count FROM online_command_receipts WHERE player_id = ?').get(player).count
-  const saved = () => sqlite.prepare('SELECT revision, state FROM online_campaigns WHERE player_id = ?').get(player)
-  return { db, sqlite, handle, count, saved }
+  const saved = (account = player) => sqlite.prepare('SELECT revision, state FROM online_campaigns WHERE player_id = ?').get(account)
+  const studio = (path, body) => handleBalanceRequest(new Request(origin + path, body ? {
+    method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  } : {}), 'dono', db)
+  return { db, sqlite, handle, count, saved, studio }
 }
 
 function command(kind, expected, args = {}) {
@@ -54,7 +62,10 @@ function command(kind, expected, args = {}) {
 async function play(handle, revision, encounter) {
   const response = await handle(command('start', revision, { encounter }))
   expect(response.status).toBe(200)
-  let state = await response.json()
+  return finishBattle(handle, await response.json())
+}
+
+async function finishBattle(handle, state) {
   const attempt = state.campaign.profile.pending.id
   let final
   for (let i = 0; i < 14 && state.campaign.battle; i++) {
@@ -186,6 +197,62 @@ it('protege uma tentativa de uma revisão antiga sem descartar a campanha ou con
     expect(abandoned.campaign.profile.gold).toBe(0)
     expect(abandoned.campaign.profile.hero.xp).toBe(0)
     expect(abandoned.campaign.rules).toBe(balance.revision)
+  } finally { sqlite.close() }
+})
+
+it('usa a revisão do Studio e mantém duas batalhas consistentes após publicação e restauração', async () => {
+  const { handle, saved, studio, sqlite } = setup()
+  const secondPlayer = (body) => handle(body, 'segunda-conta')
+  const publish = async (expected, hp, gold, xp) => {
+    const config = structuredClone(balance)
+    config.character.classes.warrior.hp = hp
+    config.dungeonRewards.encounters.ruins.gold = gold
+    config.experience.hero.baseXp = xp
+    const response = await studio(adminBalancePath, { action: 'publish', expected, label: 'Revisão de teste', config })
+    expect(response.status).toBe(201)
+    const payload = await response.json()
+    expect((await (await studio(activeBalancePath)).json()).config).toEqual(payload.active.config)
+    return payload.active
+  }
+  const enter = async (dispatch) => {
+    const entrance = await dispatch(command('create', 0, create))
+    expect(entrance.status).toBe(201)
+    const battle = await dispatch(command('start', 1, { encounter: 'ruins' }))
+    expect(battle.status).toBe(200)
+    return battle.json()
+  }
+  try {
+    const first = await publish(0, 180, 76, 200)
+    const openA = await enter(handle)
+    const second = await publish(first.version, 260, 92, 400)
+    const [openB, resumedA] = await Promise.all([enter(secondPlayer), handle().then((reply) => reply.json())])
+    expect(resumedA.campaign).toEqual(openA.campaign)
+    for (const [open, revision, account] of [[openA, first, player], [openB, second, 'segunda-conta']]) {
+      const raw = JSON.parse(saved(account).state)
+      const localUnits = withBalance(revision.config, () => {
+        const current = decodeCampaign(raw).profile
+        return startBattle(current).units.map(({ id, hp, maxHp }) => ({ id, hp, maxHp }))
+      })
+      expect(open.campaign.rules).toBe(revision.config.revision)
+      expect(open.campaign.battle.units.map(({ id, hp, maxHp }) => ({ id, hp, maxHp }))).toEqual(localUnits)
+    }
+
+    const restored = await studio(adminBalancePath, { action: 'restore', expected: second.version, source: first.version, label: 'Restauração' })
+    expect(restored.status).toBe(201)
+    const { active } = await restored.json()
+    const [endA, endB] = await Promise.all([finishBattle(handle, openA), finishBattle(secondPlayer, openB)])
+    for (const [completed, revision] of [[endA, first], [endB, second]]) {
+      expect(completed.state.campaign.profile.gold).toBe(revision.config.dungeonRewards.encounters.ruins.gold)
+      expect(completed.state.campaign.profile.loot.history[0].revision).toBe(revision.config.revision)
+    }
+    const resumed = await (await secondPlayer()).json()
+    expect(resumed.campaign.rules).toBe(active.config.revision)
+    expect(resumed.campaign.profile.hero.xp).toBe(Math.floor(endB.state.campaign.profile.hero.xp / 2))
+    expect(resumed.campaign.profile.gold).toBe(endB.state.campaign.profile.gold)
+    const replay = await (await secondPlayer(endB.final)).json()
+    expect(replay.replayed).toBe(true)
+    expect(replay.receipt).toEqual(endB.state.receipt)
+    expect(balance.revision).toBe(`${balance.schemaVersion}.0.0`)
   } finally { sqlite.close() }
 })
 

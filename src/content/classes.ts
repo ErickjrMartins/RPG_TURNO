@@ -19,7 +19,7 @@ export const classes = {
     resource: 'Ímpeto',
     icon: '⚔︎',
     color: '#dcaf7a',
-    attributes: balance.character.classes.warrior,
+    get attributes() { return balance.character.classes.warrior },
   },
   archer: {
     name: 'Atirador',
@@ -31,7 +31,7 @@ export const classes = {
     resource: 'Concentração',
     icon: '➶',
     color: '#b9ce9d',
-    attributes: balance.character.classes.archer,
+    get attributes() { return balance.character.classes.archer },
   },
   mage: {
     name: 'Canalizador',
@@ -43,7 +43,7 @@ export const classes = {
     resource: 'Foco',
     icon: '✧',
     color: '#c9aadf',
-    attributes: balance.character.classes.mage,
+    get attributes() { return balance.character.classes.mage },
   },
 } as const
 

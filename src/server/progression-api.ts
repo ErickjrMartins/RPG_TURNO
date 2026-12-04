@@ -1,4 +1,6 @@
-import { applyProgression, decodeCampaign, viewCampaign } from './progression-engine'
+import { withBalance } from '../content/balance/runtime'
+import { activeBalance, balanceByRevision } from './balance-revisions'
+import { applyProgression, decodeCampaign, readCampaignState, viewCampaign } from './progression-engine'
 import { parseProgressionCommand, ProgressionError } from './progression-command'
 import { readCampaign, readReceipt, writeProgression, type ProgressionDatabase, type StoredReceipt } from './progression-storage'
 
@@ -38,6 +40,11 @@ async function fingerprint(value: string): Promise<string> {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
+async function campaignBalance(db: ProgressionDatabase, state: ReturnType<typeof readCampaignState> | null) {
+  const pinned = state?.battle && await balanceByRevision(db, state.rules)
+  return pinned || (await activeBalance(db)).config
+}
+
 export async function handleProgression(request: Request, player: string | null, db?: ProgressionDatabase): Promise<Response> {
   if (!player || player.length > 250) return json({ error: 'Entre na sua conta para abrir o progresso online.' }, 403)
   if (!db) return json({ error: 'Progresso online indisponível.' }, 503)
@@ -48,7 +55,10 @@ export async function handleProgression(request: Request, player: string | null,
   const selected = player
   const snapshot = async () => {
     const stored = await readCampaign(db, selected)
-    return { revision: stored?.revision ?? 0, campaign: stored ? viewCampaign(decodeCampaign(stored.state)) : null }
+    if (!stored) return { revision: 0, campaign: null }
+    const state = readCampaignState(stored.state)
+    const config = await campaignBalance(db, state)
+    return { revision: stored.revision, campaign: withBalance(config, () => viewCampaign(decodeCampaign(state))) }
   }
   try {
     if (request.method === 'GET') return json(await snapshot())
@@ -66,23 +76,26 @@ export async function handleProgression(request: Request, player: string | null,
       return receipt ? respondReplay(receipt) : json({ error: 'O progresso mudou. Atualize o estado antes de enviar outro comando.' }, 409)
     }
     if ((stored?.revision ?? 0) !== command.expected) return await conflict()
-    const current = stored ? decodeCampaign(stored.state) : null
+    const current = stored ? readCampaignState(stored.state) : null
+    const config = await campaignBalance(db, current)
     const now = Date.now()
-    let result: ReturnType<typeof applyProgression>
-    try {
-      result = applyProgression(current, command, now, () => crypto.getRandomValues(new Uint32Array(1))[0]!)
-    } catch (cause) {
-      if (cause instanceof ProgressionError) throw cause
-      if (cause instanceof Error && cause.constructor === Error) throw new ProgressionError(422, cause.message)
-      throw cause
-    }
+    const result = withBalance(config, () => {
+      const decoded = current && decodeCampaign(current)
+      try {
+        return applyProgression(decoded, command, now, () => crypto.getRandomValues(new Uint32Array(1))[0]!)
+      } catch (cause) {
+        if (cause instanceof ProgressionError) throw cause
+        if (cause instanceof Error && cause.constructor === Error) throw new ProgressionError(422, cause.message)
+        throw cause
+      }
+    })
     const revision = command.expected + 1
     const committed = await writeProgression(db, {
       player: selected, requestId: command.requestId, expected: command.expected, fingerprint: stamp, revision, now,
       state: JSON.stringify(result.next), outcome: JSON.stringify(result.outcome),
     })
     if (!committed) return await conflict()
-    return json({ revision, campaign: viewCampaign(result.next), receipt: { revision, outcome: result.outcome }, replayed: false },
+    return json({ revision, campaign: withBalance(config, () => viewCampaign(result.next)), receipt: { revision, outcome: result.outcome }, replayed: false },
       command.kind === 'create' ? 201 : 200)
   } catch (cause) {
     if (cause instanceof ProgressionError) return json({ error: cause.message }, cause.status)

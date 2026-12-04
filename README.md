@@ -20,7 +20,7 @@ O **Balance Studio** aparece no topo para administradores. Edite as seções, va
 
 No Sites, o servidor usa a identidade autenticada e exige `AURORA_BALANCE_ADMIN_EMAIL` para a conta proprietária ou `AURORA_BALANCE_ADMIN_IDS` com IDs autenticados do próprio Site separados por vírgulas. O histórico usa o vínculo D1 `DB` e a migração em `drizzle/`. O modo local `npm start -- --admin` usa SQLite em `work/balance.sqlite`. Defina `AURORA_BALANCE_DB` para escolher outro banco. Use `npm run test:studio` com um banco de teste, pois a suíte ativa e restaura revisões na instância indicada.
 
-O jogo carrega a revisão ao abrir ou recarregar a página. Batalhas pendentes conservam a configuração da tentativa. Uma nova curva de XP preserva o nível e a proporção de progresso do save. O jogo pode usar a última revisão válida quando está offline. O Studio requer conexão com o servidor.
+O jogo carrega a revisão ao abrir ou recarregar a página. A batalha pendente no navegador conserva a configuração da tentativa. Uma nova curva de XP do mesmo esquema preserva o nível e a proporção de progresso do save, com arredondamento para XP inteiro. O jogo pode usar a última revisão válida quando está offline. O Studio requer conexão com o servidor.
 
 ### Progressão online
 
@@ -30,7 +30,7 @@ O endpoint autenticado `GET /api/progression` devolve a campanha online da conta
 
 O comando `create` recebe nome, classe e aparência. `start` recebe o encontro e suas opções. `turn` recebe o identificador da tentativa, a habilidade, o alvo e a opção de Jura. O servidor calcula a rodada e só concede recompensas ao encerrar o combate. A Forja, o estoque, os equipamentos e os eventos seguem o mesmo protocolo. Os testes locais podem usar `npm start -- --admin` com um `AURORA_BALANCE_DB` dedicado. A migração `0001_server_progression.sql` cria as tabelas do D1 sem reescrever o histórico de balanceamento.
 
-O motor online usa a configuração validada incluída na build. O estado persistido registra a versão do formato, a revisão das regras e a curva de XP. Se uma atualização deixar indisponível a revisão de uma luta online, o jogador pode encerrar a tentativa e manter o progresso já confirmado. A publicação dinâmica de revisões do Studio continua disponível na campanha local.
+O motor online consulta a mesma revisão ativa que o navegador. Uma batalha online usa a revisão registrada ao começar, inclusive para calcular a recompensa. Ativar ou restaurar outra revisão afeta os novos encontros. A API continua usando o identificador da tentativa, a revisão e a curva de XP já armazenados no save. Se uma revisão antiga estiver indisponível ou usar um esquema incompatível, o jogador pode encerrar essa tentativa e manter o progresso já confirmado.
 
 ### Ambiente local
 
