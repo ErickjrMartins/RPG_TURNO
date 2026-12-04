@@ -26,6 +26,7 @@ import { advanceBattle, playerAction, skillBlocked, startBattle, type Battle, ty
 import { exchangeCore, isZone, redeemEnergy, sweepZone } from './domain/campaign'
 import { craftRelic } from './domain/crafting'
 import { materialActions, workMaterial } from './domain/materials'
+import { sellRelic } from './domain/merchant'
 import { smithingAction, smithRelic } from './domain/smithing'
 import { claimLogin, claimRecharge, earnAppearance, isPack, openSeason, simulateRecharge, spinAltar } from './domain/events'
 import { isAppearance, wearAppearance } from './domain/wardrobe'
@@ -75,7 +76,7 @@ root.innerHTML = `
     <div class="view-width player-hud-slot" data-player-hud hidden></div>
     <main id="view" aria-busy="true"><p class="loading">Carregando Reinos da Aurora…</p></main>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.21.0</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.22.0</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!
@@ -622,6 +623,22 @@ function relicAction(action: string, value: string | undefined): boolean {
         relicState.chosen = ''
       })
       return true
+    case 'relic-ask-sale':
+      if (value === item?.key) relicState.smith = { sale: value }
+      break
+    case 'relic-cancel-sale':
+      relicState.smith = {}
+      break
+    case 'relic-sell': {
+      const price = Number(value)
+      if (item && relicState.smith.sale === item.key && Number.isSafeInteger(price) && price > 0) {
+        void campaign((current) => sellRelic(current, item.key, price, Date.now()), () => {
+          relicState.smith = {}
+          relicState.chosen = ''
+        })
+      }
+      return true
+    }
     case 'forge-recipes':
       document.getElementById('tier-forge-title')?.scrollIntoView({ block: 'start' })
       return true

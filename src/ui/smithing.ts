@@ -16,6 +16,7 @@ import { rarityLabel } from './rarity'
 export interface RelicSmithViewState {
   mode?: SmithingAction['kind']
   dismantle?: string
+  sale?: string
   strengthening?: { key: string; feedback: string }
   setMark?: string
   transferTarget?: string

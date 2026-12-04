@@ -120,8 +120,8 @@ const setEffect = object({
 })
 
 const configReader = object({
-  schemaVersion: (value: unknown, path: string): 15 => {
-    if (value !== 15) invalid(path, 'schema incompatível')
+  schemaVersion: (value: unknown, path: string): 16 => {
+    if (value !== 16) invalid(path, 'schema incompatível')
     return value
   },
   revision: textMatching(/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/),
@@ -319,6 +319,9 @@ const configReader = object({
     })),
   }),
   economy: object({
+    repeatCreditsPerDay: positiveCount, merchantCreditsPerDay: positiveCount, loginCredits: count, simulatedCashPerCycle: positiveCount,
+    resaleFraction: numberIn(0.01, 0.95),
+    workshopFees: object({ refineMaterial: count, convertMaterial: count, concentrateResidue: count, polish: count, enchant: count }),
     inventory: object({ initialCapacity: positiveCount, expansionSlots: positiveCount, maxCapacity: positiveCount, expansionCredits: positiveCount }),
     coreExchangeMarks: positiveCount,
     troopHiring: table(troops, money),
@@ -480,6 +483,10 @@ export function parseBalanceConfig(value: unknown): BalanceConfig {
   if (city.goldLimits.length !== city.maxBuildingLevel || city.laboratory.length !== city.maxBuildingLevel
       || Object.values(city.upgrades).some((upgrades) => upgrades.length !== city.maxBuildingLevel - 1)) {
     invalid('economy.city', 'as tabelas devem cobrir os níveis da cidade')
+  }
+  const { workshopFees, loginCredits, repeatCreditsPerDay, merchantCreditsPerDay } = config.economy
+  if (Math.max(loginCredits, repeatCreditsPerDay, merchantCreditsPerDay, ...Object.values(workshopFees)) > city.goldLimits[0]!) {
+    invalid('economy', 'limites de entrada e taxas precisam caber na tesouraria inicial')
   }
   const recipes = config.crafting.recipes
   if (recipes && new Set(recipes.map(({ id }) => id)).size !== recipes.length) invalid('crafting.recipes', 'identificadores repetidos')

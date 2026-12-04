@@ -272,6 +272,14 @@ No Difícil, um Vigia reforça a última fase do chefe. O Pesadelo soma um pulso
 
 Cada vitória entrega XP, Créditos, Provisões, materiais e de dois a cinco selos conforme a dificuldade. A primeira vitória em cada modo concede selos extras. Tabelas próprias controlam as chances de materiais e equipamentos, e a proteção de azar é individual por rota e modo. Quatro selos podem ser trocados por um resíduo do tier, ou por uma pedra de aprimoramento no T1.
 
+### Economia de Créditos
+
+As missões e os combates pagam na conclusão da tentativa. A primeira vitória de cada zona ou modo de masmorra tem pagamento próprio. Repetições de expedições e masmorras compartilham um limite de 220 Créditos por dia, com XP e espólios de combate disponíveis após o limite. O login diário concede até 12 Créditos. A Tesouraria determina quanto cabe no saldo.
+
+O comerciante do Relicário compra itens desequipados e desbloqueados. Equipamentos vendidos devolvem as gemas encaixadas. Vendas de peças e materiais compartilham um limite diário de 100 Créditos. Os dois limites renovam à meia-noite UTC. Uma peça fabricada rende no máximo metade do custo em Créditos da receita por unidade. Peças reconstituídas só com materiais podem ser desmontadas. Melhorias, raridade adicional e gemas não elevam o valor de venda.
+
+Fabricação, fortalecimento, melhorias da Central e treinamento consomem Créditos. O refino de materiais custa 2 Créditos. Converter materiais ou concentrar resíduos custa 1. Refinar um atributo de equipamento custa 6 e encantar custa 10. A simulação de recarga usa moeda própria e tem um teto de 960 Cash por ciclo.
+
 A expansão PvE prevê novas regiões, pesquisa, forja ampliada, talentos, gemas, montaria, criatura auxiliar, desafios locais e conquistas. Um QTE acessível é uma possibilidade para experimento futuro. Conta, PvP, guildas, combate cooperativo, chat e eventos online constituem uma fase posterior independente da presença na Pátio de Alvor.
 
 ## Critérios de aceitação do MVP

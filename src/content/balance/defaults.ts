@@ -2,8 +2,8 @@ import type { BalanceConfig } from './schema'
 
 // Valores da campanha atual. Null reserva um campo para uma decisão de balanceamento.
 export const balanceDefaults = {
-  schemaVersion: 15,
-  revision: '15.0.0',
+  schemaVersion: 16,
+  revision: '16.0.0',
   experience: {
     hero: { baseXp: 100, exponent: 1.8, maxLevel: 100, xpThresholds: null },
     difference: { zeroAt: 8, penaltyPerLevel: 0.12, bonusAfter: 1, bonusPerLevel: 0.05, maxBonus: 0.25 },
@@ -387,6 +387,8 @@ export const balanceDefaults = {
     },
   },
   economy: {
+    repeatCreditsPerDay: 220, merchantCreditsPerDay: 100, loginCredits: 12, simulatedCashPerCycle: 960,
+    resaleFraction: 0.5, workshopFees: { refineMaterial: 2, convertMaterial: 1, concentrateResidue: 1, polish: 6, enchant: 10 },
     inventory: { initialCapacity: 48, expansionSlots: 6, maxCapacity: 120, expansionCredits: 25 },
     coreExchangeMarks: 10,
     troopHiring: { sentry: { gold: 24, supplies: 2 }, bowman: { gold: 27, supplies: 2 } },

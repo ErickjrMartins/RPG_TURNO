@@ -6,6 +6,7 @@ import { advancedTiers, tierChallengeZone } from '../content/equipment-tiers'
 import type { DungeonDifficulty } from '../content/dungeon-modes'
 import { materialSpec, stock } from '../content/relics'
 import { energyLeft, tierChallengeBlock, zoneUnlocked } from '../domain/campaign'
+import { creditsRemaining } from '../domain/economy'
 import type { Profile } from '../domain/profile'
 import { safe } from './html'
 import { expeditionLootOdds, lootHistory } from './loot'
@@ -13,13 +14,15 @@ import { enemyPreview } from './enemy-preview'
 import { dungeonsView } from './dungeons'
 
 export function missionsView(profile: Profile, challenge: boolean, size: number, error: string, dungeonMode: DungeonDifficulty = 'normal', dungeonMessage = ''): string {
-  const energy = energyLeft(profile.campaign, Date.now())
+  const now = Date.now()
+  const energy = energyLeft(profile.campaign, now)
   const { stock: bag } = profile.relicary
   return `<section class="view-width base-screen" aria-labelledby="mission-title">
     <button class="back" data-action="camp">← &nbsp; ${baseName}</button>
     <div class="base-head"><div><div class="eyebrow"><span></span> DISTRITO INTERDITADO</div><h1 id="mission-title">Expedições</h1></div>
       <span class="resource-chip">Energia diária ${energy}/${dailyEnergy} · ${bag.marks ?? 0} Marcas de Expurgo</span></div>
     <p class="form-error" role="status">${safe(error)}</p>
+    <p>Créditos disponíveis em repetições hoje · ${creditsRemaining(profile, 'repeat', now)}/${balance.economy.repeatCreditsPerDay}. As primeiras vitórias têm prêmio próprio.</p>
     <div class="detail-actions"><a class="small-button" href="#dungeon-title">Ver Masmorras por tier</a></div>
     <section class="panel detail-panel">
       <h2>Zonas de Quarentena</h2>
