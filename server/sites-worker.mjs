@@ -1,8 +1,18 @@
 import { testAccessPath, testAccessResponse } from './test-admin.mjs'
+import { activeBalancePath, adminBalancePath, handleBalanceRequest } from '../src/studio/api.ts'
 
 export default {
   fetch(request, env) {
-    if (new URL(request.url).pathname !== testAccessPath) return env.ASSETS.fetch(request)
+    const path = new URL(request.url).pathname
+    if (path === activeBalancePath || path === adminBalancePath || path === `${adminBalancePath}/access`) {
+      const identity = request.headers.get('oai-authenticated-user-id')
+      const email = request.headers.get('oai-authenticated-user-email')?.trim().toLowerCase()
+      const admins = (env.AURORA_BALANCE_ADMIN_IDS ?? '').split(',').map((value) => value.trim())
+      const owner = env.AURORA_BALANCE_ADMIN_EMAIL?.trim().toLowerCase()
+      const allowed = !!identity && (admins.includes(identity) || !!owner && email === owner)
+      return handleBalanceRequest(request, allowed ? identity : null, env.DB)
+    }
+    if (path !== testAccessPath) return env.ASSETS.fetch(request)
     const owner = env.AURORA_ADMIN_EMAIL?.trim().toLowerCase()
     const email = request.headers.get('oai-authenticated-user-email')?.trim().toLowerCase()
     const user = request.headers.get('oai-authenticated-user-id')

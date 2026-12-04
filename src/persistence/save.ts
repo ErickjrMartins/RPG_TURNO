@@ -1,21 +1,40 @@
 import { decodeProfile, isProfile, type Profile } from '../domain/profile'
+import { balance, type BalanceConfig } from '../content/balance'
+import { bundledBalance } from '../content/balance/runtime'
+import { rebaseXp, thresholds, validXpBasis } from '../domain/experience'
+import { backupKey, campaignKey, openGameDatabase, profileStore } from './database'
 
-const databaseName = 'reinos-da-aurora'
-const storeName = 'profiles'
-const saveKey = 'campaign'
-const backupKey = 'last-valid'
+type StoredProfile = Profile & { xpBasis?: readonly number[]; pendingBalance?: BalanceConfig }
+
+function gameProfile(data: unknown): Profile | null {
+  const saved = data as Partial<StoredProfile> | undefined
+  if (saved?.schemaVersion !== 10 || !saved.hero || !Number.isSafeInteger(saved.hero.xp) || saved.hero.xp < 0) return decodeProfile(data)
+  const { xpBasis, ...profile } = saved
+  if (xpBasis !== undefined && !validXpBasis(xpBasis)) return null
+  return decodeProfile({ ...profile, hero: { ...saved.hero, xp: rebaseXp(saved.hero.xp, xpBasis) } })
+}
+
+function storeProfile(profile: Profile): StoredProfile {
+  const bundled = balance.revision === bundledBalance.revision
+  const current: StoredProfile = { ...profile }
+  if (bundled) delete current.xpBasis
+  else current.xpBasis = thresholds
+  if (profile.pending && !bundled) current.pendingBalance = balance
+  else delete current.pendingBalance
+  return current
+}
+
+export function pendingRevision(profile: Profile): string | undefined {
+  if (!profile.pending) return undefined
+  const saved = (profile as StoredProfile).pendingBalance
+  return saved?.schemaVersion === balance.schemaVersion ? saved.revision : bundledBalance.revision
+}
 
 export class SaveRepository {
   private constructor(private readonly db: IDBDatabase) {}
 
-  static open(): Promise<SaveRepository> {
-    return new Promise((resolve, reject) => {
-      const request = indexedDB.open(databaseName, 1)
-      request.onupgradeneeded = () => request.result.createObjectStore(storeName)
-      request.onerror = () => reject(new Error('O navegador não conseguiu abrir o salvamento local.'))
-      request.onblocked = () => reject(new Error('Feche outras abas do jogo para abrir o salvamento.'))
-      request.onsuccess = () => resolve(new SaveRepository(request.result))
-    })
+  static async open(): Promise<SaveRepository> {
+    return new SaveRepository(await openGameDatabase())
   }
 
   close(): void {
@@ -24,12 +43,12 @@ export class SaveRepository {
 
   load(): Promise<Profile | null> {
     return new Promise((resolve, reject) => {
-      const transaction = this.db.transaction(storeName, 'readonly')
-      const store = transaction.objectStore(storeName)
-      const current = store.get(saveKey)
+      const transaction = this.db.transaction(profileStore, 'readonly')
+      const store = transaction.objectStore(profileStore)
+      const current = store.get(campaignKey)
       const backup = store.get(backupKey)
       transaction.oncomplete = () => {
-        const available = decodeProfile(current.result) ?? decodeProfile(backup.result)
+        const available = gameProfile(current.result) ?? gameProfile(backup.result)
         if (available) resolve(available)
         else if (current.result === undefined && backup.result === undefined) resolve(null)
         else reject(new Error('O salvamento local está danificado.'))
@@ -40,23 +59,26 @@ export class SaveRepository {
 
   commit(expectedRevision: string | null, change: (profile: Profile | null) => Profile): Promise<Profile> {
     return new Promise((resolve, reject) => {
-      const transaction = this.db.transaction(storeName, 'readwrite')
-      const store = transaction.objectStore(storeName)
-      const current = store.get(saveKey)
+      const transaction = this.db.transaction(profileStore, 'readwrite')
+      const store = transaction.objectStore(profileStore)
+      const current = store.get(campaignKey)
       const backup = store.get(backupKey)
       let saved: Profile | undefined
       let error: unknown
       backup.onsuccess = () => {
         try {
-          const previous = decodeProfile(current.result) ?? decodeProfile(backup.result)
+          const fromCurrent = gameProfile(current.result)
+          const previous = fromCurrent ?? gameProfile(backup.result)
           if ((previous?.revision ?? null) !== expectedRevision) {
             throw new Error('O progresso mudou em outra aba. Volte ao título e recarregue o jogo.')
           }
           const next = change(previous)
           saved = { ...next, revision: Array.from(crypto.getRandomValues(new Uint32Array(3))).join('-') }
           if (!isProfile(saved)) throw new Error('O progresso gerado é inválido.')
-          if (previous) store.put(previous, backupKey)
-          store.put(saved, saveKey)
+          if (previous) store.put(fromCurrent ? current.result : backup.result, backupKey)
+          const record = storeProfile(saved)
+          store.put(record, campaignKey)
+          saved = record
         } catch (cause) {
           error = cause
           transaction.abort()

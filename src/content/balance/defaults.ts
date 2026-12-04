@@ -1,9 +1,11 @@
 import type { BalanceConfig } from './schema'
 
+const bossStats = { hp: 1, power: 1, defense: 1, speed: 1 }
+
 // Valores da campanha atual. Null reserva um campo para uma decisão de balanceamento.
 export const balanceDefaults = {
-  schemaVersion: 17,
-  revision: '17.0.0',
+  schemaVersion: 18,
+  revision: '18.0.0',
   experience: {
     hero: { baseXp: 100, exponent: 1.8, maxLevel: 100, xpThresholds: null },
     difference: { zeroAt: 8, penaltyPerLevel: 0.12, bonusAfter: 1, bonusPerLevel: 0.05, maxBonus: 0.25 },
@@ -319,6 +321,8 @@ export const balanceDefaults = {
     },
     party: { hp: 0.19, power: 0.035, defense: 0.015 },
     recommendedPower: { hp: 0.44, power: 2.8, defense: 2, mechanic: 32, tier: 435 },
+    bossStats: { gate: bossStats, watch: bossStats, hollow: bossStats, core: bossStats, drowned: bossStats, mothvault: bossStats,
+      frostpath: bossStats, observatory: bossStats, nest: bossStats, 'frost-sentinel': bossStats, 'spire-sentinel': bossStats },
     bosses: {
       gate: { resistance: 0, damageReduction: 0, mechanics: 1 },
       watch: { resistance: 2, damageReduction: 0, mechanics: 1 },

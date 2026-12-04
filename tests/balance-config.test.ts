@@ -5,7 +5,7 @@ describe('configuração de balanceamento', () => {
   it('carrega uma revisão serializável e devolve uma cópia imutável', () => {
     const input = { ...balance, experience: { ...balance.experience, hero: { ...balance.experience.hero, baseXp: 110 } } }
     const candidate = parseBalanceConfig(JSON.parse(JSON.stringify(input)))
-    expect(candidate).toMatchObject({ schemaVersion: 17, revision: '17.0.0' })
+    expect(candidate).toMatchObject({ schemaVersion: 18, revision: '18.0.0' })
     expect(candidate.experience.hero.baseXp).toBe(110)
     expect(balance.experience.hero.baseXp).toBe(100)
     expect(Object.isFrozen(candidate.experience.hero)).toBe(true)

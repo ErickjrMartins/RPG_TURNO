@@ -43,7 +43,7 @@ import { evolveEquipment, transferEquipment } from './domain/equipment-migration
 import { strengthenRelic } from './domain/strengthening'
 import { GameAudio, type Cue } from './game/audio'
 import type { ArenaScene } from './game/stage'
-import { SaveRepository } from './persistence/save'
+import { pendingRevision, SaveRepository } from './persistence/save'
 import { battleView, resultView } from './ui/combat'
 import { BossHud } from './ui/boss-hud'
 import { PlayerHud } from './ui/player-hud'
@@ -70,6 +70,7 @@ root.innerHTML = `
         </button>
         <div class="topbar-actions">
           <button type="button" class="audio-button test-admin-button" data-action="test-admin-open" hidden>Testes</button>
+          <a class="small-button" href="?balance-studio=1" data-balance-studio hidden>Balance Studio</a>
           <button class="audio-button" data-action="audio" aria-label="Áudio" aria-pressed="true"><span aria-hidden="true">♪</span> <span id="audio-text">Áudio ligado</span></button>
         </div>
       </div>
@@ -77,7 +78,7 @@ root.innerHTML = `
     <div class="view-width player-hud-slot" data-player-hud hidden></div>
     <main id="view" aria-busy="true"><p class="loading">Carregando Reinos da Aurora…</p></main>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.23.0</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.24.0 · BALANCEAMENTO ${balance.revision}</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!
@@ -442,6 +443,10 @@ async function continueGame(): Promise<void> {
     return
   }
   if (profile?.pending) {
+    if (pendingRevision(profile) !== balance.revision) {
+      location.reload()
+      return
+    }
     enterBattle()
   } else if (profile?.completed.includes('ruins')) {
     if (profile.city.farm.since === null) {
@@ -1095,6 +1100,11 @@ try {
 }
 render()
 refreshTestAdminAccess()
+if (import.meta.env.MODE !== 'portable') {
+  void fetch(new URL('api/balance-studio/access', document.baseURI), { cache: 'no-store', redirect: 'error' }).then(async (response) => {
+    if (response.ok && (await response.json()).allowed === true) root.querySelector<HTMLElement>('[data-balance-studio]')!.hidden = false
+  }).catch(() => {})
+}
 window.addEventListener('online', refreshTestAdminAccess)
 window.addEventListener('offline', refreshTestAdminAccess)
 

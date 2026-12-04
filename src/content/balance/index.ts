@@ -1,5 +1,4 @@
-import { balanceDefaults } from './defaults'
-import { parseBalanceConfig } from './schema'
+import { installedBalance } from './runtime'
 
-export const balance = parseBalanceConfig(balanceDefaults)
+export const balance = installedBalance()
 export { parseBalanceConfig, type BalanceConfig } from './schema'

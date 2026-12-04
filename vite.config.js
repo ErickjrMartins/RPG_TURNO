@@ -16,6 +16,7 @@ export default defineConfig(({ mode }) => ({
     },
   }],
   test: { include: ['tests/**/*.test.{ts,mjs}'] },
+  worker: { format: 'es' },
   build: {
     // Phaser is a separately loaded engine chunk. Keep a size warning above its current baseline.
     chunkSizeWarningLimit: 1250,

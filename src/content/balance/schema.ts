@@ -120,8 +120,8 @@ const setEffect = object({
 })
 
 const configReader = object({
-  schemaVersion: (value: unknown, path: string): 17 => {
-    if (value !== 17) invalid(path, 'schema incompatível')
+  schemaVersion: (value: unknown, path: string): 18 => {
+    if (value !== 18) invalid(path, 'schema incompatível')
     return value
   },
   revision: textMatching(/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/),
@@ -279,6 +279,7 @@ const configReader = object({
     recommendedPower: object({ hp: numberIn(0, 100), power: numberIn(0, 100), defense: numberIn(0, 100),
       mechanic: numberIn(0, 1000), tier: numberIn(0, 10_000) }),
     bosses: table(bossIds, object({ resistance: numberIn(0, 50, true), damageReduction: numberIn(0, 0.25), mechanics: numberIn(1, 5, true) })),
+    bossStats: table(bossIds, object({ hp: numberIn(0.25, 4), power: numberIn(0.25, 4), defense: numberIn(0.25, 4), speed: numberIn(0.25, 4) })),
   }),
   combat: object({
     damage: object({ minimum: positiveCount, defenseFactor: nonNegative, ordinaryBase: multiplier, ordinarySpread: nonNegative, maxDamageReduction: probability }),

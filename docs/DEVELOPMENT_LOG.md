@@ -1,5 +1,12 @@
 # Registro de desenvolvimento
 
+## Balance Studio · 0.24.0
+
+- O BalanceConfig 18.0.0 centraliza multiplicadores individuais de chefes. O Studio edita e valida as seções de progressão, equipamento, reforço, saques, Forja, poder e recompensas. A simulação usa os mesmos módulos de domínio em um Worker isolado.
+- A API protege o histórico e as mutações com identidade administrativa. A publicação é transacional e usa a revisão esperada. A restauração cria uma nova versão. O deploy usa Worker e D1, com SQLite para `npm start -- --admin`.
+- A abertura carrega a última revisão disponível. O IndexedDB preserva a configuração de batalhas pendentes e ajusta o XP acumulado ao carregar uma nova curva. O cliente offline pode usar a última revisão válida em cache.
+- O Chromium verificou a edição e os oito resultados de simulação em 390 px, a ativação, o efeito da mudança em uma nova sessão, a restauração e a preservação de duas batalhas abertas em versões diferentes. As projeções de tempo e de combate dependem do cenário e da estratégia automatizada.
+
 ## Metas de progressão · 0.23.0
 
 - Base no PR #45 mesclado. O BalanceConfig 17.0.0 registra as metas de tempo ativo, usa o XP necessário ao herói dentro do tier e dá bônus na primeira vitória de cada modo. A Estação leva ao primeiro fortalecimento do Broche.
