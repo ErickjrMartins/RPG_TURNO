@@ -152,7 +152,7 @@ A primeira conclusão de cada expedição entrega a relíquia de raridade base. 
 
 As famílias vão de T1 Recruta (níveis 1–9) a T10 Divino (90–100). O tier da família define requisito de entrada, orçamento de atributos e conjunto. O grau de promoção vai de 1 a 3 dentro da peça. Lâminas e Mantos das famílias T2 a T9 podem evoluir um tier por vez. A evolução exige grau 3, fortalecimento +5, nível do herói correspondente ao destino, 6 Resíduos do tier de destino, 1 Selo de Enxerto e Créditos que crescem com o tier.
 
-Recruta reúne a campanha inicial, as expedições, as relíquias e materiais existentes. Cada família de T2 a T10 tem uma arma, uma armadura, um conjunto, um resíduo de fabricação e um desafio na Torre das Cinzas. Os inimigos desses desafios acompanham o nível do herói dentro da faixa escolhida. A vitória garante dois resíduos e, depois da primeira Purificação da Torre, pode render uma peça da família. As receitas padrão avançadas usam resíduos, cinzas, icor e créditos. Os nomes e os coeficientes podem ser editados no BalanceConfig.
+Recruta reúne a campanha inicial, as expedições, as relíquias e materiais existentes. Cada família de T2 a T10 tem uma arma, uma armadura, um conjunto, um resíduo de fabricação e um desafio de nível fixo na Torre das Cinzas. A vitória nesses desafios garante dois resíduos e, depois da primeira Purificação da Torre, pode render uma peça da família. As receitas padrão avançadas usam resíduos, cinzas, icor e créditos. Os nomes e os coeficientes podem ser editados no BalanceConfig.
 
 ### Espólios
 
@@ -264,7 +264,15 @@ O HUD de chefes usa a Vida de combate para desenhar de duas a quatro camadas. A 
 
 No Ninho, a seleção de dois a quatro participantes altera Vida, Ataque e Defesa dos inimigos. Cada posição extra da equipe é preenchida por um aliado controlado pelo jogo. O modo por turnos permite medir dano por rodada, sobrevivência e rodadas até a vitória. A velocidade visual da arena varia com os controles do jogador.
 
-A expansão PvE prevê novas regiões, pesquisa, forja ampliada, talentos, gemas, masmorras, montaria, criatura auxiliar, desafios locais e conquistas. Um QTE acessível é uma possibilidade para experimento futuro. Conta, PvP, guildas, combate cooperativo, chat e eventos online constituem uma fase posterior independente da presença na Pátio de Alvor.
+### Masmorras por tier
+
+Dez masmorras das Expedições associam cada família de equipamento a uma rota, um chefe e um selo exclusivo. A Estação Interdita abre após o Bloqueio da Linha 7. As demais masmorras também exigem o primeiro nível do tier. O nível recomendado é fixo por tier e dificuldade. Cada vitória libera o próximo modo daquela rota.
+
+No Difícil, um Vigia reforça a última fase do chefe. O Pesadelo soma um pulso anunciado uma rodada antes, que pode ser interrompido com Abismo Pessoal ou mitigado com escudos. No Abissal, o chefe inicia protegido por uma barreira rompida pelo Abismo Pessoal.
+
+Cada vitória entrega XP, Créditos, Provisões, materiais e de dois a cinco selos conforme a dificuldade. A primeira vitória em cada modo concede selos extras. Tabelas próprias controlam as chances de materiais e equipamentos, e a proteção de azar é individual por rota e modo. Quatro selos podem ser trocados por um resíduo do tier, ou por uma pedra de aprimoramento no T1.
+
+A expansão PvE prevê novas regiões, pesquisa, forja ampliada, talentos, gemas, montaria, criatura auxiliar, desafios locais e conquistas. Um QTE acessível é uma possibilidade para experimento futuro. Conta, PvP, guildas, combate cooperativo, chat e eventos online constituem uma fase posterior independente da presença na Pátio de Alvor.
 
 ## Critérios de aceitação do MVP
 

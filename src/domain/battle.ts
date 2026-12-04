@@ -12,7 +12,7 @@ import { isZone } from './campaign'
 import { criticalChanceFor, criticalMultiplierFor, heroCombatPreparation, heroSkillsFor, masteryMilestones, skillPotencyFor } from './hero-combat'
 import type { Mastery } from './relicary'
 import { attributesFor, recruitAttributes, type Attempt, type Profile } from './profile'
-import { encounterBoss, encounterScale, reinforcements, startingEnemies, type EncounterScale, type EnemyDefinition } from './enemy-scaling'
+import { dungeonGuard, encounterBoss, encounterScale, reinforcements, startingEnemies, type EncounterScale, type EnemyDefinition } from './enemy-scaling'
 
 export type Team = 'allies' | 'enemies'
 export type Phase = 'player' | 'resolution' | 'victory' | 'defeat'
@@ -75,6 +75,7 @@ export interface Battle {
   magePulse: number
   mageHealing: number
   sealed: boolean
+  dungeonPulseRound?: number
   setEffects?: SetCombatEffects
 }
 
@@ -345,7 +346,7 @@ function checkOutcome(state: Battle, events: BattleEvent[]): void {
       state.units = state.units.filter((entry) => entry.team === 'allies')
       state.units.push(spawnEnemy(core))
       state.nucleus = true
-      state.sealed = state.attempt.encounter === 'nest'
+      state.sealed = state.attempt.encounter === 'nest' || !!state.enemyScale.dungeon?.rules.barrier
       events.push({ kind: 'summon', target: 'nucleus', text: state.sealed ? 'Barreira erguida. Abra um Abismo para romper o selo.' : `${core.name} emergiu.` })
     }
     if (state.abyss?.classId === 'archer' && !state.units.some((entry) => entry.id === state.abyss?.target && entry.hp > 0)) {
@@ -364,6 +365,10 @@ function checkOutcome(state: Battle, events: BattleEvent[]): void {
       if (!enemy.boss || enemy.boss === 'gate' || !enemy.hp || enemy.secondPhase || bossPhaseIndex(state, enemy) === 0) continue
       enemy.secondPhase = true
       events.push({ kind: 'effect', target: enemy.id, text: `${enemy.name} entrou na fase ${bosses[enemy.boss].phases[1].name}.` })
+      if (enemy.id === 'nucleus' && state.enemyScale.dungeon?.rules.guard) {
+        state.units.push(spawnEnemy(dungeonGuard(state.enemyScale, enemy)))
+        events.push({ kind: 'summon', actor: enemy.id, target: 'dungeon-guard', text: 'Um Vigia do Ritual entrou para proteger o chefe.' })
+      }
     }
   }
 }
@@ -397,6 +402,10 @@ function openAbyss(state: Battle, actor: Unit, target: Unit, targets: Unit[], sk
   if (state.sealed) {
     state.sealed = false
     events.push({ kind: 'effect', target: 'nucleus', text: 'O Abismo quebrou a barreira do núcleo.' })
+  }
+  if (state.dungeonPulseRound !== undefined) {
+    state.dungeonPulseRound = undefined
+    events.push({ kind: 'effect', target: 'nucleus', text: 'O Abismo interrompeu o Pulso Ritual.' })
   }
   events.push({ kind: 'abyss-start', actor: actor.id, targets: targets.map((entry) => entry.id), visual: 'abyss', spell: skill.id, text: `${skill.name} aberto por ${rounds} rodadas.` })
   if (classId === 'warrior') {
@@ -546,6 +555,20 @@ export function advanceBattle(previous: Battle): Transition {
     const harm = Math.min(hero.hp, state.corrosion * oath.corrosionDamage)
     hero.hp -= harm
     events.push({ kind: 'damage', target: 'hero', amount: harm, text: `Corrosão Interna causou ${harm} de dano.` })
+  }
+  const ritual = state.enemyScale.dungeon?.rules
+  const ritualBoss = ritual?.pulseEvery && !state.sealed && state.units.find(({ id, hp }) => id === 'nucleus' && hp > 0)
+  if (ritualBoss && ritual) {
+    if (state.dungeonPulseRound === state.round) {
+      state.dungeonPulseRound = undefined
+      const targets = state.units.filter((unit) => unit.team === 'allies' && unit.hp > 0)
+      events.push({ kind: 'action', actor: ritualBoss.id, visual: 'blast', spell: 'dungeon-pulse', ability: 'Pulso Ritual',
+        targets: targets.map(({ id }) => id), text: `${ritualBoss.name} liberou o Pulso Ritual.` })
+      for (const target of targets) damage(state, target, Math.max(1, Math.round(target.maxHp * ritual.pulseHp)), ritualBoss.id, events)
+    } else if (state.round % ritual.pulseEvery === 0) {
+      state.dungeonPulseRound = state.round + 1
+      events.push({ kind: 'effect', target: ritualBoss.id, text: 'Pulso Ritual anunciado. Use um Abismo para interromper.' })
+    }
   }
   checkOutcome(state, events)
   if (state.phase === 'resolution') {

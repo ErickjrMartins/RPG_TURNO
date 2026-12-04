@@ -1,6 +1,8 @@
 import { balance } from '../content/balance'
 import { encounters } from '../content/adventure'
 import { zones, type ZoneId } from '../content/campaign'
+import { dungeonDifficultyNames, isDungeonDifficulty } from '../content/dungeon-modes'
+import { dungeonRoute } from '../content/dungeons'
 import { lootCategories, lootCategory } from '../content/loot'
 import { materialSpec, relicSpec, type StockId } from '../content/relics'
 import { levelFor } from '../domain/experience'
@@ -62,13 +64,18 @@ function sourceLabel(source: string): string {
   if (scope === 'tier') return `Família T${id}`
   if (scope === 'region') return 'Região'
   if (scope === 'enemy') return `Inimigo ${Number(detail) + 1}`
+  if (scope === 'dungeon' && isDungeonDifficulty(detail)) {
+    const route = dungeonRoute(Number(id))
+    if (route) return `${route.name} · ${dungeonDifficultyNames[detail]}`
+  }
   if (id && Object.hasOwn(encounters, id)) return encounters[id as keyof typeof encounters].name
   return source
 }
 
 export function lootReceipt(receipt: LootReceipt): string {
   return `<p>Registro ${safe(receipt.id)} · Balanceamento ${safe(receipt.revision)}${receipt.protected ? ' · Proteção acionada' : ''}</p>
-    <p>Nível ${receipt.context.heroLevel} · Semente ${receipt.context.seed}${receipt.context.tier ? ` · T${receipt.context.tier}` : ''}${receipt.context.challenge ? ' · Romper Selo' : ''}</p>
+    <p>Nível ${receipt.context.heroLevel} · Semente ${receipt.context.seed}${receipt.context.tier ? ` · T${receipt.context.tier}` : ''}${receipt.context.challenge ? ' · Romper Selo' : ''}
+      ${receipt.context.difficulty ? ` · ${dungeonDifficultyNames[receipt.context.difficulty]}` : ''}</p>
     <ul>${receipt.awards.map((award) => {
       const name = award.kind === 'stock' ? materialSpec(award.item).name
         : award.kind === 'equipment' ? `${relicSpec(award.item).name} · ${rarityLabel(award.rarity)}` : lootCategories[award.kind]

@@ -34,6 +34,9 @@ import { equip, hire, levelFor, isTroop, moveRecruit, newProfile, settleAttempt,
 import { grantTestItem, setTestProgress } from './domain/test-admin'
 import { attuneRelic, chooseLineage, chooseMastery, dismantleRelic, dismantleRelics, gradeRelic, isGearSlot, isGlyph, isLineage, isPath, isPin, isRelicId, lockRelic, markRelicSet, organizeRelics, removePin, setPin, toggleGlyph, trainMastery, type Relicary } from './domain/relicary'
 import { isEquipmentSet } from './content/equipment-sets'
+import { isDungeonDifficulty, type DungeonDifficulty } from './content/dungeon-modes'
+import { dungeonRoute } from './content/dungeons'
+import { exchangeDungeonSeal } from './domain/dungeons'
 import { evolveEquipment, transferEquipment } from './domain/equipment-migration'
 import { strengthenRelic } from './domain/strengthening'
 import { GameAudio, type Cue } from './game/audio'
@@ -72,7 +75,7 @@ root.innerHTML = `
     <div class="view-width player-hud-slot" data-player-hud hidden></div>
     <main id="view" aria-busy="true"><p class="loading">Carregando Reinos da Aurora…</p></main>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.20.0</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.21.0</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!
@@ -116,6 +119,8 @@ let building: BuildingId = 'barracks'
 let earned = { gold: 0, xp: 0 }
 let challenge = false
 let partySize = 2
+let dungeonMode: DungeonDifficulty = 'normal'
+let dungeonMessage = ''
 let wardrobeSlot: StyleSlot = 'mantle'
 let receiptChecked = false
 let mageNode: MageNodeId = 'focus'
@@ -256,7 +261,7 @@ function render(focusHeading = false, events: readonly BattleEvent[] = []): void
     bossHud.paint(view.querySelector<HTMLElement>('[data-boss-hud]')!, battle, events, !skip && !reducedMotion.matches, paused, speed)
     view.querySelector('[data-stage-slot]')?.append(stageHost)
   } else if (screen === 'result' && profile && battle) {
-    view.innerHTML = resultView(battle.attempt.encounter, battle.phase === 'victory', profile, earned, battle.attempt.id, battle.attempt.tier)
+    view.innerHTML = resultView(battle.attempt.encounter, battle.phase === 'victory', profile, earned, battle.attempt.id, battle.attempt.tier, battle.attempt.difficulty)
   } else if (screen === 'plaza' && profile) {
     view.innerHTML = plazaView()
     paintPlaza(view, profile, plaza.state, mapWalk.pose)
@@ -270,7 +275,7 @@ function render(focusHeading = false, events: readonly BattleEvent[] = []): void
   } else if (screen === 'events' && profile) {
     view.innerHTML = eventsView(profile, error, receiptChecked)
   } else if (screen === 'missions' && profile) {
-    view.innerHTML = missionsView(profile, challenge, partySize, error)
+    view.innerHTML = missionsView(profile, challenge, partySize, error, dungeonMode, dungeonMessage)
   } else if (screen === 'relicary' && profile) {
     view.innerHTML = relicaryView(profile, relicState, error, relicFromSky)
   } else if (screen === 'camp' && profile) {
@@ -913,6 +918,24 @@ root.addEventListener('click', (event) => {
     case 'nest-size': partySize = Number(value); break
     case 'expedition': if (isZone(value)) begin(value, { challenge, teamSize: partySize }); return
     case 'tier-expedition': begin(tierChallengeZone, { challenge: true, tier: Number(value) }); return
+    case 'dungeon-mode':
+      if (isDungeonDifficulty(value)) dungeonMode = value
+      dungeonMessage = ''
+      break
+    case 'dungeon-enter': {
+      const route = dungeonRoute(Number(value))
+      if (route) begin(route.zone, { tier: route.tier.id, difficulty: dungeonMode })
+      return
+    }
+    case 'dungeon-exchange': {
+      let message = ''
+      void campaign((current) => {
+        const result = exchangeDungeonSeal(current, Number(value))
+        message = result.message
+        return result.profile
+      }, () => { dungeonMessage = message })
+      return
+    }
     case 'sweep': if (isZone(value)) void campaign((current) => sweepZone(current, value, Date.now())); return
     case 'energy': void campaign((current) => redeemEnergy(current, Date.now())); return
     case 'core': if (isLineage(value)) void campaign((current) => exchangeCore(current, value)); return
@@ -942,7 +965,7 @@ root.addEventListener('click', (event) => {
     default: return
   }
   audio.play('select')
-  const sameView = ['class', 'presentation', 'speed', 'skip', 'pause', 'building', 'jura', 'challenge', 'nest-size', 'style-slot', 'mage-node', 'sky-bonds'].includes(action)
+  const sameView = ['class', 'presentation', 'speed', 'skip', 'pause', 'building', 'jura', 'challenge', 'nest-size', 'dungeon-mode', 'style-slot', 'mage-node', 'sky-bonds'].includes(action)
   render(!sameView)
   if (action === 'tier-missions') {
     const heading = document.getElementById('tier-challenge-title')

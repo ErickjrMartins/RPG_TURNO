@@ -1,5 +1,13 @@
 # Registro de desenvolvimento
 
+## Masmorras por tier · 0.21.0
+
+- Base no PR #43 mesclado. O BalanceConfig 15.0.0 define dez rotas por tier, quatro dificuldades fixas e recompensas por rota e modo. As masmorras reutilizam arenas e modelos de combate das Expedições, com composições, chefes e selos próprios.
+- No Difícil há um reforço na última fase do chefe. No Pesadelo, o Pulso Ritual oferece uma rodada para reagir. No Abissal, o chefe também abre com uma barreira rompida por Abismo Pessoal. O HUD sinaliza as mecânicas.
+- A primeira conclusão rende de 3 a 7 selos extras por dificuldade. Repetições concedem de 2 a 5 selos por vitória. A chance-base de equipamento sobe de 30% para 60% do Normal ao Abissal. O nível determina as raridades elegíveis. Histórico, proteção contra azar e recibo são gravados junto com o espólio.
+- Em 1.920 batalhas simuladas com as três classes nos tiers 1, 2, 4, 7 e 10, o T1 Normal levou 3 rodadas e o Abissal levou 6,3–8,6 em média por classe. No T10, os mesmos modos levaram 11,5–12,7 e 15,7–18,3 rodadas. A calibração com partidas reais fica pendente.
+- Passaram 165 testes, lint, build e a campanha no Chromium. Em 1440 px foram verificados primeira vitória, desbloqueio, troca e repetição. Em 390 px com toque e sem rede foram verificados o rompimento da barreira, a vitória e os 12 selos da primeira conclusão no Abissal.
+
 ## Escalamento de inimigos e chefes · 0.20.0
 
 - Base no PR #42 mesclado. O BalanceConfig 14.0.0 adiciona a escala fixa de encontros e a configuração de categorias, dificuldade, região, tier e equipe. O Bloqueio e a Estação mantêm seus atributos de referência. O combate, as recompensas e a interface compartilham os níveis escolhidos.

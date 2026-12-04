@@ -2,13 +2,16 @@ import { balance } from '../content/balance'
 import { bosses } from '../content/bosses'
 import { challengeBonus, coreExchange, dailyEnergy, sweepCost, zones, type ZoneId } from '../content/campaign'
 import { equipmentTier, tierChallengeZone } from '../content/equipment-tiers'
+import { isDungeonDifficulty, type DungeonDifficulty } from '../content/dungeon-modes'
+import { dungeonModeKey, dungeonRoute, type DungeonProgressKey } from '../content/dungeons'
 import { isRarity, rarityRank, type Rarity } from '../content/rarities'
 import { relicSpec, type RelicId, type StockId } from '../content/relics'
 import type { Attempt, Profile } from './profile'
 import { addRelic, addStock, isRelicId, isStock } from './relicary'
 import { levelFor } from './experience'
+import type { dungeonRewardQuote } from './dungeons'
 import { appendLoot, battleLootTables, gearOdds, gearStreak, isLootAward, lootRandom, rollEnemyEquipment, rollEquipment, rollStock, stockAwards, stockFromAwards,
-  type GearAward, type LootAward } from './loot'
+  dungeonGearOdds, rollDungeonEquipment, type GearAward, type LootAward } from './loot'
 
 interface RecordOfZone { clears: number; stars: number }
 export interface Spoil {
@@ -21,9 +24,10 @@ export interface Spoil {
 
 export interface Campaign {
   zones: Partial<Record<ZoneId, RecordOfZone>>
+  dungeons?: Partial<Record<DungeonProgressKey, RecordOfZone>>
   chargeDay: string
   usedEnergy: number
-  last: { attempt: number; zone: ZoneId; stars: number; first: boolean; spoils: Spoil[] } | null
+  last: { attempt: number; zone: ZoneId; stars: number; first: boolean; spoils: Spoil[]; tier?: number; difficulty?: DungeonDifficulty } | null
 }
 
 export interface BattleScore {
@@ -50,10 +54,16 @@ function count(value: unknown, max = Number.MAX_SAFE_INTEGER): value is number {
 
 export function isCampaign(value: unknown): value is Campaign {
   if (!record(value) || !record(value.zones) || !isDay(value.chargeDay) || !count(value.usedEnergy, dailyEnergy)) return false
-  const valid = Object.entries(value.zones).every(([id, zone]) => isZone(id) && record(zone) && count(zone.clears) && count(zone.stars, 3))
+  const progress = (entry: unknown) => record(entry) && count(entry.clears) && count(entry.stars, 3)
+  const valid = Object.entries(value.zones).every(([id, zone]) => isZone(id) && progress(zone))
+    && (value.dungeons === undefined || (record(value.dungeons) && Object.entries(value.dungeons).every(([key, entry]) => {
+      const [tier, mode] = key.split(':')
+      return isDungeonDifficulty(mode) && !!dungeonRoute(Number(tier)) && key === dungeonModeKey(Number(tier), mode) && progress(entry)
+    })))
   if (!valid || value.last === null) return valid
   const last = value.last
   return record(last) && count(last.attempt) && isZone(last.zone) && count(last.stars, 3) && typeof last.first === 'boolean'
+    && (last.difficulty === undefined || (isDungeonDifficulty(last.difficulty) && count(last.tier) && dungeonRoute(last.tier)?.zone === last.zone))
     && Array.isArray(last.spoils) && last.spoils.length >= 1 && last.spoils.length <= 4
     && last.spoils.every((loot) => record(loot) && count(loot.seat, 4) && loot.seat > 0 && record(loot.rewards)
       && Object.entries(loot.rewards).every(([id, amount]) => isStock(id) && count(amount))
@@ -179,6 +189,39 @@ export function rewardExpedition(profile: Profile, attempt: Attempt, zone: ZoneI
     id: `battle-${attempt.id}`, at: now, awards, protected: own.protectedDrop,
     context: { seed: attempt.seed, heroLevel, challenge: attempt.challenge, tier: attempt.tier, first, misses },
   }, own.streak)
+}
+
+export function rewardDungeon(profile: Profile, attempt: Attempt, quote: NonNullable<ReturnType<typeof dungeonRewardQuote>>, heroLevel: number,
+  now: number, currency: LootAward[], score?: BattleScore): Profile {
+  const { route, difficulty, history, first, progress, stock, rules } = quote
+  const { tier, zone } = route
+  const source = `dungeon:${progress}`
+  const misses = profile.loot?.misses[source] ?? 0
+  const odds = dungeonGearOdds(quote, heroLevel, misses)
+  const loot = rollStock(battleLootTables(attempt), attempt.seed, 1, heroLevel)
+  const guaranteed = { ...stock }
+  const signature = balance.crafting.signature
+  if (tier.id === signature.tier && !profile.relicary.stock[signature.blueprint]) guaranteed[signature.blueprint] = 1
+  const drops = [...stockAwards(guaranteed, source), ...loot]
+  const gear = rollDungeonEquipment(quote, attempt.seed, heroLevel, misses)
+  const materials = stockFromAwards(drops)
+  let relicary = addStock(profile.relicary, materials)
+  if (gear) relicary = addRelic(relicary, gear.item, `exp-${attempt.id}`, 'dungeon', gear.rarity)
+  const stars = 1 + Number(!!score && score.rounds <= zones[zone].ratingRounds + rules.levelOffset)
+    + Number(!!score && score.fallen === 0 && score.corrosion <= 1)
+  const limit = balance.loot.equipment.pityAfter
+  const streak = limit > 0 ? { key: source, misses: gear ? 0 : Math.min(limit - 1, misses + 1) } : undefined
+  return appendLoot({
+    ...profile, pending: null, relicary, campaign: {
+      ...profile.campaign, dungeons: { ...profile.campaign.dungeons, [progress]: { clears: (history?.clears ?? 0) + 1, stars: Math.max(stars, history?.stars ?? 0) } },
+      last: { attempt: attempt.id, zone, tier: tier.id, difficulty, stars, first,
+        spoils: [{ seat: 1, rewards: materials, relic: gear?.item ?? null, ...(gear ? { rarity: gear.rarity } : {}) }] },
+    },
+  }, {
+    id: `battle-${attempt.id}`, at: now, protected: odds.protectedDrop, awards: [...currency, ...drops, ...(gear ? [gear] : []),
+      ...stockAwards({ 'profaned-thread': balance.dungeonRewards.expeditionEvent.threads }, 'event:expedition:guaranteed')],
+    context: { seed: attempt.seed, heroLevel, tier: tier.id, difficulty, first, misses },
+  }, streak)
 }
 
 export function sweepZone(profile: Profile, zone: ZoneId, now: number): Profile {

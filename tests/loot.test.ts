@@ -111,7 +111,7 @@ it('garante a sexta vitória elegível, preserva outros contadores e registra um
   const guaranteed = startAttempt(profile, 'watch', missSeed)
   const won = settleAttempt(guaranteed, guaranteed.pending!, 'victory', now)
   expect(won.loot?.misses[key]).toBeUndefined()
-  expect(won.loot?.history[0]).toMatchObject({ id: `battle-${guaranteed.pending?.id}`, protected: true, revision: '14.0.0' })
+  expect(won.loot?.history[0]).toMatchObject({ id: `battle-${guaranteed.pending?.id}`, protected: true, revision: '15.0.0' })
   expect(won.loot?.history[0]?.awards).toEqual(expect.arrayContaining([
     expect.objectContaining({ kind: 'equipment' }), expect.objectContaining({ kind: 'gold' }), expect.objectContaining({ kind: 'xp' }),
   ]))

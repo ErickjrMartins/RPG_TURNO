@@ -4,6 +4,8 @@ import { boundCurses, boundCurseIds } from '../content/bindings'
 import { regions, zone } from '../content/campaign'
 import { equipmentTier } from '../content/equipment-tiers'
 import { enemyCategoryNames } from '../content/enemy-categories'
+import { dungeonDifficultyNames, type DungeonDifficulty } from '../content/dungeon-modes'
+import { dungeonRoute } from '../content/dungeons'
 import { mageIcon } from '../content/mage'
 import { isZone } from '../domain/campaign'
 import { materialSpec, relicSpec, type StockId } from '../content/relics'
@@ -57,6 +59,7 @@ function unitLabel(unit: Unit, actionable: boolean, affected: boolean, aura: boo
 export function battleView(display: BattleDisplay) {
   const { battle, profile, selected, speed, skip, paused, saving, error, history, overcharge, opening, arriving, heroArriving } = display
   const location = encounters[battle.attempt.encounter]
+  const dungeon = battle.enemyScale.dungeon
   const tier = battle.attempt.tier === undefined ? undefined : equipmentTier(battle.attempt.tier)
   const region = isZone(battle.attempt.encounter) ? zone(battle.attempt.encounter).region : 'fields'
   const canAct = battle.phase === 'player' && !paused && !saving && !arriving
@@ -82,8 +85,8 @@ export function battleView(display: BattleDisplay) {
   const heading = `
       <header class="battle-head">
         <div>
-          <div class="eyebrow"><span></span> ${regions[region]}${tier ? ` · ${tier.label}` : ''}</div>
-          <h1 id="battle-title">${location.name}</h1>
+          <div class="eyebrow"><span></span> ${regions[region]}${tier ? ` · ${tier.label}` : ''}${dungeon ? ` · ${dungeonDifficultyNames[dungeon.difficulty]}` : ''}</div>
+          <h1 id="battle-title">${safe(dungeon?.route.name ?? location.name)}</h1>
         </div>
         <div class="battle-tools">
           <button class="small-button" data-action="speed" aria-label="Velocidade ${speed} vezes">${speed}×</button>
@@ -92,7 +95,10 @@ export function battleView(display: BattleDisplay) {
           <button class="small-button" data-action="pause" aria-pressed="${paused}">${paused ? 'Retomar' : 'Pausar'}</button>
         </div>
       </header>
-      <p class="battle-brief" style="--choice:${ownClass.color}">${paused ? 'Batalha pausada.' : battle.sealed ? 'Barreira do Núcleo ativa. Abra um Abismo Pessoal agora para quebrá-la.' : heroArriving ? `<q>${ownClass.entranceLine}</q>` : isGate && battle.reinforced ? 'O Custódio entrou na segunda fase. Atenção ao Corte do Véu.' : location.intro}</p>`
+      <p class="battle-brief" style="--choice:${ownClass.color}">${paused ? 'Batalha pausada.' : battle.sealed ? 'Barreira do Núcleo ativa. Abra um Abismo Pessoal agora para quebrá-la.'
+        : battle.dungeonPulseRound ? 'Pulso Ritual iminente. Abra um Abismo para interromper ou proteja a equipe.'
+          : heroArriving ? `<q>${ownClass.entranceLine}</q>` : isGate && battle.reinforced ? 'O Custódio entrou na segunda fase. Atenção ao Corte do Véu.'
+            : dungeon ? 'Derrote a primeira onda e vença o chefe da masmorra.' : location.intro}</p>`
   const arenaClass = `arena-frame terrain-${region} ${isGate ? 'gate-arena' : ''} ${active ? `is-abyss abyss-${active.classId}` : ''} ${battle.units.length > 8 ? 'full-formation' : ''} ${arriving ? 'is-arriving' : ''}`
   const arenaStyle = `--abyss-tint:${spec.tint};--activation-zoom:${arenaCamera.activationZoom};--activation-duration:${360 / speed}ms`
   const arena = `
@@ -142,22 +148,24 @@ export function battleView(display: BattleDisplay) {
   return { heading, arenaClass, arenaStyle, arena, body }
 }
 
-export function resultView(encounter: EncounterId, victory: boolean, profile: Profile, earned: { gold: number; xp: number }, attemptId: number, tierId?: number): string {
+export function resultView(encounter: EncounterId, victory: boolean, profile: Profile, earned: { gold: number; xp: number }, attemptId: number, tierId?: number, difficulty?: DungeonDifficulty): string {
   const reward = encounters[encounter].reward
   const drill = encounter === 'drill'
-  const discovered = victory ? boundCurseIds.find((id) => boundCurses[id].unlock === encounter) : undefined
+  const discovered = victory && !difficulty ? boundCurseIds.find((id) => boundCurses[id].unlock === encounter) : undefined
   const last = victory && profile.campaign.last?.attempt === attemptId ? profile.campaign.last : null
   const receipt = victory ? profile.loot?.history.find(({ id }) => id === `battle-${attemptId}`) : undefined
   const tier = tierId === undefined ? undefined : equipmentTier(tierId)
+  const dungeon = difficulty ? dungeonRoute(tierId) : undefined
+  const supplies = dungeon && difficulty ? balance.dungeons.difficulties[difficulty].supplies : reward.supplies
   return `
     <section class="view-width camp result">
       <div class="panel camp-panel result-panel">
         <div class="result-sigil">${sigil}</div>
-        <div class="eyebrow">${encounters[encounter].name}${tier ? ` · ${tier.label}` : ''}</div>
+        <div class="eyebrow">${safe(dungeon?.name ?? encounters[encounter].name)}${tier ? ` · ${tier.label}` : ''}${difficulty ? ` · ${dungeonDifficultyNames[difficulty]}` : ''}</div>
         <h1>${victory ? 'Vitória' : 'Derrota'}</h1>
         <p>${drill ? 'Exercício concluído. O treinamento está disponível para repetir.' : victory ? `A passagem está livre, ${safe(profile.hero.name)}. Seu progresso foi salvo.` : 'Sua formação recuou. Reagrupe-se e tente o encontro novamente.'}</p>
-        ${victory && !drill ? `<ul class="rewards"><li><strong>+${earned.xp.toLocaleString('pt-BR')}</strong> XP</li><li><strong>+${earned.gold}</strong> Créditos</li><li><strong>+${reward.supplies}</strong> Provisões</li>${reward.itemId ? `<li><strong>${items[reward.itemId].name}</strong></li>` : ''}</ul>` : ''}
-        ${last ? `<p>${last.stars}/3 estrelas${last.first && last.zone !== 'nest' ? ' · Primeira Purificação' : ''}</p><ul class="expedition-loot">${last.spoils.map((entry) => {
+        ${victory && !drill ? `<ul class="rewards"><li><strong>+${earned.xp.toLocaleString('pt-BR')}</strong> XP</li><li><strong>+${earned.gold}</strong> Créditos</li><li><strong>+${supplies}</strong> Provisões</li>${reward.itemId ? `<li><strong>${items[reward.itemId].name}</strong></li>` : ''}</ul>` : ''}
+        ${last ? `<p>${last.stars}/3 estrelas${last.first && last.zone !== 'nest' ? dungeon ? ' · Primeira vitória no modo' : ' · Primeira Purificação' : ''}</p><ul class="expedition-loot">${last.spoils.map((entry) => {
           const material = (Object.keys(entry.rewards) as StockId[]).map((id) => `${entry.rewards[id]} ${materialSpec(id).name}`)
           const relic = entry.relic ? relicSpec(entry.relic) : null
           const gear = relic ? `<span>${relic.name} · T${relic.family ?? 1} · ${rarityLabel(entry.rarity ?? relic.rarity)}</span>` : ''

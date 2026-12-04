@@ -1,11 +1,12 @@
 import { baseStock, type BaseStockId } from '../base-materials'
-import { equipmentRates, isEquipmentRate, isRarity, rarities, relicSetIds } from '../rarities'
+import { equipmentRates, isEquipmentRate, isRarity, rarities, rarityRank, relicSetIds } from '../rarities'
 import { monsterIds } from '../monsters'
 import { lootCategory } from '../loot'
 import { materialFamilyIds, materialRegions, materialSources } from '../material-families'
 import { equipmentSetEffectLimits, equipmentSetIds, equipmentSetStats, type SetEffectId } from '../equipment-sets'
 import { powerAttributeKeys } from '../power-attributes'
 import { enemyCategories, enemyContentTypes, miniBossIds } from '../enemy-categories'
+import { dungeonDifficulties } from '../dungeon-modes'
 
 type Reader<Value> = (value: unknown, path: string) => Value
 type Shape = Record<string, Reader<unknown>>
@@ -119,8 +120,8 @@ const setEffect = object({
 })
 
 const configReader = object({
-  schemaVersion: (value: unknown, path: string): 14 => {
-    if (value !== 14) invalid(path, 'schema incompatível')
+  schemaVersion: (value: unknown, path: string): 15 => {
+    if (value !== 15) invalid(path, 'schema incompatível')
     return value
   },
   revision: textMatching(/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/),
@@ -163,7 +164,7 @@ const configReader = object({
       multiplier: numberIn(1, 10), color: textMatching(/^#[0-9a-fA-F]{6}$/), extraSockets: numberIn(0, 6, true),
       attunement: boolean, resonance: boolean,
     })),
-    acquisitionLevels: table(['ruins', 'gate', ...zones, 'test', 'craft', 'evolution'] as const, positiveCount),
+    acquisitionLevels: table(['ruins', 'gate', ...zones, 'test', 'craft', 'evolution', 'dungeon'] as const, positiveCount),
     percentScaling: table(equipmentRates, equipmentRate),
     attunementBonuses: table(equipmentRates, probability),
     setBonuses: table(relicSetIds, object({
@@ -301,6 +302,22 @@ const configReader = object({
     sweep: object({ energyPerDay: positiveCount, energyPerSweep: positiveCount, ash: count }),
     expeditionEvent: object({ threads: count, freeSpins: count, maxFreeSpins: positiveCount }),
   }),
+  dungeons: object({
+    routes: list(object({
+      zone: (value, path) => zones.find((zone) => zone !== 'nest' && zone === value) as Exclude<typeof zones[number], 'nest'> | undefined
+        ?? invalid(path, 'mapa de masmorra desconhecido'),
+      name: familyName, boss: familyName, material: familyName, drop: stockItem,
+      enemies: list((value, path) => enemyIds.find((enemy) => enemy === value) ?? invalid(path, 'inimigo desconhecido'), 2),
+    })),
+    recruitLevel: numberIn(1, 9, true), baseGold: numberIn(1, 1000, true), goldPerTier: numberIn(0, 100, true), exchangeCost: positiveCount,
+    guard: object({ hpShare: numberIn(0.01, 0.5), powerShare: numberIn(0.01, 1), defenseShare: numberIn(0.01, 1) }),
+    difficulties: table(dungeonDifficulties, object({
+      levelOffset: numberIn(0, 100, true), stats: enemyFactors, rewardScale: numberIn(1, 5), xpShare: numberIn(0.01, 0.25),
+      seals: numberIn(1, 20, true), firstSeals: numberIn(1, 20, true), residue: numberIn(1, 20, true), supplies: numberIn(0, 20, true),
+      gearChance: probability, dropChance: probability, dropAmount: numberIn(1, 20, true), minRarity: rarity, maxRarity: rarity,
+      guard: boolean, pulseEvery: numberIn(0, 12, true), pulseHp: numberIn(0, 0.25), barrier: boolean,
+    })),
+  }),
   economy: object({
     inventory: object({ initialCapacity: positiveCount, expansionSlots: positiveCount, maxCapacity: positiveCount, expansionCredits: positiveCount }),
     coreExchangeMarks: positiveCount,
@@ -319,6 +336,23 @@ export type BalanceConfig = ReturnType<typeof configReader>
 
 export function parseBalanceConfig(value: unknown): BalanceConfig {
   const config = configReader(value, 'config')
+  const { routes, difficulties, baseGold, goldPerTier } = config.dungeons
+  if (routes.length > config.equipment.tiers.length || routes.some(({ enemies }) => enemies.length > 3)
+      || new Set(routes.map(({ name }) => name)).size !== routes.length || new Set(routes.map(({ material }) => material)).size !== routes.length) {
+    invalid('dungeons.routes', 'confira tiers, nomes, materiais e tamanho da onda')
+  }
+  for (const [index, id] of dungeonDifficulties.entries()) {
+    const mode = difficulties[id]
+    const previous = index ? difficulties[dungeonDifficulties[index - 1]!] : undefined
+    if (rarityRank(mode.minRarity) > rarityRank(mode.maxRarity) || !!mode.pulseEvery !== !!mode.pulseHp
+        || (baseGold + (routes.length - 1) * goldPerTier) * mode.rewardScale > Math.max(...config.economy.city.goldLimits)
+        || (previous && (mode.levelOffset < previous.levelOffset || mode.rewardScale < previous.rewardScale || mode.seals <= previous.seals
+          || mode.firstSeals < previous.firstSeals || mode.residue < previous.residue || mode.dropChance < previous.dropChance
+          || mode.dropAmount < previous.dropAmount || mode.xpShare < previous.xpShare || mode.gearChance <= previous.gearChance
+          || rarityRank(mode.maxRarity) < rarityRank(previous.maxRarity) || rarityRank(mode.minRarity) < rarityRank(previous.minRarity)))) {
+      invalid(`dungeons.difficulties.${id}`, 'confira progressão de recompensas e limites do modo')
+    }
+  }
   const { hero } = config.experience
   const thresholds = hero.xpThresholds
   if (thresholds) {

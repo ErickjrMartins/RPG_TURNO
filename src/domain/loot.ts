@@ -1,7 +1,9 @@
 import { balance, type BalanceConfig } from '../content/balance'
 import { bosses } from '../content/bosses'
 import { regions, zone, type ZoneId } from '../content/campaign'
-import { equipmentTier, tierChallengeZone } from '../content/equipment-tiers'
+import { equipmentTier, tierChallengeZone, tierExtraPieces } from '../content/equipment-tiers'
+import { isDungeonDifficulty, type DungeonDifficulty } from '../content/dungeon-modes'
+import { dungeonRoute } from '../content/dungeons'
 import { materialsOfTier } from '../content/materials'
 import { lootCategories, lootCategory } from '../content/loot'
 import { monsters } from '../content/monsters'
@@ -51,6 +53,7 @@ export interface LootReceipt {
     tier?: number
     first?: boolean
     misses?: number
+    difficulty?: DungeonDifficulty
   }
 }
 
@@ -89,7 +92,9 @@ export function isLootState(value: unknown): value is LootState {
       && record(entry.context) && boundedInt(entry.context.seed, 0, 0xffffffff)
       && boundedInt(entry.context.heroLevel, 1, 9999)
       && (entry.context.challenge === undefined || entry.context.challenge === true)
-      && (entry.context.tier === undefined || boundedInt(entry.context.tier, 2, 9999))
+      && (entry.context.difficulty === undefined
+        ? entry.context.tier === undefined || boundedInt(entry.context.tier, 2, 9999)
+        : isDungeonDifficulty(entry.context.difficulty) && boundedInt(entry.context.tier, 1, 9999) && !!dungeonRoute(entry.context.tier))
       && (entry.context.first === undefined || typeof entry.context.first === 'boolean')
       && (entry.context.misses === undefined || boundedInt(entry.context.misses, 0, 99))
       && typeof entry.protected === 'boolean' && Array.isArray(entry.awards) && entry.awards.every(isLootAward))
@@ -147,12 +152,19 @@ export function loginLootTable(): LootTable {
   return { id: 'event:login', label: 'Login diário', level: 0, rows: config.tables.events.login }
 }
 
-export function battleLootTables(attempt: Pick<Attempt, 'encounter' | 'tier' | 'challenge' | 'teamSize'>, reinforced = false): LootTable[] {
+export function battleLootTables(attempt: Parameters<typeof encounterScale>[0], reinforced = false): LootTable[] {
   const tables = config.tables
   const { encounter } = attempt
   if (encounter === 'drill') return []
   const scale = encounterScale(attempt)
   const firstWave = startingEnemies(scale).map(enemyTable)
+  if (scale.dungeon) {
+    const { route, rules, difficulty, level } = scale.dungeon
+    return [...firstWave, enemyTable(encounterBoss(scale)!, 0), {
+      id: `dungeon:${route.tier.id}:${difficulty}`, label: route.name, level,
+      rows: [{ item: route.drop, chance: rules.dropChance, min: 1, max: rules.dropAmount, minEnemy: 1, minHero: 1 }],
+    }]
+  }
   if (encounter === 'ruins') return firstWave
   if (encounter === 'gate') {
     return reinforced ? [...firstWave, enemyTable(reinforcements(scale), 0)] : firstWave
@@ -205,12 +217,32 @@ export function gearOdds(zoneId: ZoneId, heroLevel: number, challenge: boolean, 
   }
 }
 
-function rarityOdds(ceiling: Rarity, enemyLevel: number, heroLevel: number) {
+function rarityOdds(ceiling: Rarity, enemyLevel: number, heroLevel: number, minimum?: Rarity) {
   const level = Math.min(enemyLevel, heroLevel + equipment.maxLevelAboveHero)
-  const eligible = rarities.filter((rarity) => rarityRank(rarity) <= rarityRank(ceiling)
+  const allowed = rarities.filter((rarity) => rarityRank(rarity) <= rarityRank(ceiling)
     && equipment.rarityWeights[rarity] > 0 && equipment.minEnemyLevel[rarity] <= level)
+  const preferred = minimum ? allowed.filter((rarity) => rarityRank(rarity) >= rarityRank(minimum)) : allowed
+  const eligible = preferred.length ? preferred : allowed
   const total = eligible.reduce((sum, rarity) => sum + equipment.rarityWeights[rarity], 0)
   return eligible.map((rarity) => ({ rarity, probability: equipment.rarityWeights[rarity] / total }))
+}
+
+export function dungeonGearOdds(dungeon: NonNullable<ReturnType<typeof encounterScale>['dungeon']>, heroLevel: number, misses: number) {
+  const { gearChance, minRarity, maxRarity } = dungeon.rules
+  const protectedDrop = gearChance > 0 && equipment.pityAfter > 0 && misses + 1 >= equipment.pityAfter
+  return { chance: protectedDrop ? 1 : gearChance, protectedDrop,
+    rarities: rarityOdds(maxRarity, dungeon.level, heroLevel, minRarity) }
+}
+
+export function rollDungeonEquipment(dungeon: NonNullable<ReturnType<typeof encounterScale>['dungeon']>, seed: number, heroLevel: number, misses: number): GearAward | undefined {
+  const odds = dungeonGearOdds(dungeon, heroLevel, misses)
+  const { tier } = dungeon.route
+  const source = `dungeon:${tier.id}:${dungeon.difficulty}`
+  if (lootRandom(seed, 1, `${source}:gear`) >= odds.chance) return undefined
+  const rarity = drawRarity(odds.rarities, lootRandom(seed, 1, `${source}:rarity`))
+  const models: RelicId[] = [...(tier.id === 1 ? recruits : [tier.weapon, tier.armor]), ...tierExtraPieces(tier.id).map(({ id }) => id)]
+  const pool = models.filter((item) => rarityRank(relicSpec(item).rarity) <= rarityRank(rarity))
+  return { kind: 'equipment', item: pool[Math.floor(lootRandom(seed, 1, `${source}:model`) * pool.length)]!, amount: 1, rarity, source }
 }
 
 function drawRarity(odds: ReturnType<typeof rarityOdds>, roll: number): Rarity {
