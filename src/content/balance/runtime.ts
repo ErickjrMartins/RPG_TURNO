@@ -1,6 +1,7 @@
-import { balanceDefaults } from './defaults'
+import { balanceDefaults, legacyBalanceDefaults } from './defaults'
 import { parseBalanceConfig, type BalanceConfig } from './schema'
 
+export const legacyBalance = parseBalanceConfig(legacyBalanceDefaults)
 export const bundledBalance = parseBalanceConfig(balanceDefaults)
 export let balance = bundledBalance
 

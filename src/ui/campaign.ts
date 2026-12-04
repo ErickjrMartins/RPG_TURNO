@@ -50,7 +50,7 @@ export function missionsView(profile: Profile, challenge: boolean, size: number,
         </article>`
       }).join('')}</div></div>`).join('')}
     </section>
-    ${dungeonsView(profile, dungeonMode, dungeonMessage, commissionTier)}
+    ${dungeonsView(profile, dungeonMode, dungeonMessage, commissionTier, now)}
     <section class="panel detail-panel" aria-labelledby="tier-challenge-title">
       <h2 id="tier-challenge-title">Desafios da ${zones[tierChallengeZone].name}</h2>
       <p>Ganhe resíduos para a Forja ao vencer. Depois da primeira purificação da Torre, também podem cair peças do tier escolhido.</p>

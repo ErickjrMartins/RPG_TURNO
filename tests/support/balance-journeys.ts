@@ -1,4 +1,4 @@
-import { encounters, type EncounterId } from '../../src/content/adventure'
+import type { EncounterId } from '../../src/content/adventure'
 import { balance } from '../../src/content/balance'
 import { classIds, type ClassId } from '../../src/content/classes'
 import { dungeonDifficulties, type DungeonDifficulty } from '../../src/content/dungeon-modes'
@@ -11,12 +11,12 @@ import { goldLimit } from '../../src/domain/city'
 import { combatPowerFor } from '../../src/domain/combat-power'
 import { commissionOffers, fulfillCommission } from '../../src/domain/commissions'
 import { craftRelic, craftingDetails } from '../../src/domain/crafting'
-import { dungeonRewardQuote } from '../../src/domain/dungeons'
+import { creditQuote } from '../../src/domain/economy'
 import { equipmentBlock, rarityFor } from '../../src/domain/equipment-scaling'
 import { claimLogin } from '../../src/domain/events'
 import { levelFor } from '../../src/domain/experience'
 import { saleDetails, sellRelic } from '../../src/domain/merchant'
-import { equip, heroGearWearer, hire, newProfile, settleAttempt, startAttempt, type Profile } from '../../src/domain/profile'
+import { battleCreditTerms, equip, heroGearWearer, hire, newProfile, settleAttempt, startAttempt, type Profile } from '../../src/domain/profile'
 import { dismantleRelic, equipped, quickEquipSlot, type Relic } from '../../src/domain/relicary'
 import { strengtheningDetails, strengthenRelic } from '../../src/domain/strengthening'
 import { randomStream, rootSeed } from './balance-random'
@@ -109,7 +109,7 @@ function expeditionJourney(schedule: Schedule, classId: ClassId, seed: number) {
   const rng = randomStream(seed)
   const losses = new Map<string, number>()
   const metrics = { classId, routine: schedule.name, level: 1, tier: 1, gold: 0, power: 0, wins: 0, defeats: 0, stalled: 0,
-    minutes: 0, income: 0, missedIncome: 0, spent: 0, cappedDays: 0, fights: 0, firstUpgrade: undefined as number | undefined,
+    minutes: 0, income: 0, dailyLoss: 0, capacityLoss: 0, spent: 0, cappedDays: 0, fights: 0, firstUpgrade: undefined as number | undefined,
     initialGear: undefined as number | undefined, rare: undefined as number | undefined, epic: undefined as number | undefined,
     legendary: undefined as number | undefined, tier2: undefined as number | undefined, tier3: undefined as number | undefined,
     tier10Day: undefined as number | undefined }
@@ -131,7 +131,6 @@ function expeditionJourney(schedule: Schedule, classId: ClassId, seed: number) {
         profile = hire(hire(profile, 'sentry'), 'bowman')
         metrics.spent += before - profile.gold
       }
-      const maxReward = stage.tier ? dungeonRewardQuote(profile, stage)!.gold : encounters[stage.encounter].reward.gold
       const owned = new Set(profile.relicary.relics.map(({ key }) => key))
       const fight = battleFor(profile, stage, rng(), now)
       metrics.fights++
@@ -149,7 +148,11 @@ function expeditionJourney(schedule: Schedule, classId: ClassId, seed: number) {
       metrics.wins++
       const credited = fight.profile.gold - profile.gold
       metrics.income += credited
-      metrics.missedIncome += maxReward - credited
+      const { nominal, budget } = battleCreditTerms(profile, stage)
+      const quote = creditQuote(profile, nominal, now, budget)
+      if (credited !== quote.credited) throw new Error('A previsão de Créditos divergiu da vitória.')
+      metrics.dailyLoss += quote.dailyLoss
+      metrics.capacityLoss += quote.capacityLoss
       profile = improveLoadout(fight.profile, fight.profile.relicary.relics.filter(({ key }) => !owned.has(key)))
       const beforePreparation = profile.gold
       profile = manageGear(profile, stage)

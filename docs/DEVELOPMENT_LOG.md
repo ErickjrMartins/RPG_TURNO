@@ -1,5 +1,12 @@
 # Registro de desenvolvimento
 
+## Calibragem de recompensas, Forja e economia · 0.30.0
+
+- Base no PR #53 mesclado. A revisão padrão 18.1.0 reduz de 389 para 325 selos o custo de encomenda Abissal T2 e de seis para três os Fragmentos de Alma da Lâmina Abissal lendária. A receita continua exigindo três Núcleos de Chefe. A revisão histórica 18.0.0 continua disponível para combates em andamento e saves anteriores. [Configuração](../src/content/balance/defaults.ts) · [Histórico online](../src/server/balance-revisions.ts) · [Save](../src/persistence/save.ts)
+- As Expedições exibem a chance efetiva da relíquia selecionada e as vitórias restantes para uma encomenda. A prévia da masmorra e o resultado do combate distinguem o limite diário da capacidade da Tesouraria. As funções usadas para exibir probabilidades e Créditos compartilham as mesmas regras da concessão de recompensas. [Loot](../src/domain/loot.ts) · [Economia](../src/domain/economy.ts) · [Expedições](../src/ui/dungeons.ts) · [Combate](../src/ui/combat.ts)
+- Em 4.096 simulações, a mediana de vitórias para uma lendária específica do Abissal T2 caiu de 77 para 64. Para o projeto lendário T4, 1.024 simulações de receita compararam as revisões. A mediana caiu de nove para oito vitórias e o percentil 90 de 14 para 13. Nas 54 jornadas de 28 dias, a Tesouraria cheia explicou cerca de 98% dos Créditos bloqueados na rotina dedicada. Foram mantidos os limites atuais e as probabilidades de saque. Os resultados dependem do perfil de gasto simulado e devem ser confrontados com sessões de jogo. [Simulador](../scripts/simulate-balance.mjs)
+- Passaram 198 testes, incluindo 100.000 sorteios para validar a chance da peça selecionada, e lint. Os relatórios das duas revisões podem ser reproduzidos com `npm run simulate:balance -- --previous` e `npm run simulate:balance`. [Drops](../tests/dungeons.test.ts) · [Economia](../tests/economy.test.ts) · [Forja](../tests/smithing.test.ts) · [Servidor](../tests/server-progression.test.mjs)
+
 ## Capacidade do Relicário · Fase 3 · 0.29.0
 
 - Base no PR #52 mesclado. Bolsa, Forja e encomendas passaram a consultar a mesma capacidade de relíquias. A aba Reserva mantém a ordem de chegada, inclusive ao organizar a Bolsa. Suprimentos exibem a quantidade total por tipo. [Domínio](../src/domain/relicary.ts) · [Relicário](../src/ui/relicary.ts)

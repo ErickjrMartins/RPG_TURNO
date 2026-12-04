@@ -2,6 +2,10 @@ import { createServer } from 'vite'
 
 const vite = await createServer({ appType: 'custom', server: { middlewareMode: true, hmr: false, watch: null } })
 try {
+  if (process.argv.includes('--previous')) {
+    const { installBalance, legacyBalance } = await vite.ssrLoadModule('/src/content/balance/runtime.ts')
+    installBalance(legacyBalance)
+  }
   const { balance } = await vite.ssrLoadModule('/src/content/balance/index.ts')
   const { classes, classIds } = await vite.ssrLoadModule('/src/content/classes.ts')
   const { rarities } = await vite.ssrLoadModule('/src/content/rarities.ts')
@@ -72,11 +76,11 @@ try {
     name, classes[id].name, med(rows, 'level'), med(rows, 'power'), med(rows, 'minutes'), percent(mean(rows.map((row) => row.wins / row.fights)), 1),
     ...['firstUpgrade', 'initialGear', 'tier2', 'tier3', 'rare', 'epic', 'legendary', 'tier10Day'].map((key) => pace(rows, key)),
   ]))
-  table(['Rotina', 'Média recebida', 'Média gasta', 'Média no saldo final', 'Média de Créditos bloqueados', 'Dias médios terminando com cofres cheios'], schedules.map(({ name }) => {
+  table(['Rotina', 'Média recebida', 'Média gasta', 'Média no saldo final', 'Bloqueados pela cota', 'Bloqueados pela Tesouraria', 'Dias médios terminando com cofres cheios'], schedules.map(({ name }) => {
     const runs = journeys.filter((row) => row.routine === name)
-    return [name, ...['income', 'spent', 'gold', 'missedIncome', 'cappedDays'].map((key) => fmt(mean(runs.map((row) => row[key]))))]
+    return [name, ...['income', 'spent', 'gold', 'dailyLoss', 'capacityLoss', 'cappedDays'].map((key) => fmt(mean(runs.map((row) => row[key]))))]
   }))
-  markdown.push('Créditos bloqueados são os que uma vitória pagaria sem o teto diário ou a capacidade da Tesouraria. Saldo e capacidade indicam pressão sobre a moeda local. O jogo ainda não tem mercado com preços entre jogadores.', '')
+  markdown.push('A cota é aplicada antes de medir o espaço da Tesouraria, de modo que cada Crédito bloqueado pertença a uma única coluna. As rotinas usam a Tesouraria inicial.', '')
 
   console.log(markdown.join('\n'))
 } finally {

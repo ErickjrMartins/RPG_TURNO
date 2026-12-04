@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { expect, it } from 'vitest'
 import { balance } from '../src/content/balance/index.ts'
-import { withBalance } from '../src/content/balance/runtime.ts'
+import { bundledBalance, legacyBalance, withBalance } from '../src/content/balance/runtime.ts'
 import { startBattle } from '../src/domain/battle.ts'
 import { craftingDetails } from '../src/domain/crafting.ts'
 import { addStock } from '../src/domain/relicary.ts'
@@ -252,7 +252,24 @@ it('usa a revisão do Studio e mantém duas batalhas consistentes após publica�
     const replay = await (await secondPlayer(endB.final)).json()
     expect(replay.replayed).toBe(true)
     expect(replay.receipt).toEqual(endB.state.receipt)
-    expect(balance.revision).toBe(`${balance.schemaVersion}.0.0`)
+    expect(balance).toBe(bundledBalance)
+  } finally { sqlite.close() }
+})
+
+it('retoma uma batalha online da configuração de fábrica anterior à calibragem', async () => {
+  const { handle, saved, sqlite } = setup()
+  try {
+    expect((await handle(command('create', 0, create))).status).toBe(201)
+    const open = await (await handle(command('start', 1, { encounter: 'ruins' }))).json()
+    const { state } = saved()
+    sqlite.prepare('UPDATE online_campaigns SET state = ? WHERE player_id = ?')
+      .run(JSON.stringify({ ...JSON.parse(state), rules: legacyBalance.revision }), player)
+    const resumed = await (await handle()).json()
+    expect(resumed.campaign.rules).toBe(legacyBalance.revision)
+    expect(resumed.campaign.battle).toEqual(open.campaign.battle)
+    const finished = await finishBattle(handle, resumed)
+    expect(finished.state.campaign.profile.loot.history[0].revision).toBe(legacyBalance.revision)
+    expect((await (await handle()).json()).campaign.rules).toBe(bundledBalance.revision)
   } finally { sqlite.close() }
 })
 

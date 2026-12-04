@@ -8,7 +8,7 @@ export const studioSections = [
   { title: 'Materiais e fabricação', paths: ['materials.families', 'materials.regionalGear', 'materials.salePerTier', 'crafting.recipes', 'crafting.scaling', 'crafting.tierRecipes', 'crafting.fragmentRecipe', 'crafting.signature.materials', 'crafting.signature.credits', 'equipment.collections.recruitsArmor'] },
   { title: 'Fortalecimento', paths: ['enhancement.refine.baseAsh', 'enhancement.refine.ashPerRank', 'enhancement.refine.ichor', 'enhancement.refine.baseCredits', 'enhancement.refine.creditsPerRank', 'enhancement.refine.successByRank', 'enhancement.refine.pity'] },
   { title: 'Chefes e poder recomendado', paths: ['enemies.bossStats', 'enemies.bosses', 'enemies.recommendedPower', 'enemies.categories', 'enemies.levelGrowth', 'enemies.advancedGrowth'] },
-  { title: 'Masmorras e economia', paths: ['dungeons.difficulties', 'dungeons.guard', 'dungeons.baseGold', 'dungeons.goldPerTier', 'dungeonRewards.encounters', 'economy.repeatCreditsPerDay', 'economy.merchantCreditsPerDay', 'economy.loginCredits', 'economy.workshopFees'] },
+  { title: 'Masmorras e economia', paths: ['dungeons.difficulties', 'dungeons.guard', 'dungeons.baseGold', 'dungeons.goldPerTier', 'dungeonRewards.encounters', 'progression.commissions.modes.*.cost', 'economy.repeatCreditsPerDay', 'economy.merchantCreditsPerDay', 'economy.loginCredits', 'economy.workshopFees'] },
 ] as const
 
 type JsonRecord = Record<string, unknown>

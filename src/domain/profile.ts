@@ -284,6 +284,13 @@ export function startAttempt(profile: Profile, encounter: EncounterId, seed: num
   }
 }
 
+export function battleCreditTerms(profile: Profile, attempt: Pick<Attempt, 'encounter' | 'tier' | 'difficulty'>,
+  dungeon = dungeonRewardQuote(profile, attempt)) {
+  const { encounter } = attempt
+  const repeat = dungeon ? !dungeon.first : isZone(encounter) && !!profile.campaign.zones[encounter]?.clears
+  return { nominal: dungeon?.gold ?? encounters[encounter].reward.gold, budget: repeat ? 'repeat' as const : undefined }
+}
+
 export function settleAttempt(profile: Profile, attempt: Attempt, result: 'victory' | 'defeat', now = Date.now(), score?: BattleScore): Profile {
   const active = profile.pending
   if (active?.id !== attempt.id || active.encounter !== attempt.encounter || active.seed !== attempt.seed) {
@@ -298,8 +305,8 @@ export function settleAttempt(profile: Profile, attempt: Attempt, result: 'victo
   const xpGain = xp - profile.hero.xp
   profile = { ...profile, hero: { ...profile.hero, xp }, bindings: rewardBinding(profile.bindings) }
   const reward = encounters[encounter].reward
-  const repeat = dungeon ? !dungeon.first : isZone(encounter) && !!profile.campaign.zones[encounter]?.clears
-  const funded = grantCredits(profile, dungeon?.gold ?? reward.gold, now, repeat ? 'repeat' : undefined)
+  const { nominal, budget } = battleCreditTerms(profile, active, dungeon)
+  const funded = grantCredits(profile, nominal, now, budget)
   const supplies = dungeon?.supplies ?? reward.supplies
   const source = dungeon ? `dungeon:${dungeon.progress}` : `encounter:${encounter}`
   const currency = ([

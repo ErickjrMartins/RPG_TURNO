@@ -7,9 +7,11 @@ import { advanceBattle, playerAction, startBattle } from '../src/domain/battle'
 import { dungeonBlock, dungeonRewardQuote, dungeonSelection, exchangeDungeonSeal } from '../src/domain/dungeons'
 import { encounterBoss, encounterScale } from '../src/domain/enemy-scaling'
 import { xpAtLevel } from '../src/domain/experience'
-import { battleLootTables, dungeonGearOdds, rollDungeonEquipment } from '../src/domain/loot'
+import { battleLootTables, dungeonGearOdds, dungeonItemChance, rollDungeonEquipment } from '../src/domain/loot'
+import { rarityRank } from '../src/content/rarities'
 import { decodeProfile, newProfile, settleAttempt, startAttempt, type Profile } from '../src/domain/profile'
 import { dungeonsView } from '../src/ui/dungeons'
+import { randomStream } from './support/balance-random'
 
 function hero(level = 10): Profile {
   const profile = newProfile('Iara', 'warrior', 'feminine')
@@ -92,6 +94,30 @@ it('melhora XP, quantidade e qualidade conforme a dificuldade e limita XP de vet
   const invalid = { ...balance.dungeons.difficulties.hard, gearChance: 0.1 }
   expect(() => parseBalanceConfig({ ...balance, dungeons: { ...balance.dungeons, difficulties: { ...balance.dungeons.difficulties, hard: invalid } } }))
     .toThrow('dungeons.difficulties.hard')
+})
+
+it('prevê a peça lendária escolhida no saque e exibe quanto a Tesouraria recebe', () => {
+  const selected = dungeonSelection(select(2, 'abyssal'))!
+  const { weapon } = selected.route.tier
+  const odds = dungeonGearOdds(selected, 16, 0)
+  const protectedOdds = dungeonGearOdds(selected, 16, balance.loot.equipment.pityAfter - 1)
+  const expected = dungeonItemChance(selected, odds, weapon, 'Lendário')
+  expect(expected).toBeGreaterThan(0)
+  expect(dungeonItemChance(selected, protectedOdds, weapon, 'Lendário')).toBeCloseTo(expected / odds.chance)
+  expect(dungeonItemChance(selected, odds, 'tier-3-weapon', 'Lendário')).toBe(0)
+  const rng = randomStream(22)
+  let hits = 0
+  const trials = 100_000
+  for (let index = 0; index < trials; index++) {
+    const item = rollDungeonEquipment(selected, rng(), 16, 0)
+    if (item?.item === weapon && rarityRank(item.rarity) >= rarityRank('Lendário')) hits++
+  }
+  expect(Math.abs(hits - expected * trials)).toBeLessThan(5 * Math.sqrt(expected * trials))
+  const view = dungeonsView({ ...hero(16), gold: 497 }, 'abyssal', '', 2, 1)
+  expect(view).toContain('data-battle-credit-quote>3 de 41 Créditos')
+  expect(view).toContain('A Tesouraria está com pouco ou nenhum espaço.')
+  expect(view).toContain('325 selos · 64 vitórias restantes neste modo')
+  expect(view).toContain('Saque principal · 0,6%')
 })
 
 it('introduz Vigia, pulso com aviso e barreira com contrajogo nas dificuldades superiores', () => {
