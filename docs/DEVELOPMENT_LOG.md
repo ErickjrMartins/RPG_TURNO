@@ -1,5 +1,11 @@
 # Registro de desenvolvimento
 
+## Capacidade do Relicário · Fase 3 · 0.29.0
+
+- Base no PR #52 mesclado. Bolsa, Forja e encomendas passaram a consultar a mesma capacidade de relíquias. A aba Reserva mantém a ordem de chegada, inclusive ao organizar a Bolsa. Suprimentos exibem a quantidade total por tipo. [Domínio](../src/domain/relicary.ts) · [Relicário](../src/ui/relicary.ts)
+- Peças excedentes continuam disponíveis para inspeção. Os botões e a prévia indicam quando é preciso abrir espaço antes de equipar. Desmontar, vender ou expandir libera a próxima peça sem alterar seu ID. Os saves e os valores do BalanceConfig 18.0.0 permanecem compatíveis.
+- Passaram 195 testes, lint, build para Sites e a regressão no Chromium. A simulação completa repetiu os números do balanceamento anterior. A reavaliação do roteiro concentra os próximos ajustes em problemas medidos da progressão e da economia. [Testes](../tests/relicary.test.ts) · [Roteiro](RPG_ARCHITECTURE_AUDIT.md#reavaliação-do-roteiro-na-0290)
+
 ## Central de balanceamento · Fase 2 · 0.28.0
 
 - Base no PR #51 mesclado. O navegador e a progressão online consultam a revisão ativa validada pelo Studio. Uma batalha online recupera pelo histórico as regras aplicadas ao começar. A transação usa essa revisão até concluir o combate e calcular a recompensa. [Revisões](../src/server/balance-revisions.ts) · [Progressão](../src/server/progression-api.ts)

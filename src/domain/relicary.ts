@@ -140,6 +140,17 @@ export function equipped(relicary: Relicary, key: string): boolean {
   return Object.values(relicary.slots).includes(key) || Object.values(relicary.troopGear).includes(key)
 }
 
+export function relicSpace(relicary: Relicary) {
+  const used = Math.min(relicary.relics.length, relicary.capacity)
+  return { used, free: relicary.capacity - used, reserved: relicary.relics.length - used }
+}
+
+export function reserveEquipBlock(relicary: Relicary, key: string): string | undefined {
+  if (relicary.relics.findIndex((item) => item.key === key) >= relicary.capacity && !equipped(relicary, key)) {
+    return 'Libere espaço na Bolsa para equipar esta peça da reserva.'
+  }
+}
+
 export function quickEquipSlot(relicary: Relicary, item: Relic): GearSlot {
   const slots = relicSpec(item.id).slots
   return slots.find((id) => relicary.slots[id] === item.key) ?? slots.find((id) => !relicary.slots[id]) ?? slots[0]!
@@ -165,7 +176,8 @@ function matchesOwner(item: Relic, owner: EquipmentOwner): boolean {
 
 export function equipRelic(relicary: Relicary, key: string, slot: GearSlot | TroopId): Relicary {
   const item = findRelic(relicary, key)
-  if (relicary.relics.indexOf(item) >= relicary.capacity && !equipped(relicary, key)) throw new Error('Libere espaço para usar esta peça da reserva.')
+  const restriction = reserveEquipBlock(relicary, key)
+  if (restriction) throw new Error(restriction)
   const spec = relicSpec(item.id)
   const owner: EquipmentOwner = isGearSlot(slot) ? 'hero' : slot
   if (!matchesOwner(item, owner)) throw new Error('Esta relíquia está vinculada a outro portador.')
@@ -248,9 +260,10 @@ function dismantlePieces(relicary: Relicary, selected: readonly Relic[]): Relica
 }
 
 export function organizeRelics(relicary: Relicary): Relicary {
-  return { ...relicary, relics: [...relicary.relics].sort((a, b) => rarityRank(rarityFor(b)) - rarityRank(rarityFor(a))
+  const stored = relicary.relics.slice(0, relicary.capacity).sort((a, b) => rarityRank(rarityFor(b)) - rarityRank(rarityFor(a))
     || (relicSpec(b.id).family ?? 1) - (relicSpec(a.id).family ?? 1)
-    || relicSpec(a.id).name.localeCompare(relicSpec(b.id).name, 'pt-BR')) }
+    || relicSpec(a.id).name.localeCompare(relicSpec(b.id).name, 'pt-BR'))
+  return { ...relicary, relics: [...stored, ...relicary.relics.slice(relicary.capacity)] }
 }
 
 export const relicBonuses = equipmentBonuses
@@ -364,11 +377,9 @@ export function chooseMastery(relicary: Relicary, id: string, milestone: 5 | 10,
   return { ...relicary, mastery: { ...relicary.mastery, [id]: { ...entry, [milestone]: path } } }
 }
 
-export function stockPiles(relicary: Relicary) {
-  const { inventoryPileSize, inventoryPileDisplayLimit } = balance.materials
+export function stockContents(relicary: Relicary) {
   return (Object.keys(stock) as StockId[]).flatMap((id) => {
-    const total = relicary.stock[id] ?? 0
-    const piles = Math.min(Math.ceil(total / inventoryPileSize), inventoryPileDisplayLimit)
-    return Array.from({ length: piles }, (_, index) => ({ id, amount: Math.min(inventoryPileSize, total - index * inventoryPileSize) }))
+    const amount = relicary.stock[id] ?? 0
+    return amount ? [{ id, amount }] : []
   })
 }

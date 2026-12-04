@@ -61,6 +61,17 @@ A revisão de dependências de desenvolvimento pode entrar em um PR isolado apó
 
 **Decisão solicitada para a Fase 2** — aprovar o contrato de revisões e os testes de paridade, preservando os valores atuais e as duas campanhas durante a integração técnica. A sincronização de inventário entre modos, a migração de perfis e qualquer alteração de balanceamento seguem para decisões próprias, com os efeitos medidos na revisão correspondente.
 
+## Reavaliação do roteiro na 0.29.0
+
+As fases 1 e 2 entregaram diagnóstico e paridade de revisões. A Fase 3 resolveu a inconsistência reproduzida da Bolsa, da Forja e da reserva com as regras de equipamento instaladas. Os dez tiers, as sete raridades, os conjuntos e as transferências existentes já sustentam a progressão. Uma nova família depende de conteúdo e necessidade de progressão demonstrada.
+
+| Trabalho restante | Critério para retomar |
+| --- | --- |
+| **Fases 4, 5 e 7 · Calibragem de progressão e economia** | As tabelas de loot, os materiais, a Forja, as masmorras e a economia já estão disponíveis. Avaliar esses sistemas em um mesmo ciclo de balanceamento, pois cada um afeta o tempo de obtenção. Comparar sessões reais com os números da auditoria, começando pela Tesouraria cheia e pelo tempo até obter uma peça escolhida. Ajustar só regras com desvios recorrentes que afetem a experiência. |
+| **Fase 6 · Poder e combate** | Reabrir quando uma classe tiver dificuldade recorrente para avançar em condições comparáveis ou quando o Poder recomendado falhar em prever a preparação necessária. Os primeiros testes podem verificar a passagem ao T3 em sessões casuais. |
+| **Fase 8 · Balance Studio** | Publicação, restauração, simulação, permissões e histórico já foram verificados. A Fase 2 conectou o histórico à progressão online. Reabrir quando surgir uma demanda concreta de edição ou operação. |
+| **Fase 9 · Integração, qualidade e desempenho** | Validar em cada entrega os fluxos afetados. Reservar uma entrega de otimização para gargalos medidos em dispositivos representativos. |
+
 ## Verificações executadas
 
 - `npm run lint`, `npm test` e `npm run build:sites` aprovados. **191 testes em 37 arquivos**, incluindo migrações, cálculos, probabilidades, isolamento por conta, concorrência e transações.

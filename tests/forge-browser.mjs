@@ -126,7 +126,44 @@ try {
   await mobile.getByRole('button', { name: 'Continuar' }).tap()
   await mobile.locator(`.player-hud [data-power="${mantlePower}"]`).waitFor()
 
+  const { createRelic } = await vite.ssrLoadModule('/src/domain/relicary.ts')
+  const fullBag = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' })
+  const { capacity } = profile.relicary
+  const fillers = Array.from({ length: capacity - 1 }, (_, index) => createRelic('veil-edge', `occupied-${index}`))
+  const backlog = [createRelic('ash-mantle', 'oldest-drop', 'watch', 'Raro'), createRelic('veil-edge', 'latest-drop', 'watch', 'Divino')]
+  await openForge(fullBag, { ...profile, relicary: { ...profile.relicary,
+    relics: [...profile.relicary.relics, ...fillers, ...backlog], stock: { ...profile.relicary.stock, 'material-10-ore': 125_000 } } })
+  assert.match(await fullBag.locator('[data-relic-capacity]').textContent(), new RegExp(`^${capacity}/${capacity} espaços de relíquia`))
+  await waiting(fullBag.locator('.inventory-cell[data-value="stock:material-10-ore"]').getByText('×125.000', { exact: true }))
+  assert(await fullBag.locator('[data-action="forge-craft"][data-value="dawn-brooch"]').isDisabled())
+
+  await fullBag.getByRole('button', { name: 'Reserva (2)', exact: true }).tap()
+  const reserved = fullBag.getByRole('region', { name: 'Relíquias na reserva', exact: true })
+  const details = fullBag.locator('[data-relic-detail]')
+  const mantleButton = details.locator('[data-action="equip-slot"][data-value="mantle"]')
+  assert(await mantleButton.isDisabled())
+  await waiting(details.getByText('Libere espaço na Bolsa para equipar esta peça da reserva.', { exact: true }))
+  await fullBag.getByRole('button', { name: 'Organizar', exact: true }).tap()
+  await fullBag.waitForFunction(() => document.querySelector('#view')?.getAttribute('aria-busy') === 'false')
+  assert.deepEqual(await reserved.locator('.relic-cell').evaluateAll((cells) => cells.map((cell) => cell.dataset.value)), ['oldest-drop', 'latest-drop'])
+
+  await fullBag.getByRole('button', { name: 'Relíquias', exact: true }).tap()
+  await fullBag.locator('.relic-cell[data-value="occupied-0"]').tap()
+  await details.getByRole('button', { name: 'Desmontar peça', exact: true }).tap()
+  await details.getByRole('button', { name: 'Confirmar desmonte da peça', exact: true }).tap()
+  await fullBag.getByRole('button', { name: 'Reserva (1)', exact: true }).waitFor()
+  const promoted = fullBag.locator('.relic-cell[data-value="oldest-drop"]')
+  await promoted.tap()
+  await mantleButton.tap()
+  await waiting(promoted.getByText('Equipada', { exact: true }))
+  await fullBag.reload()
+  await fullBag.getByRole('button', { name: 'Continuar' }).tap()
+  await fullBag.getByRole('button', { name: 'Abrir Relicário' }).tap()
+  await waiting(promoted.getByText('Equipada', { exact: true }))
+  await waiting(fullBag.getByRole('button', { name: 'Reserva (1)', exact: true }))
+
   console.log('Forja: falha, proteção, sucesso, raridade, comparação, HUD e persistência verificados em desktop e em 390 px.')
+  console.log('Relicário em 390 px: capacidade, suprimentos, reserva, organização, liberação por ordem de chegada e persistência verificados.')
 } finally {
   await browser.close()
   await vite.close()

@@ -6,7 +6,7 @@ import { relicSpec, type RelicId } from '../content/relics'
 import { finishForgeOrder } from './crafting'
 import { dungeonBlock } from './dungeons'
 import type { Profile } from './profile'
-import { addStock } from './relicary'
+import { addStock, relicSpace } from './relicary'
 
 export function commissionOffers(profile: Profile, tierId: number, difficulty: DungeonDifficulty) {
   const route = dungeonRoute(tierId)
@@ -21,7 +21,7 @@ export function commissionOffers(profile: Profile, tierId: number, difficulty: D
   const scale = 1 + Math.max(0, tierId - advancedTier + 1) * commissions.advancedTierStep
   const restriction = profile.pending ? 'Conclua o encontro atual.' : dungeonBlock(profile, tierId, difficulty)
     ?? (!cleared ? `Vença uma vez no modo ${dungeonDifficultyNames[difficulty]}.` : undefined)
-    ?? (profile.relicary.relics.length >= profile.relicary.capacity ? 'Libere espaço para a peça.' : undefined)
+    ?? (relicSpace(profile.relicary).free === 0 ? 'Libere espaço para a peça.' : undefined)
   return models.map((id) => {
     const spec = relicSpec(id)
     const cost = Math.ceil((tier.id === 1 ? commissions.starterCost : base) * scale
