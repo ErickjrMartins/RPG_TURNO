@@ -120,8 +120,8 @@ const setEffect = object({
 })
 
 const configReader = object({
-  schemaVersion: (value: unknown, path: string): 16 => {
-    if (value !== 16) invalid(path, 'schema incompatível')
+  schemaVersion: (value: unknown, path: string): 17 => {
+    if (value !== 17) invalid(path, 'schema incompatível')
     return value
   },
   revision: textMatching(/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/),
@@ -164,7 +164,7 @@ const configReader = object({
       multiplier: numberIn(1, 10), color: textMatching(/^#[0-9a-fA-F]{6}$/), extraSockets: numberIn(0, 6, true),
       attunement: boolean, resonance: boolean,
     })),
-    acquisitionLevels: table(['ruins', 'gate', ...zones, 'test', 'craft', 'evolution', 'dungeon'] as const, positiveCount),
+    acquisitionLevels: table(['ruins', 'gate', ...zones, 'test', 'craft', 'evolution', 'dungeon', 'commission'] as const, positiveCount),
     percentScaling: table(equipmentRates, equipmentRate),
     attunementBonuses: table(equipmentRates, probability),
     setBonuses: table(relicSetIds, object({
@@ -312,11 +312,18 @@ const configReader = object({
     recruitLevel: numberIn(1, 9, true), baseGold: numberIn(1, 1000, true), goldPerTier: numberIn(0, 100, true), exchangeCost: positiveCount,
     guard: object({ hpShare: numberIn(0.01, 0.5), powerShare: numberIn(0.01, 1), defenseShare: numberIn(0.01, 1) }),
     difficulties: table(dungeonDifficulties, object({
-      levelOffset: numberIn(0, 100, true), stats: enemyFactors, rewardScale: numberIn(1, 5), xpShare: numberIn(0.01, 0.25),
+      levelOffset: numberIn(0, 100, true), stats: enemyFactors, rewardScale: numberIn(1, 5), xpShare: numberIn(0.01, 0.55),
       seals: numberIn(1, 20, true), firstSeals: numberIn(1, 20, true), residue: numberIn(1, 20, true), supplies: numberIn(0, 20, true),
       gearChance: probability, dropChance: probability, dropAmount: numberIn(1, 20, true), minRarity: rarity, maxRarity: rarity,
       guard: boolean, pulseEvery: numberIn(0, 12, true), pulseHp: numberIn(0, 0.25), barrier: boolean,
     })),
+  }),
+  progression: object({
+    activeMinutes: table(['firstUpgrade', 'starterGear', 'rareGear', 'epicGear', 'legendaryGear'] as const, object({ min: positiveCount, max: positiveCount })),
+    advancedTier: numberIn(2, 100, true), advancedXpFactor: numberIn(0.1, 1), firstClearXpShare: probability,
+    commissions: object({ starterCost: positiveCount, accessoryFactor: numberIn(0.1, 1), advancedTierStep: numberIn(0, 0.5),
+      modes: table(dungeonDifficulties, object({ rarity, cost: numberIn(1, 10000, true) })),
+    }),
   }),
   economy: object({
     repeatCreditsPerDay: positiveCount, merchantCreditsPerDay: positiveCount, loginCredits: count, simulatedCashPerCycle: positiveCount,
@@ -340,6 +347,22 @@ export type BalanceConfig = ReturnType<typeof configReader>
 export function parseBalanceConfig(value: unknown): BalanceConfig {
   const config = configReader(value, 'config')
   const { routes, difficulties, baseGold, goldPerTier } = config.dungeons
+  const { activeMinutes, advancedTier, commissions, firstClearXpShare } = config.progression
+  const milestones = Object.values(activeMinutes)
+  if (milestones.some(({ min, max }, index) => min > max || (index > 0 && min < milestones[index - 1]!.min))) {
+    invalid('progression.activeMinutes', 'faixas de tempo inválidas')
+  }
+  if (advancedTier > routes.length || commissions.starterCost > commissions.modes.normal.cost
+    || rarityRank(commissions.modes.normal.rarity) < rarityRank('Incomum')) {
+    invalid('progression', 'revise o tier avançado e o custo de entrada')
+  }
+  for (const [index, mode] of dungeonDifficulties.entries()) {
+    const offer = commissions.modes[mode]
+    const previous = index > 0 ? commissions.modes[dungeonDifficulties[index - 1]!] : undefined
+    if (rarityRank(offer.rarity) < rarityRank(difficulties[mode].minRarity) || rarityRank(offer.rarity) > rarityRank(difficulties[mode].maxRarity)
+      || (previous && (offer.cost <= previous.cost || rarityRank(offer.rarity) <= rarityRank(previous.rarity)))
+      || difficulties[mode].xpShare + firstClearXpShare > 1) invalid('progression', 'custos, raridades e XP precisam acompanhar a dificuldade')
+  }
   if (routes.length > config.equipment.tiers.length || routes.some(({ enemies }) => enemies.length > 3)
       || new Set(routes.map(({ name }) => name)).size !== routes.length || new Set(routes.map(({ material }) => material)).size !== routes.length) {
     invalid('dungeons.routes', 'confira tiers, nomes, materiais e tamanho da onda')

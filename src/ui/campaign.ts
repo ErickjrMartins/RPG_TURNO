@@ -13,7 +13,7 @@ import { expeditionLootOdds, lootHistory } from './loot'
 import { enemyPreview } from './enemy-preview'
 import { dungeonsView } from './dungeons'
 
-export function missionsView(profile: Profile, challenge: boolean, size: number, error: string, dungeonMode: DungeonDifficulty = 'normal', dungeonMessage = ''): string {
+export function missionsView(profile: Profile, challenge: boolean, size: number, error: string, dungeonMode: DungeonDifficulty = 'normal', dungeonMessage = '', commissionTier?: number): string {
   const now = Date.now()
   const energy = energyLeft(profile.campaign, now)
   const { stock: bag } = profile.relicary
@@ -50,7 +50,7 @@ export function missionsView(profile: Profile, challenge: boolean, size: number,
         </article>`
       }).join('')}</div></div>`).join('')}
     </section>
-    ${dungeonsView(profile, dungeonMode, dungeonMessage)}
+    ${dungeonsView(profile, dungeonMode, dungeonMessage, commissionTier)}
     <section class="panel detail-panel" aria-labelledby="tier-challenge-title">
       <h2 id="tier-challenge-title">Desafios da ${zones[tierChallengeZone].name}</h2>
       <p>Ganhe resíduos para a Forja ao vencer. Depois da primeira purificação da Torre, também podem cair peças do tier escolhido.</p>

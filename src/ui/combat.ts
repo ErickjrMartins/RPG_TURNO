@@ -8,6 +8,7 @@ import { dungeonDifficultyNames, type DungeonDifficulty } from '../content/dunge
 import { dungeonRoute } from '../content/dungeons'
 import { mageIcon } from '../content/mage'
 import { isZone } from '../domain/campaign'
+import { commissionOffers } from '../domain/commissions'
 import { materialSpec, relicSpec, type StockId } from '../content/relics'
 import { classes } from '../content/classes'
 import { abyssRounds, areaTargets, availableTargets, initiative, juraCost, shieldOf, skillBlocked, skillUsesMacula, type Battle, type Unit } from '../domain/battle'
@@ -156,6 +157,7 @@ export function resultView(encounter: EncounterId, victory: boolean, profile: Pr
   const receipt = victory ? profile.loot?.history.find(({ id }) => id === `battle-${attemptId}`) : undefined
   const tier = tierId === undefined ? undefined : equipmentTier(tierId)
   const dungeon = difficulty ? dungeonRoute(tierId) : undefined
+  const order = victory && dungeon && difficulty ? commissionOffers(profile, dungeon.tier.id, tierId === 1 ? 'normal' : difficulty)[0] : undefined
   const supplies = dungeon && difficulty ? balance.dungeons.difficulties[difficulty].supplies : reward.supplies
   return `
     <section class="view-width camp result">
@@ -174,9 +176,13 @@ export function resultView(encounter: EncounterId, victory: boolean, profile: Pr
           return `<li><b>${entry.seat === 1 ? 'Seu espólio' : `Aliado local ${entry.seat}`}</b><span>${material.join(' · ')}</span>${gear}${enemyGear}</li>`
         }).join('')}</ul>` : ''}
         ${receipt ? `<details class="loot-details"><summary>Registro da recompensa</summary>${lootReceipt(receipt)}</details>` : ''}
+        ${order && dungeon ? `<p>Arma por encomenda · ${rarityLabel(order.rarity)} · ${order.available}/${order.cost} ${safe(dungeon.material)}</p>` : ''}
+        ${victory && encounter === 'ruins' ? '<p>Você já tem materiais para equipar e fortalecer o Broche do Alvorecer. A primeira tentativa é garantida.</p>' : ''}
         ${discovered ? `<p><strong>${boundCurses[discovered].name}</strong> disponível para vínculo no Reino dos Céus.</p>` : ''}
         <div class="title-actions">
           <button class="button primary" data-action="${victory ? 'camp' : 'retry'}">${victory ? 'Seguir para Alvor' : 'Tentar novamente'} <span aria-hidden="true">→</span></button>
+          ${order ? '<button class="button secondary" data-action="dungeon-commissions">Ver encomendas</button>' : ''}
+          ${victory && encounter === 'ruins' ? '<button class="button secondary" data-action="relicary" data-value="dawn-brooch">Melhorar o Broche</button>' : ''}
           ${discovered ? '<button class="button secondary" data-action="sky-vinculos">Ver Maldições</button>' : ''}
           ${drill && victory ? '<button class="button secondary" data-action="retry">Treinar novamente</button>' : victory ? '' : '<button class="button secondary" data-action="return-from-defeat">Recuar</button>'}
         </div>

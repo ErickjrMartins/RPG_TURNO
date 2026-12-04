@@ -2,6 +2,7 @@ import { balance } from '../content/balance'
 import { dungeonDifficulties, dungeonDifficultyNames, type DungeonDifficulty } from '../content/dungeon-modes'
 import { dungeonRoutes } from '../content/dungeons'
 import { materialSpec, type StockId } from '../content/materials'
+import { commissionOffers } from '../domain/commissions'
 import { dungeonBlock, dungeonExchangePlan, dungeonRewardQuote } from '../domain/dungeons'
 import { levelFor } from '../domain/experience'
 import { battleLootTables, dungeonGearOdds } from '../domain/loot'
@@ -14,14 +15,14 @@ import { rarityLabel } from './rarity'
 const chance = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 2 })
 const amount = new Intl.NumberFormat('pt-BR')
 
-export function dungeonsView(profile: Profile, difficulty: DungeonDifficulty, message: string): string {
+export function dungeonsView(profile: Profile, difficulty: DungeonDifficulty, message: string, commissionTier?: number): string {
   const heroLevel = levelFor(profile.hero.xp)
   return `<section class="panel detail-panel" aria-labelledby="dungeon-title">
     <h2 id="dungeon-title">Masmorras por tier</h2>
     <p>Vença cada dificuldade para liberar a seguinte na mesma masmorra.</p>
     <div class="detail-actions" aria-label="Dificuldade das masmorras">${dungeonDifficulties.map((id) =>
       `<button class="small-button" data-action="dungeon-mode" data-value="${id}" aria-pressed="${id === difficulty}">${dungeonDifficultyNames[id]}</button>`).join('')}</div>
-    <p role="status">${safe(message)}</p>
+    ${commissionTier === undefined ? `<p role="status">${safe(message)}</p>` : ''}
     <div class="chapter-grid">${dungeonRoutes.map((route) => {
       const tier = route.tier.id
       const selection = { encounter: route.zone, tier, difficulty }
@@ -31,6 +32,7 @@ export function dungeonsView(profile: Profile, difficulty: DungeonDifficulty, me
       const exchange = dungeonExchangePlan(profile, tier)!
       const miss = profile.loot?.misses[`dungeon:${quote.progress}`] ?? 0
       const gear = dungeonGearOdds(quote, heroLevel, miss)
+      const offers = commissionOffers(profile, tier, difficulty)
       const mechanics = [
         rules.guard ? 'Um Vigia entra na última camada do chefe.' : '',
         rules.pulseEvery ? 'O Pulso Ritual é anunciado uma rodada antes. Abra um Abismo para interromper ou use escudos.' : '',
@@ -39,7 +41,7 @@ export function dungeonsView(profile: Profile, difficulty: DungeonDifficulty, me
       const supplies = (Object.entries(quote.stock) as [StockId, number][]).map(([id, value]) =>
         `${id === route.materialId ? rules.seals : value} ${materialSpec(id).name}`).join(' · ')
       const project = tier === balance.crafting.signature.tier && !profile.relicary.stock[balance.crafting.signature.blueprint]
-      return `<article class="chapter">
+      return `<article class="chapter" id="dungeon-tier-${tier}">
         <div class="eyebrow">${safe(route.tier.label)} · ${dungeonDifficultyNames[difficulty]}</div>
         <h3>${safe(route.name)}</h3><p>${history ? `${history.clears} vitórias · ${history.stars}/3 estrelas` : 'Primeira vitória disponível'}</p>
         ${enemyPreview(selection)}
@@ -53,6 +55,15 @@ export function dungeonsView(profile: Profile, difficulty: DungeonDifficulty, me
           <ul>${gear.rarities.map(({ rarity, probability }) => `<li>${rarityLabel(rarity)} · ${chance.format(probability)} se cair uma peça</li>`).join('')}</ul>
           ${tableOdds(battleLootTables(selection), heroLevel)}
         </details>
+        ${offers.length ? `<details class="loot-details" ${commissionTier === tier ? 'open' : ''}>
+          <summary>Encomendar equipamento · ${rarityLabel(offers[0]!.rarity)}</summary>
+          <p>${amount.format(offers[0]!.available)} ${safe(route.material)} no Relicário. Cada vitória rende selos, mesmo sem cair a peça escolhida.</p>
+          ${commissionTier === tier && message ? `<p role="status">${safe(message)}</p>` : ''}
+          ${offers.map((offer) => `<div class="management-row"><div><strong>${safe(offer.name)}</strong>
+            <span>${amount.format(offer.cost)} selos${offer.wins ? ` · cerca de ${amount.format(offer.wins)} ${offer.wins === 1 ? 'vitória' : 'vitórias'} neste modo` : ''}</span>
+            ${offer.restriction ? `<span>${safe(offer.restriction)}</span>` : ''}</div>
+            <button class="small-button" data-action="dungeon-commission" data-value="${tier}:${offer.id}" ${offer.restriction ? 'disabled' : ''}>Encomendar</button></div>`).join('')}
+        </details>` : ''}
         <div class="detail-actions">
           <button class="small-button" data-action="dungeon-enter" data-value="${tier}" ${blocked ? 'disabled' : ''}>${safe(blocked ?? 'Entrar na masmorra')}</button>
           <button class="small-button" data-action="dungeon-exchange" data-value="${tier}" ${exchange.blocked ? 'disabled' : ''}>Trocar ${exchange.cost} selos · ${materialSpec(exchange.output).name} (${exchange.available}/${exchange.cost})</button>

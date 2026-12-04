@@ -1,5 +1,12 @@
 # Registro de desenvolvimento
 
+## Metas de progressão · 0.23.0
+
+- Base no PR #45 mesclado. O BalanceConfig 17.0.0 registra as metas de tempo ativo, usa o XP necessário ao herói dentro do tier e dá bônus na primeira vitória de cada modo. A Estação leva ao primeiro fortalecimento do Broche.
+- Em uma simulação de recompensas com uma vitória de cada modo e repetições no Abissal, chegar ao T2 após a campanha passou de 40 para 15 vitórias na Estação. Do T2 ao T3, caiu de 111 para 29. A simulação considera vitórias e preserva a penalidade de XP por nível inferior.
+- As encomendas usam os selos existentes. A peça inicial custa 18 selos, e uma arma T2 custa 66 no Difícil, 174 no Pesadelo e 389 no Abissal. Um modelo com médias das três classes, 30 segundos ativos por rodada, 45 segundos de preparação por luta e 25 minutos para a campanha projeta a arma rara T2 em cerca de 2h40, a épica em 4h45 e a lendária em 8h40 a partir da criação. São hipóteses com vitória nas tentativas e sem contabilizar drops antecipados. O tempo de sessões reais fica pendente.
+- Passaram 174 testes, lint e build. Em 1440 px e 390 px, uma vitória completou o saldo da encomenda e liberou o Manto selecionado. O débito, o relançamento do jogo e o equipamento da peça foram verificados. A sessão de 390 px usou toque e modo offline.
+
 ## Economia de Créditos · 0.22.0
 
 - Base no PR #44 mesclado. O BalanceConfig 16.0.0 separa os tetos diários de 220 Créditos por combates repetidos e 100 por vendas. Primeiras vitórias têm orçamento próprio e o Calendário concede até 12 Créditos diários. A Tesouraria limita o saldo e os recibos registram o que entrou de fato.

@@ -38,6 +38,7 @@ import { isEquipmentSet } from './content/equipment-sets'
 import { isDungeonDifficulty, type DungeonDifficulty } from './content/dungeon-modes'
 import { dungeonRoute } from './content/dungeons'
 import { exchangeDungeonSeal } from './domain/dungeons'
+import { fulfillCommission } from './domain/commissions'
 import { evolveEquipment, transferEquipment } from './domain/equipment-migration'
 import { strengthenRelic } from './domain/strengthening'
 import { GameAudio, type Cue } from './game/audio'
@@ -76,7 +77,7 @@ root.innerHTML = `
     <div class="view-width player-hud-slot" data-player-hud hidden></div>
     <main id="view" aria-busy="true"><p class="loading">Carregando Reinos da Aurora…</p></main>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.22.0</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.23.0</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!
@@ -122,6 +123,7 @@ let challenge = false
 let partySize = 2
 let dungeonMode: DungeonDifficulty = 'normal'
 let dungeonMessage = ''
+let commissionTier: number | undefined
 let wardrobeSlot: StyleSlot = 'mantle'
 let receiptChecked = false
 let mageNode: MageNodeId = 'focus'
@@ -276,7 +278,7 @@ function render(focusHeading = false, events: readonly BattleEvent[] = []): void
   } else if (screen === 'events' && profile) {
     view.innerHTML = eventsView(profile, error, receiptChecked)
   } else if (screen === 'missions' && profile) {
-    view.innerHTML = missionsView(profile, challenge, partySize, error, dungeonMode, dungeonMessage)
+    view.innerHTML = missionsView(profile, challenge, partySize, error, dungeonMode, dungeonMessage, commissionTier)
   } else if (screen === 'relicary' && profile) {
     view.innerHTML = relicaryView(profile, relicState, error, relicFromSky)
   } else if (screen === 'camp' && profile) {
@@ -577,6 +579,10 @@ function relicAction(action: string, value: string | undefined): boolean {
   switch (action) {
     case 'relicary':
       relicFromSky = screen === 'sky'
+      if (value && profile?.relicary.relics.some(({ key }) => key === value)) {
+        relicState.chosen = value
+        relicState.smith = {}
+      }
       screen = 'relicary'
       break
     case 'relic-filter': {
@@ -938,6 +944,7 @@ root.addEventListener('click', (event) => {
     case 'dungeon-mode':
       if (isDungeonDifficulty(value)) dungeonMode = value
       dungeonMessage = ''
+      commissionTier = undefined
       break
     case 'dungeon-enter': {
       const route = dungeonRoute(Number(value))
@@ -950,9 +957,25 @@ root.addEventListener('click', (event) => {
         const result = exchangeDungeonSeal(current, Number(value))
         message = result.message
         return result.profile
-      }, () => { dungeonMessage = message })
+      }, () => { dungeonMessage = message; commissionTier = undefined })
       return
     }
+    case 'dungeon-commission': {
+      const [tier, id] = (value ?? '').split(':')
+      if (screen !== 'missions' || !isRelicId(id)) return
+      void campaign((current) => fulfillCommission(current, Number(tier), dungeonMode, id), () => {
+        commissionTier = Number(tier)
+        dungeonMessage = `${relicSpec(id).name} foi para o Relicário.`
+      })
+      return
+    }
+    case 'dungeon-commissions':
+      if (screen !== 'result' || !battle?.attempt.difficulty) return
+      commissionTier = battle.attempt.tier
+      dungeonMode = commissionTier === 1 ? 'normal' : battle.attempt.difficulty
+      dungeonMessage = ''
+      screen = 'missions'
+      break
     case 'sweep': if (isZone(value)) void campaign((current) => sweepZone(current, value, Date.now())); return
     case 'energy': void campaign((current) => redeemEnergy(current, Date.now())); return
     case 'core': if (isLineage(value)) void campaign((current) => exchangeCore(current, value)); return
@@ -984,6 +1007,7 @@ root.addEventListener('click', (event) => {
   audio.play('select')
   const sameView = ['class', 'presentation', 'speed', 'skip', 'pause', 'building', 'jura', 'challenge', 'nest-size', 'dungeon-mode', 'style-slot', 'mage-node', 'sky-bonds'].includes(action)
   render(!sameView)
+  if (action === 'dungeon-commissions') document.getElementById(`dungeon-tier-${commissionTier}`)?.scrollIntoView({ block: 'start' })
   if (action === 'tier-missions') {
     const heading = document.getElementById('tier-challenge-title')
     heading?.setAttribute('tabindex', '-1')

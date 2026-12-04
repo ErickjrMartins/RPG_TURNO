@@ -87,6 +87,7 @@ function detail(profile: Profile, item: Relic, smith: RelicSmithViewState): stri
   const sourceName = spec.source === 'legacy' ? 'Acervo anterior' : spec.source === 'test' ? 'Painel de testes'
     : spec.source === 'evolution' ? 'Evolução na Forja de Selamento'
     : spec.source === 'dungeon' ? 'Masmorras por tier'
+    : spec.source === 'commission' ? 'Encomenda com selos de masmorra'
     : spec.source === 'craft' ? recipe?.origin ?? 'Forja de Selamento' : encounters[spec.source].name
   const binding = spec.boundTo ? (spec.boundTo === 'hero' ? 'Vinculada ao herói' : `Vinculada a ${troops[spec.boundTo].name}`)
     : spec.binding === 'on-equip' ? 'Vincula ao equipar' : 'Livre'
