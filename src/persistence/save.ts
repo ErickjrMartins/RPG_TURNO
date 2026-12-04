@@ -1,7 +1,7 @@
 import { decodeProfile, isProfile, type Profile } from '../domain/profile'
 import { balance, type BalanceConfig } from '../content/balance'
-import { bundledBalance } from '../content/balance/runtime'
-import { rebaseXp, xpThresholds, validXpBasis } from '../domain/experience'
+import { legacyBalance } from '../content/balance/runtime'
+import { rebaseXp, xpBasisForSave, validXpBasis } from '../domain/experience'
 import { backupKey, campaignKey, openGameDatabase, profileStore } from './database'
 
 type StoredProfile = Profile & { xpBasis?: readonly number[]; pendingBalance?: BalanceConfig }
@@ -15,11 +15,11 @@ function gameProfile(data: unknown): Profile | null {
 }
 
 function storeProfile(profile: Profile): StoredProfile {
-  const bundled = balance.revision === bundledBalance.revision
   const current: StoredProfile = { ...profile }
-  if (bundled) delete current.xpBasis
-  else current.xpBasis = xpThresholds()
-  if (profile.pending && !bundled) current.pendingBalance = balance
+  const basis = xpBasisForSave()
+  if (basis) current.xpBasis = basis
+  else delete current.xpBasis
+  if (profile.pending) current.pendingBalance = balance
   else delete current.pendingBalance
   return current
 }
@@ -27,7 +27,7 @@ function storeProfile(profile: Profile): StoredProfile {
 export function pendingRevision(profile: Profile): string | undefined {
   if (!profile.pending) return undefined
   const saved = (profile as StoredProfile).pendingBalance
-  return saved?.schemaVersion === balance.schemaVersion ? saved.revision : bundledBalance.revision
+  return saved?.schemaVersion === balance.schemaVersion ? saved.revision : legacyBalance.revision
 }
 
 export class SaveRepository {

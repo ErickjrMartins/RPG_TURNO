@@ -149,7 +149,7 @@ export function battleView(display: BattleDisplay) {
   return { heading, arenaClass, arenaStyle, arena, body }
 }
 
-export function resultView(encounter: EncounterId, victory: boolean, profile: Profile, earned: { gold: number; xp: number }, attemptId: number, tierId?: number, difficulty?: DungeonDifficulty): string {
+export function resultView(encounter: EncounterId, victory: boolean, profile: Profile, earned: { gold: number; xp: number; dailyLoss: number; capacityLoss: number }, attemptId: number, tierId?: number, difficulty?: DungeonDifficulty): string {
   const reward = encounters[encounter].reward
   const drill = encounter === 'drill'
   const discovered = victory && !difficulty ? boundCurseIds.find((id) => boundCurses[id].unlock === encounter) : undefined
@@ -167,6 +167,7 @@ export function resultView(encounter: EncounterId, victory: boolean, profile: Pr
         <h1>${victory ? 'Vitória' : 'Derrota'}</h1>
         <p>${drill ? 'Exercício concluído. O treinamento está disponível para repetir.' : victory ? `A passagem está livre, ${safe(profile.hero.name)}. Seu progresso foi salvo.` : 'Sua formação recuou. Reagrupe-se e tente o encontro novamente.'}</p>
         ${victory && !drill ? `<ul class="rewards"><li><strong>+${earned.xp.toLocaleString('pt-BR')}</strong> XP</li><li><strong>+${earned.gold}</strong> Créditos</li><li><strong>+${supplies}</strong> Provisões</li>${reward.itemId ? `<li><strong>${items[reward.itemId].name}</strong></li>` : ''}</ul>` : ''}
+        ${victory && (earned.dailyLoss || earned.capacityLoss) ? `<p>${earned.dailyLoss ? `${earned.dailyLoss} Créditos ficaram fora pela cota diária. ` : ''}${earned.capacityLoss ? `${earned.capacityLoss} Créditos ultrapassaram a capacidade da Tesouraria.` : ''}</p>` : ''}
         ${last ? `<p>${last.stars}/3 estrelas${last.first && last.zone !== 'nest' ? dungeon ? ' · Primeira vitória no modo' : ' · Primeira Purificação' : ''}</p><ul class="expedition-loot">${last.spoils.map((entry) => {
           const material = (Object.keys(entry.rewards) as StockId[]).map((id) => `${entry.rewards[id]} ${materialSpec(id).name}`)
           const relic = entry.relic ? relicSpec(entry.relic) : null
@@ -182,6 +183,7 @@ export function resultView(encounter: EncounterId, victory: boolean, profile: Pr
         <div class="title-actions">
           <button class="button primary" data-action="${victory ? 'camp' : 'retry'}">${victory ? 'Seguir para Alvor' : 'Tentar novamente'} <span aria-hidden="true">→</span></button>
           ${order ? '<button class="button secondary" data-action="dungeon-commissions">Ver encomendas</button>' : ''}
+          ${victory && earned.capacityLoss && encounter !== 'ruins' ? '<button class="button secondary" data-action="relicary">Abrir Relicário</button>' : ''}
           ${victory && encounter === 'ruins' ? '<button class="button secondary" data-action="relicary" data-value="dawn-brooch">Melhorar o Broche</button>' : ''}
           ${discovered ? '<button class="button secondary" data-action="sky-vinculos">Ver Maldições</button>' : ''}
           ${drill && victory ? '<button class="button secondary" data-action="retry">Treinar novamente</button>' : victory ? '' : '<button class="button secondary" data-action="return-from-defeat">Recuar</button>'}

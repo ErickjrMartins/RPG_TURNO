@@ -227,7 +227,9 @@ function rarityOdds(ceiling: Rarity, enemyLevel: number, heroLevel: number, mini
   return eligible.map((rarity) => ({ rarity, probability: equipment.rarityWeights[rarity] / total }))
 }
 
-export function dungeonGearOdds(dungeon: NonNullable<ReturnType<typeof encounterScale>['dungeon']>, heroLevel: number, misses: number) {
+type DungeonLoot = NonNullable<ReturnType<typeof encounterScale>['dungeon']>
+
+export function dungeonGearOdds(dungeon: DungeonLoot, heroLevel: number, misses: number) {
   const { equipment } = balance.loot
   const { gearChance, minRarity, maxRarity } = dungeon.rules
   const protectedDrop = gearChance > 0 && equipment.pityAfter > 0 && misses + 1 >= equipment.pityAfter
@@ -235,14 +237,27 @@ export function dungeonGearOdds(dungeon: NonNullable<ReturnType<typeof encounter
     rarities: rarityOdds(maxRarity, dungeon.level, heroLevel, minRarity) }
 }
 
-export function rollDungeonEquipment(dungeon: NonNullable<ReturnType<typeof encounterScale>['dungeon']>, seed: number, heroLevel: number, misses: number): GearAward | undefined {
+function dungeonItemPool(tier: DungeonLoot['route']['tier'], rarity: Rarity): RelicId[] {
+  const models: RelicId[] = [...(tier.id === 1 ? recruits : [tier.weapon, tier.armor]), ...tierExtraPieces(tier.id).map(({ id }) => id)]
+  return models.filter((item) => rarityRank(relicSpec(item).rarity) <= rarityRank(rarity))
+}
+
+export function dungeonItemChance(dungeon: DungeonLoot, odds: ReturnType<typeof dungeonGearOdds>, item: RelicId, minimum: Rarity): number {
+  const share = odds.rarities.reduce((total, { rarity, probability }) => {
+    if (rarityRank(rarity) < rarityRank(minimum)) return total
+    const pool = dungeonItemPool(dungeon.route.tier, rarity)
+    return total + (pool.includes(item) ? probability / pool.length : 0)
+  }, 0)
+  return odds.chance * share
+}
+
+export function rollDungeonEquipment(dungeon: DungeonLoot, seed: number, heroLevel: number, misses: number): GearAward | undefined {
   const odds = dungeonGearOdds(dungeon, heroLevel, misses)
   const { tier } = dungeon.route
   const source = `dungeon:${tier.id}:${dungeon.difficulty}`
   if (lootRandom(seed, 1, `${source}:gear`) >= odds.chance) return undefined
   const rarity = drawRarity(odds.rarities, lootRandom(seed, 1, `${source}:rarity`))
-  const models: RelicId[] = [...(tier.id === 1 ? recruits : [tier.weapon, tier.armor]), ...tierExtraPieces(tier.id).map(({ id }) => id)]
-  const pool = models.filter((item) => rarityRank(relicSpec(item).rarity) <= rarityRank(rarity))
+  const pool = dungeonItemPool(tier, rarity)
   return { kind: 'equipment', item: pool[Math.floor(lootRandom(seed, 1, `${source}:model`) * pool.length)]!, amount: 1, rarity, source }
 }
 

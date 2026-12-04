@@ -1,4 +1,4 @@
-import { bundledBalance } from '../content/balance/runtime'
+import { bundledBalance, legacyBalance } from '../content/balance/runtime'
 import { validateStudioBalance } from '../content/balance/studio-fields'
 
 interface ReadStatement {
@@ -26,6 +26,7 @@ export async function activeBalance(db: BalanceReader) {
 
 export async function balanceByRevision(db: BalanceReader, revision: string) {
   if (revision === bundledBalance.revision) return bundledBalance
+  if (revision === legacyBalance.revision) return legacyBalance
   const match = /^(\d+)\.0\.([1-9]\d*)$/.exec(revision)
   if (!match || Number(match[1]) !== bundledBalance.schemaVersion) return undefined
   const version = Number(match[2])

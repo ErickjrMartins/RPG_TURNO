@@ -4,8 +4,9 @@ import { dungeonRoutes } from '../content/dungeons'
 import { materialSpec, type StockId } from '../content/materials'
 import { commissionOffers } from '../domain/commissions'
 import { dungeonBlock, dungeonExchangePlan, dungeonRewardQuote } from '../domain/dungeons'
+import { creditQuote } from '../domain/economy'
 import { levelFor } from '../domain/experience'
-import { battleLootTables, dungeonGearOdds } from '../domain/loot'
+import { battleLootTables, dungeonGearOdds, dungeonItemChance } from '../domain/loot'
 import type { Profile } from '../domain/profile'
 import { enemyPreview } from './enemy-preview'
 import { safe } from './html'
@@ -15,7 +16,7 @@ import { rarityLabel } from './rarity'
 const chance = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 2 })
 const amount = new Intl.NumberFormat('pt-BR')
 
-export function dungeonsView(profile: Profile, difficulty: DungeonDifficulty, message: string, commissionTier?: number): string {
+export function dungeonsView(profile: Profile, difficulty: DungeonDifficulty, message: string, commissionTier?: number, now = Date.now()): string {
   const heroLevel = levelFor(profile.hero.xp)
   return `<section class="panel detail-panel" aria-labelledby="dungeon-title">
     <h2 id="dungeon-title">Masmorras por tier</h2>
@@ -28,6 +29,7 @@ export function dungeonsView(profile: Profile, difficulty: DungeonDifficulty, me
       const selection = { encounter: route.zone, tier, difficulty }
       const quote = dungeonRewardQuote(profile, selection)!
       const { rules, first, history } = quote
+      const credits = creditQuote(profile, quote.gold, now, first ? undefined : 'repeat')
       const blocked = dungeonBlock(profile, tier, difficulty)
       const exchange = dungeonExchangePlan(profile, tier)!
       const miss = profile.loot?.misses[`dungeon:${quote.progress}`] ?? 0
@@ -48,7 +50,8 @@ export function dungeonsView(profile: Profile, difficulty: DungeonDifficulty, me
         ${mechanics.length ? `<ul>${mechanics.map((text) => `<li>${text}</li>`).join('')}</ul>` : ''}
         <details class="loot-details">
           <summary>Recompensas da masmorra</summary>
-          <p><strong>Por vitória</strong> · ${amount.format(quote.xp)} XP · até ${quote.gold} Créditos · ${quote.supplies} Provisões · ${supplies}</p>
+          <p><strong>Por vitória</strong> · ${amount.format(quote.xp)} XP · <span data-battle-credit-quote>${credits.credited} de ${quote.gold} Créditos</span> · ${quote.supplies} Provisões · ${supplies}</p>
+          ${credits.dailyLoss || credits.capacityLoss ? `<p>${credits.dailyLoss ? 'A cota diária limita o pagamento. ' : ''}${credits.capacityLoss ? 'A Tesouraria está com pouco ou nenhum espaço.' : ''}</p>` : ''}
           <p><strong>Primeira vitória no modo</strong> · ${first ? `+${rules.firstSeals} ${safe(route.material)}` : 'Prêmio resgatado'}</p>
           ${project ? `<p>Projeto garantido · ${materialSpec(balance.crafting.signature.blueprint).name}</p>` : ''}
           <p>Equipamento T${tier} · ${chance.format(gear.chance)}${gear.protectedDrop ? ' · proteção ativa' : ''}</p>
@@ -58,9 +61,11 @@ export function dungeonsView(profile: Profile, difficulty: DungeonDifficulty, me
         ${offers.length ? `<details class="loot-details" ${commissionTier === tier ? 'open' : ''}>
           <summary>Encomendar equipamento · ${rarityLabel(offers[0]!.rarity)}</summary>
           <p>${amount.format(offers[0]!.available)} ${safe(route.material)} no Relicário. Cada vitória rende selos, mesmo sem cair a peça escolhida.</p>
+          <p>A chance indicada é a da próxima vitória para essa peça, na raridade da encomenda ou superior.</p>
           ${commissionTier === tier && message ? `<p role="status">${safe(message)}</p>` : ''}
           ${offers.map((offer) => `<div class="management-row"><div><strong>${safe(offer.name)}</strong>
-            <span>${amount.format(offer.cost)} selos${offer.wins ? ` · cerca de ${amount.format(offer.wins)} ${offer.wins === 1 ? 'vitória' : 'vitórias'} neste modo` : ''}</span>
+            <span>${amount.format(offer.cost)} selos${offer.wins ? ` · ${amount.format(offer.wins)} ${offer.wins === 1 ? 'vitória restante' : 'vitórias restantes'} neste modo` : ''}</span>
+            <span>Saque principal · ${chance.format(dungeonItemChance(quote, gear, offer.id, offer.rarity))}</span>
             ${offer.restriction ? `<span>${safe(offer.restriction)}</span>` : ''}</div>
             <button class="small-button" data-action="dungeon-commission" data-value="${tier}:${offer.id}" ${offer.restriction ? 'disabled' : ''}>Encomendar</button></div>`).join('')}
         </details>` : ''}

@@ -6,7 +6,7 @@ import { familyMaterialId } from '../src/content/material-families'
 import { familyMaterial } from '../src/content/materials'
 import { relics, type RelicId } from '../src/content/relics'
 import { craftRelic, craftingDetails, recipeFor, type CraftMethod } from '../src/domain/crafting'
-import { creditsRemaining } from '../src/domain/economy'
+import { creditQuote, creditsRemaining, grantCredits } from '../src/domain/economy'
 import { claimLogin, rechargeRemaining, simulateRecharge } from '../src/domain/events'
 import { xpAtLevel } from '../src/domain/experience'
 import { workMaterial } from '../src/domain/materials'
@@ -28,6 +28,14 @@ function win(profile: Profile, dungeon = false, day = now) {
   const stage = startAttempt(profile, 'watch', profile.nextAttempt, dungeon ? { tier: 1, difficulty: 'normal' } : {})
   return { profile: settleAttempt(stage, stage.pending!, 'victory', day), attempt: stage.pending! }
 }
+
+it('prevê créditos quando a cota e o cofre limitam a mesma vitória e contabiliza somente o valor recebido', () => {
+  const profile = { ...ready(497), economyDay: { day: Math.floor(now / 86_400_000), repeat: repeatCreditsPerDay - 10, merchant: 0 } }
+  expect(creditQuote(profile, 22, now, 'repeat')).toEqual({ credited: 3, dailyLoss: 12, capacityLoss: 7 })
+  expect(grantCredits(profile, 22, now, 'repeat')).toMatchObject({ gold: 500, economyDay: { repeat: repeatCreditsPerDay - 7 } })
+  expect(creditQuote(profile, 22, now)).toEqual({ credited: 3, dailyLoss: 0, capacityLoss: 19 })
+  expect(creditQuote(profile, 22, nextDay, 'repeat')).toEqual({ credited: 3, dailyLoss: 0, capacityLoss: 19 })
+})
 
 it('compartilha o limite de Créditos das repetições e preserva os saques, os desbloqueios e o primeiro prêmio', () => {
   const prior: Profile = { ...ready(), campaign: { ...ready().campaign, zones: { watch: { clears: 1, stars: 3 } } },

@@ -3,7 +3,7 @@ import type { BalanceConfig } from './schema'
 const bossStats = { hp: 1, power: 1, defense: 1, speed: 1 }
 
 // Valores da campanha atual. Null reserva um campo para uma decisão de balanceamento.
-export const balanceDefaults = {
+export const legacyBalanceDefaults = {
   schemaVersion: 18,
   revision: '18.0.0',
   experience: {
@@ -423,4 +423,14 @@ export const balanceDefaults = {
       },
     },
   },
+} satisfies BalanceConfig
+
+const { crafting, progression } = legacyBalanceDefaults
+
+export const balanceDefaults = {
+  ...legacyBalanceDefaults,
+  revision: '18.1.0',
+  crafting: { ...crafting, signature: { ...crafting.signature, materials: { ...crafting.signature.materials, soul: 1 } } },
+  progression: { ...progression, commissions: { ...progression.commissions,
+    modes: { ...progression.commissions.modes, abyssal: { rarity: 'Lendário', cost: 325 } } } },
 } satisfies BalanceConfig

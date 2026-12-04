@@ -33,7 +33,8 @@ import { smithingAction, smithRelic } from './domain/smithing'
 import { claimLogin, claimRecharge, earnAppearance, isPack, openSeason, simulateRecharge, spinAltar } from './domain/events'
 import { isAppearance, wearAppearance } from './domain/wardrobe'
 import { harvestFarm, improveBuilding, isBuildingId, updateCity } from './domain/city'
-import { equip, expandRelicary, hire, levelFor, isTroop, moveRecruit, newProfile, settleAttempt, startAttempt, trainRecruit, type Profile } from './domain/profile'
+import { battleCreditTerms, equip, expandRelicary, hire, levelFor, isTroop, moveRecruit, newProfile, settleAttempt, startAttempt, trainRecruit, type Profile } from './domain/profile'
+import { creditQuote } from './domain/economy'
 import { grantTestItem, setTestProgress } from './domain/test-admin'
 import { attuneRelic, chooseLineage, chooseMastery, dismantleRelic, dismantleRelics, gradeRelic, isGearSlot, isGlyph, isLineage, isPath, isPin, isRelicId, lockRelic, markRelicSet, organizeRelics, removePin, reserveEquipBlock, setPin, toggleGlyph, trainMastery, type Relicary } from './domain/relicary'
 import { isEquipmentSet } from './content/equipment-sets'
@@ -81,7 +82,7 @@ root.innerHTML = `
     <main id="view" aria-busy="true"><p class="loading">Carregando Reinos da Aurora…</p></main>
     <p class="visually-hidden" role="status" data-forge-status></p>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.29.0 · BALANCEAMENTO ${balance.revision}</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.30.0 · BALANCEAMENTO ${balance.revision}</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!
@@ -123,7 +124,7 @@ let attackImpact: (() => void) | undefined
 let attackFinishing = false
 let timer: number | undefined
 let building: BuildingId = 'barracks'
-let earned = { gold: 0, xp: 0 }
+let earned = { gold: 0, xp: 0, dailyLoss: 0, capacityLoss: 0 }
 let challenge = false
 let partySize = 2
 let dungeonMode: DungeonDifficulty = 'normal'
@@ -492,8 +493,11 @@ function saveResult(): void {
   const { attempt, phase, round, corrosion, units, reinforced } = battle
   const fallen = units.filter((entry) => entry.team === 'allies' && entry.hp === 0).length
   void campaign((current) => {
-    const result = settleAttempt(current, attempt, phase, Date.now(), { rounds: round, corrosion, fallen, reinforced })
-    earned = { gold: result.gold - current.gold, xp: result.hero.xp - current.hero.xp }
+    const now = Date.now()
+    const { nominal, budget } = battleCreditTerms(current, attempt)
+    const { dailyLoss, capacityLoss } = phase === 'victory' ? creditQuote(current, nominal, now, budget) : { dailyLoss: 0, capacityLoss: 0 }
+    const result = settleAttempt(current, attempt, phase, now, { rounds: round, corrosion, fallen, reinforced })
+    earned = { gold: result.gold - current.gold, xp: result.hero.xp - current.hero.xp, dailyLoss, capacityLoss }
     return result
   }, () => {
     screen = 'result'

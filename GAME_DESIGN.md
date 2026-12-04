@@ -174,7 +174,7 @@ Na Oficina, uma pilha pode ser refinada para a família do próximo tier quando 
 
 ### Ferreiro de Selamento
 
-O Ferreiro fica no Relicário. Cada receita exibe peça, nível, tier, raridade, origem, desbloqueio, custo em créditos, saldo e falta por ingrediente. A prévia usa os mesmos atributos e encaixes da peça fabricada. A fabricação é garantida com os requisitos atendidos. O projeto reutilizável da Lâmina Abissal lendária vem da vitória no desafio T4 da Torre das Cinzas. A receita usa 14 Minérios Abissais, 6 Essências Mágicas, 6 Fragmentos de Alma, 3 Núcleos de Monstro, 3 Núcleos de Chefe e 100 Créditos.
+O Ferreiro fica no Relicário. Cada receita exibe peça, nível, tier, raridade, origem, desbloqueio, custo em créditos, saldo e falta por ingrediente. A prévia usa os mesmos atributos e encaixes da peça fabricada. A fabricação é garantida com os requisitos atendidos. O projeto reutilizável da Lâmina Abissal lendária vem da vitória no desafio T4 da Torre das Cinzas. A receita usa 14 Minérios Abissais, 6 Essências Mágicas, 3 Fragmentos de Alma, 3 Núcleos de Monstro, 3 Núcleos de Chefe e 100 Créditos.
 
 O fortalecimento chega a +15. Até +3, o sucesso é garantido. A chance inicial cai do +4 (95%) ao +15 (25%). Cada falha custa os recursos da tentativa e acrescenta 10 pontos percentuais à próxima chance na mesma peça. Após cinco falhas consecutivas, o próximo fortalecimento é garantido. O Ferreiro mostra os atributos antes e após o próximo sucesso, o preço, a chance atual e o custo médio de cada nível. A tentativa gasta `2 + nível atual de fortalecimento` em Créditos e a mesma quantidade em Cinzas, mais 1 Icor ou Pedra de Fortalecimento.
 
@@ -278,9 +278,13 @@ No Difícil, um Vigia reforça a última fase do chefe. O Pesadelo soma um pulso
 
 Cada vitória entrega XP, Créditos, Provisões, materiais e de dois a cinco selos conforme a dificuldade. A primeira vitória em cada modo concede selos extras. Tabelas próprias controlam as chances de materiais e equipamentos, e a proteção de azar é individual por rota e modo. Quatro selos podem ser trocados por um resíduo do tier, ou por uma pedra de aprimoramento no T1.
 
+As encomendas mostram a chance de obter a relíquia selecionada na próxima vitória, já considerando a proteção atual, e quantas vitórias neste modo completariam o custo em selos. Uma encomenda lendária do modo Abissal T2 custa 325 selos na revisão padrão 18.1.0.
+
 ### Economia de Créditos
 
 As missões e os combates pagam na conclusão da tentativa. A primeira vitória de cada zona ou modo de masmorra tem pagamento próprio. Repetições de expedições e masmorras compartilham um limite de 220 Créditos por dia, com XP e espólios de combate disponíveis após o limite. O login diário concede até 12 Créditos. A Tesouraria determina quanto cabe no saldo.
+
+A masmorra antecipa quantos Créditos caberiam no saldo atual. O resultado do combate informa o valor creditado e discrimina quanto foi bloqueado pela cota diária e pela falta de espaço na Tesouraria.
 
 O comerciante do Relicário compra itens desequipados e desbloqueados. Equipamentos vendidos devolvem as gemas encaixadas. Vendas de peças e materiais compartilham um limite diário de 100 Créditos. Os dois limites renovam à meia-noite UTC. Uma peça fabricada rende no máximo metade do custo em Créditos da receita por unidade. Peças reconstituídas só com materiais podem ser desmontadas. Melhorias, raridade adicional e gemas não elevam o valor de venda.
 

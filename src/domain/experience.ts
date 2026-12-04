@@ -1,7 +1,8 @@
 import { balance, type BalanceConfig } from '../content/balance'
-import { bundledBalance } from '../content/balance/runtime'
+import { bundledBalance, legacyBalance } from '../content/balance/runtime'
 
 const bundledThresholds = buildThresholds(bundledBalance.experience.hero)
+const legacyThresholds = buildThresholds(legacyBalance.experience.hero)
 const cachedCurves = new WeakMap<BalanceConfig['experience']['hero'], readonly number[]>([[bundledBalance.experience.hero, bundledThresholds]])
 export const maxHeroLevel = bundledBalance.experience.hero.maxLevel
 
@@ -20,6 +21,12 @@ export function xpThresholds(): readonly number[] {
   if (saved) return saved
   const curve = buildThresholds(rule)
   cachedCurves.set(rule, curve)
+  return curve
+}
+
+export function xpBasisForSave(): readonly number[] | undefined {
+  const curve = xpThresholds()
+  if (curve === legacyThresholds || (curve.length === legacyThresholds.length && curve.every((value, index) => value === legacyThresholds[index]))) return undefined
   return curve
 }
 
@@ -48,7 +55,7 @@ export function validXpBasis(value: unknown): value is readonly number[] {
     && value.every((entry, i) => Number.isSafeInteger(entry) && (i === 0 || entry > value[i - 1]))
 }
 
-export function rebaseXp(xp: number, basis: readonly number[] = bundledThresholds): number {
+export function rebaseXp(xp: number, basis: readonly number[] = legacyThresholds): number {
   const curve = xpThresholds()
   if (basis === curve || basis.every((value, index) => value === curve[index])) return xp
   const level = levelInCurve(xp, basis)

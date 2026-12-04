@@ -29,12 +29,18 @@ export function creditsRemaining(profile: Profile, budget: CreditBudget, now: nu
 }
 
 export function grantCredits(profile: Profile, requested: number, now: number, budget?: CreditBudget): Profile {
-  const available = Math.max(0, goldLimit(profile.city) - profile.gold)
-  const amount = Math.min(requested, available, budget ? creditsRemaining(profile, budget, now) : Infinity)
+  const { credited: amount } = creditQuote(profile, requested, now, budget)
   if (amount <= 0) return profile
   if (!budget) return { ...profile, gold: profile.gold + amount }
   const day = currentDay(profile, now)
   return { ...profile, gold: profile.gold + amount, economyDay: { ...day, [budget]: day[budget] + amount } }
+}
+
+export function creditQuote(profile: Profile, requested: number, now: number, budget?: CreditBudget) {
+  const eligible = Math.min(requested, budget ? creditsRemaining(profile, budget, now) : requested)
+  const available = Math.max(0, goldLimit(profile.city) - profile.gold)
+  const credited = Math.max(0, Math.min(eligible, available))
+  return { credited, dailyLoss: requested - eligible, capacityLoss: eligible - credited }
 }
 
 export function merchantBlock(profile: Profile, price: number, now: number): string | undefined {
