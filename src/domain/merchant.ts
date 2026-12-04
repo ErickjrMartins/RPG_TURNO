@@ -10,7 +10,8 @@ export function saleDetails(profile: Profile, item: Relic, now: number) {
   const basePrice = Math.floor(relicSpec(item.id).saleValue * share)
   const crafted = item.edition?.source === 'craft'
   const recipe = crafted ? recipeFor(item.id, craftMethodFor(item.edition?.recipeId)) : undefined
-  const price = crafted ? Math.min(basePrice, Math.floor((recipe?.credits ?? 0) * share / (recipe?.outputQuantity ?? 1))) : basePrice
+  const price = item.edition?.source === 'commission' ? 0
+    : crafted ? Math.min(basePrice, Math.floor((recipe?.credits ?? 0) * share / (recipe?.outputQuantity ?? 1))) : basePrice
   const restriction = profile.pending || !profile.completed.includes('ruins') ? 'A venda está disponível na base após a primeira missão.'
     : item.locked || equipped(profile.relicary, item.key) ? 'Desequipe e desbloqueie a peça para vender.'
       : price === 0 ? 'A peça pode ser desmontada na Forja.' : merchantBlock(profile, price, now)

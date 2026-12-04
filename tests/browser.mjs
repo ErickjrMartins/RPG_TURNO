@@ -257,7 +257,12 @@ async function testCampaign(browser, setup) {
       assert.equal(await page.locator('[data-value="rain"]').getAttribute('aria-pressed'), 'true')
     }
     await finish(page, heavy, isMobile)
-    await page.getByRole('button', { name: 'Seguir para Alvor' }).click()
+    if (className === 'Canalizador') {
+      await page.getByRole('button', { name: 'Melhorar o Broche', exact: true }).click()
+      await page.locator('#relic-details').getByText('Broche do Alvorecer', { exact: true }).waitFor()
+      assert(await page.locator('[data-relic-detail] [data-action="relic-refine"]').isEnabled())
+      await page.getByRole('button', { name: /Central de Contenção/ }).click()
+    } else await page.getByRole('button', { name: 'Seguir para Alvor' }).click()
     await page.getByRole('heading', { name: 'Central de Contenção' }).waitFor()
     assert.equal(await xpGauge.getAttribute('aria-valuetext'), '60 / 100 (60%)')
     const initialPower = Number(await power.getAttribute('data-power'))

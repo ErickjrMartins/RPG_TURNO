@@ -280,6 +280,23 @@ O comerciante do Relicário compra itens desequipados e desbloqueados. Equipamen
 
 Fabricação, fortalecimento, melhorias da Central e treinamento consomem Créditos. O refino de materiais custa 2 Créditos. Converter materiais ou concentrar resíduos custa 1. Refinar um atributo de equipamento custa 6 e encantar custa 10. A simulação de recarga usa moeda própria e tem um teto de 960 Cash por ciclo.
 
+### Metas de ritmo
+
+| Marco | Dedicação ativa de referência |
+| --- | --- |
+| Primeira melhoria relevante | 5 a 15 minutos |
+| Equipamento inicial | 15 a 60 minutos |
+| Peça rara intermediária | 1 a 3 horas |
+| Peça épica intermediária | 3 a 8 horas |
+| Peça lendária intermediária | 8 a 20 horas |
+| Equipamento avançado | Sessões distribuídas por dias ou semanas |
+
+Após a Estação Aurora, a tela de vitória leva ao Broche do Alvorecer, com materiais para o primeiro fortalecimento. Em Expedições, a vitória em cada dificuldade abre encomendas da masmorra. O jogador escolhe a peça exata e paga com os selos daquele tier. O Relicário recebe a encomenda na confirmação.
+
+A Estação Interdita oferece equipamento Incomum por 18 selos no Normal. Do T2 em diante, as dificuldades Normal, Difícil, Pesadelo e Abissal oferecem encomendas Incomuns, Raras, Épicas e Lendárias. Acessórios custam 80% do preço antes do arredondamento, e os custos sobem a partir do T5. Selos são garantidos a cada vitória, independentemente do espólio aleatório. A tela de vitória mostra o saldo para uma arma e oferece acesso às outras encomendas.
+
+As masmorras usam uma fração do XP necessário ao herói dentro do tier. Cada primeira vitória tem um bônus, e a diferença entre os níveis continua reduzindo o XP contra inimigos antigos. As metas orientam a calibração de sessões e custos. As encomendas são concluídas assim que os requisitos são cumpridos.
+
 A expansão PvE prevê novas regiões, pesquisa, forja ampliada, talentos, gemas, montaria, criatura auxiliar, desafios locais e conquistas. Um QTE acessível é uma possibilidade para experimento futuro. Conta, PvP, guildas, combate cooperativo, chat e eventos online constituem uma fase posterior independente da presença na Pátio de Alvor.
 
 ## Critérios de aceitação do MVP

@@ -2,8 +2,8 @@ import type { BalanceConfig } from './schema'
 
 // Valores da campanha atual. Null reserva um campo para uma decisão de balanceamento.
 export const balanceDefaults = {
-  schemaVersion: 16,
-  revision: '16.0.0',
+  schemaVersion: 17,
+  revision: '17.0.0',
   experience: {
     hero: { baseXp: 100, exponent: 1.8, maxLevel: 100, xpThresholds: null },
     difference: { zeroAt: 8, penaltyPerLevel: 0.12, bonusAfter: 1, bonusPerLevel: 0.05, maxBonus: 0.25 },
@@ -58,7 +58,7 @@ export const balanceDefaults = {
       'Mítico': { multiplier: 2.50, color: '#ff828c', extraSockets: 2, attunement: true, resonance: true },
       Divino: { multiplier: 3.00, color: '#f5d87b', extraSockets: 3, attunement: true, resonance: true },
     },
-    acquisitionLevels: { ruins: 1, gate: 1, watch: 2, hollow: 2, core: 3, drowned: 3, mothvault: 3, frostpath: 4, observatory: 4, nest: 3, test: 1, craft: 2, evolution: 1, dungeon: 1 },
+    acquisitionLevels: { ruins: 1, gate: 1, watch: 2, hollow: 2, core: 3, drowned: 3, mothvault: 3, frostpath: 4, observatory: 4, nest: 3, test: 1, craft: 2, evolution: 1, dungeon: 1, commission: 1 },
     percentScaling: {
       criticalChance: { levelStep: 0.008, refineStep: 0.03, itemCap: 0.035, totalCap: 0.10 },
       damageReduction: { levelStep: 0.006, refineStep: 0.025, itemCap: 0.045, totalCap: 0.14 },
@@ -376,14 +376,28 @@ export const balanceDefaults = {
     recruitLevel: 3, baseGold: 22, goldPerTier: 4, exchangeCost: 4,
     guard: { hpShare: 0.13, powerShare: 0.52, defenseShare: 0.70 },
     difficulties: {
-      normal: { levelOffset: 0, stats: { hp: 1, power: 1, defense: 1 }, rewardScale: 1, xpShare: 0.045, seals: 2, firstSeals: 3, residue: 2,
+      normal: { levelOffset: 0, stats: { hp: 1, power: 1, defense: 1 }, rewardScale: 1, xpShare: 0.15, seals: 2, firstSeals: 3, residue: 2,
         supplies: 2, gearChance: 0.30, dropChance: 0.20, dropAmount: 1, minRarity: 'Comum', maxRarity: 'Raro', guard: false, pulseEvery: 0, pulseHp: 0, barrier: false },
-      hard: { levelOffset: 2, stats: { hp: 1.08, power: 1.12, defense: 1.06 }, rewardScale: 1.18, xpShare: 0.055, seals: 3, firstSeals: 4, residue: 2,
+      hard: { levelOffset: 2, stats: { hp: 1.08, power: 1.12, defense: 1.06 }, rewardScale: 1.18, xpShare: 0.21, seals: 3, firstSeals: 4, residue: 2,
         supplies: 2, gearChance: 0.40, dropChance: 0.28, dropAmount: 1, minRarity: 'Incomum', maxRarity: 'Épico', guard: true, pulseEvery: 0, pulseHp: 0, barrier: false },
-      nightmare: { levelOffset: 4, stats: { hp: 1.18, power: 1.19, defense: 1.11 }, rewardScale: 1.38, xpShare: 0.070, seals: 4, firstSeals: 5, residue: 3,
+      nightmare: { levelOffset: 4, stats: { hp: 1.18, power: 1.19, defense: 1.11 }, rewardScale: 1.38, xpShare: 0.27, seals: 4, firstSeals: 5, residue: 3,
         supplies: 3, gearChance: 0.50, dropChance: 0.35, dropAmount: 2, minRarity: 'Raro', maxRarity: 'Lendário', guard: true, pulseEvery: 3, pulseHp: 0.07, barrier: false },
-      abyssal: { levelOffset: 6, stats: { hp: 1.27, power: 1.25, defense: 1.16 }, rewardScale: 1.60, xpShare: 0.088, seals: 5, firstSeals: 7, residue: 4,
+      abyssal: { levelOffset: 6, stats: { hp: 1.27, power: 1.25, defense: 1.16 }, rewardScale: 1.60, xpShare: 0.35, seals: 5, firstSeals: 7, residue: 4,
         supplies: 3, gearChance: 0.60, dropChance: 0.43, dropAmount: 2, minRarity: 'Raro', maxRarity: 'Divino', guard: true, pulseEvery: 3, pulseHp: 0.09, barrier: true },
+    },
+  },
+  progression: {
+    activeMinutes: {
+      firstUpgrade: { min: 5, max: 15 }, starterGear: { min: 15, max: 60 }, rareGear: { min: 60, max: 180 },
+      epicGear: { min: 180, max: 480 }, legendaryGear: { min: 480, max: 1200 },
+    },
+    advancedTier: 5, advancedXpFactor: 0.62, firstClearXpShare: 0.28,
+    commissions: {
+      starterCost: 18, accessoryFactor: 0.8, advancedTierStep: 0.18,
+      modes: {
+        normal: { rarity: 'Incomum', cost: 32 }, hard: { rarity: 'Raro', cost: 66 },
+        nightmare: { rarity: 'Épico', cost: 174 }, abyssal: { rarity: 'Lendário', cost: 389 },
+      },
     },
   },
   economy: {

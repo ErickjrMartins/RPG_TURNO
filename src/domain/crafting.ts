@@ -84,16 +84,20 @@ export function craftingDetails(profile: Profile, id: RelicId, method: CraftMeth
   }
 }
 
+export function finishForgeOrder(profile: Profile, id: RelicId, quantity: number, rarity: Rarity, source: 'craft' | 'commission', recipeId?: string): Profile {
+  const usedKeys = new Set(profile.relicary.relics.map(({ key }) => key))
+  let ordinal = profile.nextCraft ?? 1
+  const crafted = Array.from({ length: quantity }, () => {
+    let key = `forge-${id}-v2-${ordinal++}`
+    while (usedKeys.has(key)) key = `forge-${id}-v2-${ordinal++}`
+    return createRelic(id, key, source, rarity, recipeId)
+  })
+  return { ...profile, nextCraft: ordinal, relicary: { ...profile.relicary, relics: [...profile.relicary.relics, ...crafted] } }
+}
+
 export function craftRelic(profile: Profile, id: RelicId, method: CraftMethod = 'standard'): Profile {
   const { recipe, materials, rarity, restriction } = craftingDetails(profile, id, method)
   if (!recipe || restriction) throw new Error(restriction ?? 'Receita indisponível.')
-  const usedKeys = new Set(profile.relicary.relics.map(({ key }) => key))
-  let ordinal = profile.nextCraft ?? 1
-  const crafted = Array.from({ length: recipe.outputQuantity }, () => {
-    let key = `forge-${id}-v2-${ordinal++}`
-    while (usedKeys.has(key)) key = `forge-${id}-v2-${ordinal++}`
-    return createRelic(id, key, 'craft', rarity, recipe.id)
-  })
   const relicary = addStock(profile.relicary, Object.fromEntries(materials.map(({ id, amount }) => [id, -amount])))
-  return { ...profile, nextCraft: ordinal, gold: profile.gold - recipe.credits, relicary: { ...relicary, relics: [...relicary.relics, ...crafted] } }
+  return finishForgeOrder({ ...profile, gold: profile.gold - recipe.credits, relicary }, id, recipe.outputQuantity, rarity, 'craft', recipe.id)
 }

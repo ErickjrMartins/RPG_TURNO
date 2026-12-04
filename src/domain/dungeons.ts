@@ -33,9 +33,12 @@ export function dungeonRewardQuote(profile: Profile, attempt: DungeonAttempt) {
   const progress = dungeonModeKey(tier, difficulty)
   const history = profile.campaign.dungeons?.[progress]
   const first = !history?.clears
-  const xpRange = xpAtLevel(Math.min(level, balance.experience.hero.maxLevel - 1) + 1)
-    - xpAtLevel(Math.min(level, balance.experience.hero.maxLevel - 1))
-  const xp = gainExperience(profile.hero.xp, Math.floor(xpRange * rules.xpShare * enemyXpMultiplier(levelFor(profile.hero.xp), level))) - profile.hero.xp
+  const heroLevel = levelFor(profile.hero.xp)
+  const { firstClearXpShare, advancedTier, advancedXpFactor } = balance.progression
+  const xpLevel = Math.min(Math.max(heroLevel, route.tier.minLevel), route.tier.maxLevel, balance.experience.hero.maxLevel - 1)
+  const xpRange = xpAtLevel(xpLevel + 1) - xpAtLevel(xpLevel)
+  const share = (rules.xpShare + (first ? firstClearXpShare : 0)) * (tier >= advancedTier ? advancedXpFactor : 1)
+  const xp = gainExperience(profile.hero.xp, Math.floor(xpRange * share * enemyXpMultiplier(heroLevel, level))) - profile.hero.xp
   const gold = Math.floor((config.baseGold + (tier - 1) * config.goldPerTier) * rules.rewardScale)
   const stock: Partial<Record<StockId, number>> = { [route.materialId]: rules.seals + (first ? rules.firstSeals : 0) }
   if (tier > 1) stock[route.tier.materialId] = rules.residue
