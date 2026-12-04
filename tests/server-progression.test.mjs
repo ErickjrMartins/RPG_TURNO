@@ -1,0 +1,206 @@
+import { readFileSync } from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
+import { expect, it } from 'vitest'
+import { balance } from '../src/content/balance/index.ts'
+import { craftingDetails } from '../src/domain/crafting.ts'
+import { addStock } from '../src/domain/relicary.ts'
+import { strengtheningDetails } from '../src/domain/strengthening.ts'
+import { handleProgression, progressionPath } from '../src/server/progression-api.ts'
+import { decodeCampaign } from '../src/server/progression-engine.ts'
+
+const origin = 'https://aurora.example'
+const url = origin + progressionPath
+const player = 'conta-de-teste'
+const create = { name: 'Iara', classId: 'warrior', presentation: 'feminine' }
+const migration = (name) => readFileSync(new URL(`../drizzle/${name}`, import.meta.url), 'utf8')
+
+function setup() {
+  const sqlite = new DatabaseSync(':memory:')
+  sqlite.exec(migration('0000_balance_versions.sql'))
+  sqlite.prepare('INSERT INTO balance_versions VALUES (?, ?, ?, ?, ?, ?)')
+    .run(1, 'Revisão anterior', 'dono', '2026-12-04', null, JSON.stringify(balance))
+  sqlite.exec(migration('0001_server_progression.sql'))
+  const db = {
+    prepare(sql) {
+      const statement = sqlite.prepare(sql)
+      const bound = (...args) => ({ bind: bound, first: async () => statement.get(...args) ?? null,
+        write: () => ({ meta: { changes: Number(statement.run(...args).changes) } }) })
+      return bound()
+    },
+    async batch(statements) {
+      sqlite.exec('BEGIN IMMEDIATE')
+      try {
+        const result = statements.map((statement) => statement.write())
+        sqlite.exec('COMMIT')
+        return result
+      } catch (cause) {
+        sqlite.exec('ROLLBACK')
+        throw cause
+      }
+    },
+  }
+  const handle = (body, account = player, caller = origin) => handleProgression(new Request(url, body ? {
+    method: 'POST', headers: { Origin: caller, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  } : {}), account, db)
+  const count = () => sqlite.prepare('SELECT COUNT(*) AS count FROM online_command_receipts WHERE player_id = ?').get(player).count
+  const saved = () => sqlite.prepare('SELECT revision, state FROM online_campaigns WHERE player_id = ?').get(player)
+  return { db, sqlite, handle, count, saved }
+}
+
+function command(kind, expected, args = {}) {
+  return { requestId: crypto.randomUUID(), expected, kind, args }
+}
+
+async function play(handle, revision, encounter) {
+  const response = await handle(command('start', revision, { encounter }))
+  expect(response.status).toBe(200)
+  let state = await response.json()
+  const attempt = state.campaign.profile.pending.id
+  let final
+  for (let i = 0; i < 14 && state.campaign.battle; i++) {
+    const skills = state.campaign.battle.skills
+    const skill = skills.find((entry) => entry.id === 'charge' && !entry.blocked && entry.targets.length) ?? skills.find((entry) => entry.id === 'strike')
+    final = command('turn', state.revision, { attempt, skill: skill.id, target: skill.targets[0] })
+    const played = await handle(final)
+    expect(played.status).toBe(200)
+    state = await played.json()
+  }
+  expect(state.receipt?.outcome.phase).toBe('victory')
+  return { state, final, attempt }
+}
+
+async function tutorial(handle) {
+  const entrance = await handle(command('create', 0, create))
+  expect(entrance.status).toBe(201)
+  return play(handle, 1, 'ruins')
+}
+
+it('isola campanhas por identidade e rejeita valores de saldo, sementes, resultados e campos sem autorização', async () => {
+  const { handle, count, sqlite } = setup()
+  try {
+    const register = command('create', 0, create)
+    expect((await handle(register, null)).status).toBe(403)
+    expect((await handle(register, player, 'https://vizinho.example')).status).toBe(403)
+    expect((await handle(command('create', 0, { ...create, xp: 100 }))).status).toBe(400)
+    expect((await handle({ ...register, player: 'outra-conta' })).status).toBe(400)
+    expect((await handle(command('create', -1, create))).status).toBe(400)
+    expect((await handle(register)).status).toBe(201)
+    expect(await (await handle(undefined, 'outra-conta')).json()).toEqual({ revision: 0, campaign: null })
+    expect((await handle(command('start', 1, { encounter: 'ruins', seed: 1 }))).status).toBe(400)
+    expect((await handle(command('start', 1, { encounter: 'ruins', teamSize: 999 }))).status).toBe(400)
+    const open = await handle(command('start', 1, { encounter: 'ruins' }))
+    const state = await open.json()
+    expect(open.status).toBe(200)
+    expect(state.campaign.rules).toBe(balance.revision)
+    expect(state.campaign.profile.pending.seed).toBeUndefined()
+    expect(state.campaign.battle.seed).toBeUndefined()
+    expect((await handle(command('turn', 2, { attempt: 1, skill: 'strike', target: 'crawler', result: 'victory' }))).status).toBe(400)
+    expect((await handle(command('turn', 2, { attempt: 1, skill: 'strike', target: 'hero' }))).status).toBe(422)
+    expect((await handle(command('craft', 2, { item: 'dawn-brooch', method: 'standard' }))).status).toBe(409)
+    expect(count()).toBe(2)
+    expect(sqlite.prepare('SELECT label FROM balance_versions WHERE version = 1').get().label).toBe('Revisão anterior')
+  } finally { sqlite.close() }
+})
+
+it('concede a recompensa calculada na última ação e devolve o mesmo recibo para novas tentativas de envio', async () => {
+  const { handle, count, sqlite } = setup()
+  try {
+    const { state, final, attempt } = await tutorial(handle)
+    const rewards = state.campaign.profile
+    expect(rewards.gold).toBe(balance.dungeonRewards.encounters.ruins.gold)
+    expect(rewards.hero.xp).toBeGreaterThan(0)
+    expect(rewards.relicary.relics.map(({ id }) => id)).toContain('dawn-brooch')
+    expect(rewards.loot.history[0].context.seed).toBeUndefined()
+    const before = count()
+    const replay = await (await handle(final)).json()
+    expect(replay.replayed).toBe(true)
+    expect(replay.receipt).toEqual(state.receipt)
+    expect(replay.campaign.profile.gold).toBe(rewards.gold)
+    expect((await handle({ ...final, args: { ...final.args, target: 'hero' } })).status).toBe(409)
+    expect((await handle(command('turn', state.revision, { attempt, skill: 'strike', target: 'crawler' }))).status).toBe(409)
+    expect(count()).toBe(before)
+  } finally { sqlite.close() }
+})
+
+it('registra fabricação, fortalecimento e materiais junto do saldo e rejeita operações concorrentes', async () => {
+  const { handle, count, saved, sqlite } = setup()
+  try {
+    let { state } = await tutorial(handle)
+    for (const [kind, args] of [['equip', { key: 'dawn-brooch' }], ['hire', { troop: 'sentry' }], ['hire', { troop: 'bowman' }]]) {
+      const action = await handle(command(kind, state.revision, args))
+      expect(action.status).toBe(200)
+      state = await action.json()
+    }
+    state = (await play(handle, state.revision, 'gate')).state
+    const current = decodeCampaign(saved().state)
+    const recipe = craftingDetails(current.profile, 'dawn-brooch').recipe
+    const craft = command('craft', state.revision, { item: 'dawn-brooch', method: 'standard' })
+    expect((await handle({ ...craft, args: { ...craft.args, credits: 0 } })).status).toBe(400)
+    const other = { ...craft, requestId: crypto.randomUUID() }
+    const replies = await Promise.all([handle(craft), handle(other)])
+    expect(replies.map(({ status }) => status).sort()).toEqual([200, 409])
+    const made = await replies.find(({ ok }) => ok).json()
+    expect(made.campaign.profile.gold).toBe(current.profile.gold - recipe.credits)
+    expect(made.campaign.profile.relicary.relics.filter(({ id }) => id === 'dawn-brooch')).toHaveLength(2)
+    const key = made.campaign.profile.relicary.relics.find(({ key }) => key.startsWith('forge-')).key
+    const powered = decodeCampaign(saved().state).profile
+    const cost = strengtheningDetails(powered, powered.relicary.relics.find((item) => item.key === key))
+    const upgrade = command('strengthen', made.revision, { key })
+    expect((await handle({ ...upgrade, args: { ...upgrade.args, chance: 1 } })).status).toBe(400)
+    const before = count()
+    const both = await Promise.all([handle(upgrade), handle(upgrade)])
+    const receipts = await Promise.all(both.map((reply) => reply.json()))
+    expect(receipts.map(({ replayed }) => replayed).sort()).toEqual([false, true])
+    expect(count()).toBe(before + 1)
+    expect(receipts[0].receipt.outcome).toMatchObject({ success: true, rank: 1 })
+    expect(receipts[0].campaign.profile.gold).toBe(powered.gold - cost.credits)
+
+    const snapshot = saved()
+    const prepared = JSON.parse(snapshot.state)
+    const material = 'material-1-essence'
+    prepared.profile.relicary = addStock(prepared.profile.relicary, { [material]: 3 })
+    sqlite.prepare('UPDATE online_campaigns SET state = ? WHERE player_id = ?').run(JSON.stringify(prepared), player)
+    const convert = command('material', snapshot.revision, { item: material, action: 'convert' })
+    const conversion = await (await handle(convert)).json()
+    expect(conversion.campaign.profile.relicary.stock[material]).toBeUndefined()
+    expect(conversion.campaign.profile.relicary.stock.energy).toBe(1)
+    expect(conversion.campaign.profile.gold).toBe(prepared.profile.gold - balance.economy.workshopFees.convertMaterial)
+    expect((await handle(command('material', conversion.revision, { item: material, action: 'convert' }))).status).toBe(422)
+    expect((await (await handle(convert)).json()).campaign.profile.relicary.stock.energy).toBe(1)
+  } finally { sqlite.close() }
+})
+
+it('protege uma tentativa de uma revisão antiga sem descartar a campanha ou conceder a recompensa', async () => {
+  const { handle, saved, count, sqlite } = setup()
+  try {
+    expect((await handle(command('create', 0, create))).status).toBe(201)
+    const open = await (await handle(command('start', 1, { encounter: 'ruins' }))).json()
+    const stored = JSON.parse(saved().state)
+    sqlite.prepare('UPDATE online_campaigns SET state = ? WHERE player_id = ?').run(JSON.stringify({ ...stored, rules: '17.0.0' }), player)
+    const attempt = open.campaign.profile.pending.id
+    const blocked = await handle(command('turn', 2, { attempt, skill: 'strike', target: 'crawler' }))
+    expect(blocked.status).toBe(409)
+    expect(count()).toBe(2)
+    const abandoned = await (await handle(command('abandon', 2, { attempt }))).json()
+    expect(abandoned.campaign.profile.pending).toBeNull()
+    expect(abandoned.campaign.profile.gold).toBe(0)
+    expect(abandoned.campaign.profile.hero.xp).toBe(0)
+    expect(abandoned.campaign.rules).toBe(balance.revision)
+  } finally { sqlite.close() }
+})
+
+it('reverte campanha e recibo juntos quando uma gravação falha e permite reenviar o comando', async () => {
+  const { handle, saved, count, sqlite } = setup()
+  try {
+    expect((await handle(command('create', 0, create))).status).toBe(201)
+    const before = saved()
+    const start = command('start', 1, { encounter: 'ruins' })
+    sqlite.exec("CREATE TRIGGER interrupt_write BEFORE UPDATE ON online_campaigns BEGIN SELECT RAISE(ABORT, 'Falha de gravação de teste'); END;")
+    expect((await handle(start)).status).toBe(503)
+    expect(saved()).toEqual(before)
+    expect(count()).toBe(1)
+    sqlite.exec('DROP TRIGGER interrupt_write')
+    expect((await handle(start)).status).toBe(200)
+    expect(count()).toBe(2)
+  } finally { sqlite.close() }
+})

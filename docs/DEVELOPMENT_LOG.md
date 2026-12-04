@@ -1,5 +1,11 @@
 # Registro de desenvolvimento
 
+## Segurança e integridade · 0.25.0
+
+- Base no PR #47 mesclado. A campanha online ganha uma API autenticada separada do save local. Os comandos encaminham referências e escolhas. O servidor valida ações, custo, sorteio, estado e condição de vitória com as funções de domínio existentes.
+- A migração cria tabelas para campanha e recibos. D1 e SQLite confirmam os dois registros em um lote atômico. O reenvio retorna o recibo original. A revisão esperada impede a confirmação de duas mutações concorrentes.
+- Os testes verificam isolamento de conta, campos inválidos, combate e recompensa, fabricação concorrente, fortalecimento duplicado, conversão de materiais, falha de gravação e preservação do histórico do Studio. A campanha online usa as regras da build. A interface jogável continua com save local e presença social no Pátio.
+
 ## Balance Studio · 0.24.0
 
 - O BalanceConfig 18.0.0 centraliza multiplicadores individuais de chefes. O Studio edita e valida as seções de progressão, equipamento, reforço, saques, Forja, poder e recompensas. A simulação usa os mesmos módulos de domínio em um Worker isolado.

@@ -22,6 +22,16 @@ No Sites, o servidor usa a identidade autenticada e exige `AURORA_BALANCE_ADMIN_
 
 O jogo carrega a revisão ao abrir ou recarregar a página. Batalhas pendentes conservam a configuração da tentativa. Uma nova curva de XP preserva o nível e a proporção de progresso do save. O jogo pode usar a última revisão válida quando está offline. O Studio requer conexão com o servidor.
 
+### Progressão online
+
+O endpoint autenticado `GET /api/progression` devolve a campanha online da conta e sua revisão, ou a revisão `0` antes da criação. A campanha offline do navegador e a presença do Pátio continuam com seus próprios dados. A interface atual ainda joga a campanha local.
+
+`POST /api/progression` recebe apenas `{ requestId, expected, kind, args }`. Gere um UUID para cada novo comando e conserve o mesmo corpo ao reenviar após falha de conexão. O servidor usa `expected` para proteger a revisão. Num reenvio, `receipt.revision` permanece a revisão do comando original e `revision` informa o estado retornado. Ao receber `409` por estado desatualizado, consulte o `GET` antes de iniciar uma nova operação.
+
+O comando `create` recebe nome, classe e aparência. `start` recebe o encontro e suas opções. `turn` recebe o identificador da tentativa, a habilidade, o alvo e a opção de Jura. O servidor calcula a rodada e só concede recompensas ao encerrar o combate. A Forja, o estoque, os equipamentos e os eventos seguem o mesmo protocolo. Os testes locais podem usar `npm start -- --admin` com um `AURORA_BALANCE_DB` dedicado. A migração `0001_server_progression.sql` cria as tabelas do D1 sem reescrever o histórico de balanceamento.
+
+O motor online usa a configuração validada incluída na build. O estado persistido registra a versão do formato, a revisão das regras e a curva de XP. Se uma atualização deixar indisponível a revisão de uma luta online, o jogador pode encerrar a tentativa e manter o progresso já confirmado. A publicação dinâmica de revisões do Studio continua disponível na campanha local.
+
 ### Ambiente local
 
 Use Node.js 22.13 ou superior na linha 22, ou Node.js 24+.

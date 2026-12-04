@@ -1,9 +1,13 @@
 import { testAccessPath, testAccessResponse } from './test-admin.mjs'
 import { activeBalancePath, adminBalancePath, handleBalanceRequest } from '../src/studio/api.ts'
+import { handleProgression, progressionPath } from '../src/server/progression-api.ts'
 
 export default {
   fetch(request, env) {
     const path = new URL(request.url).pathname
+    if (path === progressionPath) {
+      return handleProgression(request, request.headers.get('oai-authenticated-user-id'), env.DB)
+    }
     if (path === activeBalancePath || path === adminBalancePath || path === `${adminBalancePath}/access`) {
       const identity = request.headers.get('oai-authenticated-user-id')
       const email = request.headers.get('oai-authenticated-user-email')?.trim().toLowerCase()
