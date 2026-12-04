@@ -3,7 +3,8 @@ import { encounters, troops, type EncounterId, type TroopId } from '../content/a
 import { classIds, classes, type ClassId, type Presentation } from '../content/classes'
 import { equipmentTier, tierChallengeZone } from '../content/equipment-tiers'
 
-import { goldLimit, isCity, newCity, updateCity, type City } from './city'
+import { isCity, newCity, updateCity, type City } from './city'
+import { grantCredits, isEconomyDay, type EconomyDay } from './economy'
 import { maxBuildingLevel } from '../content/city'
 import { isCampaign, isZone, newCampaign, rewardDungeon, rewardExpedition, tierChallengeBlock, zoneUnlocked, type BattleScore, type Campaign } from './campaign'
 import { isDungeonDifficulty, type DungeonDifficulty } from '../content/dungeon-modes'
@@ -68,6 +69,8 @@ export interface Profile {
   mageRanks: MageRanks
   mageLoadout: MageLoadout | null
   loot?: LootState
+  economyDay?: EconomyDay
+  nextCraft?: number
 }
 
 export function validName(name: string): boolean {
@@ -176,6 +179,8 @@ export function isProfile(value: unknown): value is Profile {
   const mage = value.hero.classId === 'mage'
   return validMageRanks(value.mageRanks, value.hero.xp, mage) && validMageLoadout(value.mageLoadout, value.mageRanks, mage)
     && (value.loot === undefined || isLootState(value.loot))
+    && (value.economyDay === undefined || isEconomyDay(value.economyDay))
+    && (value.nextCraft === undefined || (isCount(value.nextCraft) && value.nextCraft > 0))
     && isCity(value.city) && isRelicary(value.relicary) && isCampaign(value.campaign) && isWardrobe(value.wardrobe) && isEvents(value.events) && typeof value.revision === 'string' && isCount(value.gold) && isCount(value.supplies)
     && isCount(nextAttempt) && nextAttempt > 0
     && Array.isArray(completed) && completed.every(isEncounter) && new Set(completed).size === completed.length
@@ -293,16 +298,17 @@ export function settleAttempt(profile: Profile, attempt: Attempt, result: 'victo
   const xpGain = xp - profile.hero.xp
   profile = { ...profile, hero: { ...profile.hero, xp }, bindings: rewardBinding(profile.bindings) }
   const reward = encounters[encounter].reward
-  const gold = Math.max(profile.gold, Math.min(goldLimit(profile.city), profile.gold + (dungeon?.gold ?? reward.gold)))
+  const repeat = dungeon ? !dungeon.first : isZone(encounter) && !!profile.campaign.zones[encounter]?.clears
+  const funded = grantCredits(profile, dungeon?.gold ?? reward.gold, now, repeat ? 'repeat' : undefined)
   const supplies = dungeon?.supplies ?? reward.supplies
   const source = dungeon ? `dungeon:${dungeon.progress}` : `encounter:${encounter}`
   const currency = ([
-    { kind: 'gold', amount: gold - profile.gold, source },
+    { kind: 'gold', amount: funded.gold - profile.gold, source },
     { kind: 'xp', amount: xpGain, source },
     { kind: 'supplies', amount: supplies, source },
   ] satisfies LootAward[]).filter(({ amount }) => amount > 0)
   if (isZone(encounter)) {
-    const prepared = { ...profile, gold, supplies: profile.supplies + supplies }
+    const prepared = { ...funded, supplies: profile.supplies + supplies }
     if (dungeon) return eventMission(rewardDungeon(prepared, active, dungeon, heroLevel, now, currency, score), now)
     return eventMission(rewardExpedition(prepared, active, encounter, heroLevel, now, currency, score), now)
   }
@@ -323,10 +329,9 @@ export function settleAttempt(profile: Profile, attempt: Attempt, result: 'victo
     awards.push(award)
   }
   return appendLoot({
-    ...profile,
+    ...funded,
     pending: null,
     completed: [...profile.completed, encounter],
-    gold,
     supplies: profile.supplies + reward.supplies,
     relicary,
     city: profile.city.farm.since === null ? { ...profile.city, farm: { stored: 0, since: now } } : profile.city,

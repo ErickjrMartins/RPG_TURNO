@@ -5,6 +5,7 @@ import { equipmentTier, equipmentTiers, tierChallengeZone } from '../content/equ
 import { materialFamilies } from '../content/material-families'
 import { materialSpec, materialsOfTier, type FamilyMaterial } from '../content/materials'
 import { materialTasks } from '../domain/materials'
+import { creditsRemaining } from '../domain/economy'
 import type { Profile } from '../domain/profile'
 import { safe } from './html'
 import { rarityLabel } from './rarity'
@@ -38,9 +39,11 @@ export function materialInfo(material: FamilyMaterial): string {
 export function materialWorkshop(profile: Profile, state: MaterialWorkshopState): string {
   const tierMaterials = materialsOfTier(state.tier)
   const material = tierMaterials.find(({ id }) => id === state.selected) ?? tierMaterials[0]!
-  const tasks = materialTasks(profile, material)
+  const now = Date.now()
+  const tasks = materialTasks(profile, material, now)
   return `<section class="panel detail-panel" aria-labelledby="material-workshop-title">
     <h2 id="material-workshop-title">Oficina de Materiais</h2>
+    <p>Limite de vendas disponível hoje · ${creditsRemaining(profile, 'merchant', now)}/${balance.economy.merchantCreditsPerDay} Créditos</p>
     <div class="inventory-filters" aria-label="Tier dos materiais">${equipmentTiers.map((tier) =>
       `<button class="small-button" data-action="material-tier" data-value="${tier.id}" aria-pressed="${tier.id === state.tier}">${tier.label}</button>`).join('')}</div>
     <div class="material-workshop-layout">
@@ -61,6 +64,7 @@ export function materialWorkshop(profile: Profile, state: MaterialWorkshopState)
                 : task.output?.id === 'energy' ? 'Preparar Frasco de Energia' : `Converter em ${output}`
           return `<div class="management-row"><div>
             <strong>${task.input.quantity} × ${materialSpec(task.input.id).name}${task.output ? ` → ${task.output.quantity} × ${output}` : ''}</strong>
+            ${task.credits < 0 ? `<span>Taxa · ${-task.credits} Créditos</span>` : ''}
             ${task.restriction ? `<span>${task.restriction}</span>` : ''}
           </div><button class="small-button" data-action="material-work" data-value="${material.id}:${task.action}" ${task.restriction ? 'disabled' : ''}>${label}</button></div>`
         }).join('')}

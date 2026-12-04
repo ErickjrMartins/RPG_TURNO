@@ -2,6 +2,7 @@ import { balance } from '../content/balance'
 import { coutureCost, loginRewards, packs, rechargeGoals, seasonCost, spinCost, spinPity, spinRate, threadCost, type PackId } from '../content/events'
 import { appearance, type AppearanceId } from '../content/wardrobe'
 import type { Profile } from './profile'
+import { grantCredits } from './economy'
 import { gainExperience, levelFor } from './experience'
 import { appendLoot, loginLootTable, rollStock, stockAwards, stockFromAwards, type LootAward } from './loot'
 import { addStock } from './relicary'
@@ -62,14 +63,20 @@ export function claimLogin(profile: Profile, now: number): Profile {
   const rewards = [...stockAwards(loginRewards[events.day - 1]!, table.id),
     ...rollStock([table], seed, 1, heroLevel)]
   const xp = gainExperience(profile.hero.xp, balance.experience.rewards.dailyEvent)
+  const funded = grantCredits(profile, balance.economy.loginCredits, now)
   const awards: LootAward[] = [...rewards]
   if (xp > profile.hero.xp) awards.push({ kind: 'xp', amount: xp - profile.hero.xp, source: table.id })
+  if (funded.gold > profile.gold) awards.push({ kind: 'gold', amount: funded.gold - profile.gold, source: table.id })
   return appendLoot({
-    ...profile, events: { ...events, signIns: [...events.signIns, events.day] },
+    ...funded, events: { ...events, signIns: [...events.signIns, events.day] },
     hero: { ...profile.hero, xp },
     relicary: addStock(profile.relicary, stockFromAwards(rewards)),
     wardrobe: events.day === 7 ? unlockAppearance(profile.wardrobe, 'watch-aura') : profile.wardrobe,
   }, { id: `login-${events.cycle}-${events.day}`, at: now, awards, protected: false, context: { seed, heroLevel } })
+}
+
+export function rechargeRemaining(events: Events): number {
+  return Math.max(0, balance.economy.simulatedCashPerCycle - events.recharged)
 }
 
 export function simulateRecharge(profile: Profile, pack: PackId, receipt: string, now: number): Profile {
@@ -78,6 +85,7 @@ export function simulateRecharge(profile: Profile, pack: PackId, receipt: string
   if (events.receipts.includes(receipt)) return profile
   if (!/^[a-zA-Z0-9-]{1,100}$/.test(receipt)) throw new Error('Recibo inválido.')
   const { cash } = packs[pack]
+  if (cash > rechargeRemaining(events)) throw new Error('Limite semanal de Cash simulado atingido para esse pacote.')
   return { ...profile, events: { ...events, cash: events.cash + cash, recharged: events.recharged + cash, receipts: [...events.receipts, receipt] } }
 }
 

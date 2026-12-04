@@ -1,5 +1,12 @@
 # Registro de desenvolvimento
 
+## Economia de Créditos · 0.22.0
+
+- Base no PR #44 mesclado. O BalanceConfig 16.0.0 separa os tetos diários de 220 Créditos por combates repetidos e 100 por vendas. Primeiras vitórias têm orçamento próprio e o Calendário concede até 12 Créditos diários. A Tesouraria limita o saldo e os recibos registram o que entrou de fato.
+- O mercador do Relicário devolve as gemas e grava a retirada da peça com o saldo e a cota. Todos os métodos de fabricação foram verificados para que a revenda fique abaixo do desembolso em Créditos. Conversão, refino e encantamento passaram a cobrar taxas. A recarga de simulação tem limite de 960 Cash por ciclo.
+- O teto de repetição equivale a dez vitórias no Posto ou duas vitórias e parte do pagamento de uma terceira no T10 Abissal. Fortalecer uma peça de +0 a +15 custa em média 246 Créditos com as chances atuais e a proteção contra azar, além de materiais. A distribuição de receitas e gastos em partidas reais fica pendente de observação.
+- Passaram 170 testes, lint e build. Em 1440 px e 390 px foram conferidos venda, devolução de gema, cota compartilhada, conversão, recarga do save e pagamento parcial de uma vitória. A sessão de 390 px usou toque e modo offline. O teste com duas abas gravou a venda uma vez.
+
 ## Masmorras por tier · 0.21.0
 
 - Base no PR #43 mesclado. O BalanceConfig 15.0.0 define dez rotas por tier, quatro dificuldades fixas e recompensas por rota e modo. As masmorras reutilizam arenas e modelos de combate das Expedições, com composições, chefes e selos próprios.

@@ -24,15 +24,17 @@ export function smithingDetails(profile: Profile, item: Relic, action: SmithingA
   const level = item.edition?.level ?? 1
   const mats = (family: Parameters<typeof familyMaterialId>[1]) => familyMaterialId(tier, family)
   let cost: Partial<Record<StockId, number>>
-  let credits = 0
+  let credits: number
   let next = item
   let rule: string | undefined
   if (action.kind === 'polish') {
+    credits = balance.economy.workshopFees.polish
     cost = { [mats('stone')]: polish.stone, [mats('crystal')]: polish.crystal }
     if (!baseRelicAttributes(item.id)[action.attribute]) rule = 'A peça precisa ter esse atributo de base.'
     else if (item.refinedAttribute === action.attribute) rule = 'Atributo já refinado.'
     else next = { ...item, refinedAttribute: action.attribute }
   } else if (action.kind === 'enchant') {
+    credits = balance.economy.workshopFees.enchant
     cost = { [mats('essence')]: enchant.essence, [mats('catalyst')]: enchant.catalyst }
     if (item.grade < enchant.grade) rule = `Requer grau ${enchant.grade}.`
     else if (item.enchantment === action.rate) rule = 'Encantamento já aplicado.'

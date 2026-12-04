@@ -4,7 +4,7 @@ import { coutureCost, loginRewards, packs, rechargeGoals, seasonCost, spinCost, 
 import { materialSpec, type StockId } from '../content/relics'
 import { appearance, appearanceIds, styleSets, styleSlots, styleSlotsIds, type StyleSlot } from '../content/wardrobe'
 import { heroArt } from '../content/classes'
-import { currentEvents } from '../domain/events'
+import { currentEvents, rechargeRemaining } from '../domain/events'
 import type { Profile } from '../domain/profile'
 import { styleBonuses, type Wardrobe } from '../domain/wardrobe'
 import { safe } from './html'
@@ -85,7 +85,7 @@ export function eventsView(profile: Profile, error: string, receiptChecked: bool
     <p class="form-error" role="status">${safe(error)}</p>
     <section class="panel detail-panel">
       <h2>Calendário de Login</h2>
-      <p>Cada resgate rende ${balance.experience.rewards.dailyEvent} XP até o nível máximo.</p>
+      <p>Cada resgate rende até ${balance.economy.loginCredits} Créditos conforme o espaço na Tesouraria e ${balance.experience.rewards.dailyEvent} XP até o nível máximo.</p>
       ${loginOdds ? `<details class="loot-details"><summary>Chances dos bônus de login</summary>${loginOdds}</details>` : ''}
       <div class="login-grid">${loginRewards.map((reward, index) => {
         const day = index + 1
@@ -111,8 +111,9 @@ export function eventsView(profile: Profile, error: string, receiptChecked: bool
       </section>
       <section class="panel detail-panel">
         <div class="eyebrow">SIMULAÇÃO LOCAL</div><h2>Cash e Prêmios de Recarga</h2>
+        <p>${rechargeRemaining(events)} Cash disponíveis para simular neste ciclo.</p>
         ${Object.entries(packs).map(([id, pack]) => `<div class="management-row"><div><strong>${pack.label}</strong><span>${pack.cash} Cash · ${brl.format(pack.price / 100)} simulados</span></div>
-          <button class="small-button" data-action="recharge" data-value="${id}">Simular recarga</button></div>`).join('')}
+          <button class="small-button" data-action="recharge" data-value="${id}" ${pack.cash > rechargeRemaining(events) ? 'disabled' : ''}>Simular recarga</button></div>`).join('')}
         ${receiptChecked ? '<p role="status">Recibo já contabilizado. Saldo preservado.</p>' : ''}
         ${events.receipts.length ? '<button class="small-button" data-action="recharge-replay">Verificar último recibo</button>' : ''}
         <h3>Metas da semana</h3><p>${events.recharged} Cash acumulado.</p>

@@ -40,7 +40,7 @@ it('converte Precisão em crítico uma vez após aplicar o teto real', () => {
 })
 
 it('recalcula nível, conjunto, gema, encantamento e maestria pela ficha equipada', () => {
-  const profile = ready()
+  const profile = { ...ready(), gold: balance.economy.workshopFees.enchant }
   let bag = addRelic(addRelic(profile.relicary, 'veil-edge', 'blade', 'test'), 'ash-mantle', 'armor', 'test')
   bag = addStock(bag, { 'pin-power': 1, 'material-1-essence': 3, 'material-1-catalyst': 2, ash: 5 })
   bag = { ...bag, relics: bag.relics.map((item) => ({ ...item, grade: 2 })) }
@@ -49,6 +49,7 @@ it('recalcula nível, conjunto, gema, encantamento e maestria pela ficha equipad
   const gem = { ...geared, relicary: setPin(geared.relicary, 'blade', 'pin-power') }
   expect(combatPowerFor(gem) - combatPowerFor(geared)).toBe(45)
   const enchanted = smithRelic(gem, 'blade', { kind: 'enchant', rate: 'criticalChance' })
+  expect(enchanted.gold).toBe(0)
   expect(combatPowerFor(enchanted) - combatPowerFor(gem)).toBe(240)
   const marked = markRelicSet(markRelicSet(enchanted.relicary, 'blade', 'sentinel'), 'armor', 'sentinel')
   const complete = { ...enchanted, relicary: marked }

@@ -26,7 +26,7 @@ function familyIngredients(tier: number, inputs: Partial<Record<MaterialFamily, 
   return Object.fromEntries((Object.entries(inputs) as [MaterialFamily, number][]).map(([family, amount]) => [familyMaterialId(tier, family), amount]))
 }
 
-function recipeFor(id: RelicId, method: CraftMethod): RecipeVariant | undefined {
+export function recipeFor(id: RelicId, method: CraftMethod): RecipeVariant | undefined {
   const original = equipmentRecipe(id)
   if (!original) return undefined
   if (method === 'standard') return { ...original, origin: 'Catálogo da Forja de Selamento' }
@@ -88,12 +88,12 @@ export function craftRelic(profile: Profile, id: RelicId, method: CraftMethod = 
   const { recipe, materials, rarity, restriction } = craftingDetails(profile, id, method)
   if (!recipe || restriction) throw new Error(restriction ?? 'Receita indisponível.')
   const usedKeys = new Set(profile.relicary.relics.map(({ key }) => key))
-  let ordinal = profile.nextAttempt
+  let ordinal = profile.nextCraft ?? 1
   const crafted = Array.from({ length: recipe.outputQuantity }, () => {
-    let key = `forge-${id}-${ordinal++}`
-    while (usedKeys.has(key)) key = `forge-${id}-${ordinal++}`
+    let key = `forge-${id}-v2-${ordinal++}`
+    while (usedKeys.has(key)) key = `forge-${id}-v2-${ordinal++}`
     return createRelic(id, key, 'craft', rarity, recipe.id)
   })
   const relicary = addStock(profile.relicary, Object.fromEntries(materials.map(({ id, amount }) => [id, -amount])))
-  return { ...profile, gold: profile.gold - recipe.credits, relicary: { ...relicary, relics: [...relicary.relics, ...crafted] } }
+  return { ...profile, nextCraft: ordinal, gold: profile.gold - recipe.credits, relicary: { ...relicary, relics: [...relicary.relics, ...crafted] } }
 }

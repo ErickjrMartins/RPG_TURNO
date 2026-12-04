@@ -10,6 +10,7 @@ import { equipmentRateKeys, equipmentRateNames, gearSlots, masteryPaths, materia
 import { combatPowerFor } from '../domain/combat-power'
 import { craftMethodFor, craftingDetails } from '../domain/crafting'
 import { equipmentBlock, equipmentDetails, rarityFor } from '../domain/equipment-scaling'
+import { saleDetails } from '../domain/merchant'
 import { attributesFor, heroGearWearer, type Profile } from '../domain/profile'
 import { activeGearSets, dismantleSelection, equipRelic, equipped, glyphFamily, isStock, quickEquipSlot, relicBonuses, stockPiles, type Relic } from '../domain/relicary'
 import { safe } from './html'
@@ -92,6 +93,7 @@ function detail(profile: Profile, item: Relic, smith: RelicSmithViewState): stri
   const ingredients = recipe ? (Object.keys(recipe.materials) as StockId[]).map((id) => `${recipe.materials[id]} ${materialSpec(id).name}`) : []
   if (recipe?.credits) ingredients.push(`${recipe.credits} créditos`)
   const selectedPins = (Object.keys(pins) as PinId[]).filter((id) => (relicary.stock[id] ?? 0) > 0)
+  const sale = saleDetails(profile, item, Date.now())
   return `<section class="panel detail-panel" aria-labelledby="relic-details">
     <div class="eyebrow">${rarityLabel(spec.rarity)} · GRAU ${item.grade} · REFINO +${item.refine}</div>
     <h2 id="relic-details" class="relic-heading">${itemIcon(spec.icon)}${spec.name}</h2>
@@ -102,7 +104,7 @@ function detail(profile: Profile, item: Relic, smith: RelicSmithViewState): stri
       <div><dt>Conjunto</dt><dd>${item.setMark ? equipmentSets[item.setMark].name :
         `${relicSets[spec.setId]} · +${percent.format(resonance.amount)} ${equipmentRateNames[resonance.rate]}<br><small>${active ? 'Ressonância ativa' : 'Equipe duas peças diferentes do conjunto, uma lendária ou superior.'}</small>`}</dd></div>
       <div><dt>Vinculação</dt><dd>${binding}</dd></div>
-      <div><dt>Valor de venda</dt><dd>${spec.saleValue} créditos</dd></div>
+      <div><dt>Valor de venda</dt><dd>${sale.price ? `${sale.price} Créditos` : 'Somente desmonte'}</dd></div>
       ${recipe ? `<div><dt>Receita da Forja</dt><dd>${ingredients.join(' · ')}</dd></div>` : ''}
     </dl>
     <div class="comparison">
@@ -115,7 +117,12 @@ function detail(profile: Profile, item: Relic, smith: RelicSmithViewState): stri
       ${spec.slots.map((id) => `<button class="small-button" data-action="equip-slot" data-value="${id}" ${blocked || relicary.slots[id] === item.key ? 'disabled' : ''}>Equipar · ${gearSlots[id]}</button>`).join('')}
       ${spec.troop ? profile.recruits.map(({ id, level }) => `<button class="small-button" data-action="equip-slot" data-value="${id}" ${equipmentBlock(item, { owner: id, level }) || relicary.troopGear[id] === item.key ? 'disabled' : ''}>Equipar · ${troops[id].name}</button>`).join('') : ''}
       <button class="small-button" data-action="relic-lock" aria-pressed="${item.locked}">${item.locked ? 'Desbloquear' : 'Bloquear'}</button>
+      <button class="small-button" data-action="relic-ask-sale" data-value="${safe(item.key)}" ${sale.restriction ? 'disabled' : ''}>Vender relíquia</button>
     </div>
+    ${sale.price && sale.restriction && !item.locked && !equipped(relicary, item.key) ? `<p>${sale.restriction}</p>` : ''}
+    ${smith.sale === item.key ? `<div class="upgrade-box"><p>Vender ${spec.name} por ${sale.price} Créditos?${sale.gems ? ` ${sale.gems} gema(s) voltarão à Bolsa.` : ''}</p>
+      <div class="detail-actions"><button class="small-button" data-action="relic-sell" data-value="${sale.price}" ${sale.restriction ? 'disabled' : ''}>Confirmar venda</button>
+      <button class="small-button" data-action="relic-cancel-sale">Cancelar</button></div></div>` : ''}
     ${blocked ? `<p>${blocked}</p>` : ''}
     ${setMarkView(profile, item, smith.setMark === item.key)}
     ${item.edition && rarity.attunement ? `<h3>Sintonia</h3><div class="detail-actions">
