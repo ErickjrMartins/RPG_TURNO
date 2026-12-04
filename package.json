@@ -1,6 +1,6 @@
 {
   "name": "reinos-da-aurora",
-  "version": "0.25.0",
+  "version": "0.26.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,6 +12,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "simulate:balance": "node scripts/simulate-balance.mjs",
     "test:browser": "node tests/browser.mjs",
     "test:archer": "node tests/archer-browser.mjs",
     "test:strike": "node tests/strike-browser.mjs",
