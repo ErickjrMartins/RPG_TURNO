@@ -5,7 +5,10 @@ import { equipmentTier, tierChallengeZone } from '../content/equipment-tiers'
 
 import { goldLimit, isCity, newCity, updateCity, type City } from './city'
 import { maxBuildingLevel } from '../content/city'
-import { isCampaign, isZone, newCampaign, rewardExpedition, tierChallengeBlock, zoneUnlocked, type BattleScore, type Campaign } from './campaign'
+import { isCampaign, isZone, newCampaign, rewardDungeon, rewardExpedition, tierChallengeBlock, zoneUnlocked, type BattleScore, type Campaign } from './campaign'
+import { isDungeonDifficulty, type DungeonDifficulty } from '../content/dungeon-modes'
+import { dungeonRoute } from '../content/dungeons'
+import { dungeonBlock, dungeonRewardQuote } from './dungeons'
 import { eventMission, isEvents, newEvents, type Events } from './events'
 import { isWardrobe, newWardrobe, styleBonuses, type Wardrobe } from './wardrobe'
 import { relicSpec } from '../content/relics'
@@ -37,6 +40,7 @@ export interface Attempt {
   challenge?: true
   tier?: number
   teamSize?: number
+  difficulty?: DungeonDifficulty
 }
 
 export interface Recruit {
@@ -158,8 +162,11 @@ function isAttempt(value: unknown): value is Attempt {
   return isRecord(value) && isCount(value.id) && value.id > 0 && isEncounter(value.encounter)
     && isCount(value.seed) && value.seed <= 0xffffffff
     && (value.challenge === undefined || (value.challenge === true && isZone(value.encounter)))
-    && (value.tier === undefined || (value.challenge === true && value.encounter === tierChallengeZone
-      && isCount(value.tier) && value.tier > 1 && !!equipmentTier(value.tier)))
+    && (value.difficulty === undefined
+      ? value.tier === undefined || (value.challenge === true && value.encounter === tierChallengeZone
+        && isCount(value.tier) && value.tier > 1 && !!equipmentTier(value.tier))
+      : isDungeonDifficulty(value.difficulty) && value.challenge === undefined && value.teamSize === undefined
+        && isCount(value.tier) && dungeonRoute(value.tier)?.zone === value.encounter)
     && (value.teamSize === undefined || (value.encounter === 'nest' && isCount(value.teamSize) && value.teamSize >= 2 && value.teamSize <= 4))
 }
 
@@ -237,17 +244,25 @@ export function decodeProfile(value: unknown): Profile | null {
   return null
 }
 
-export function startAttempt(profile: Profile, encounter: EncounterId, seed: number, options: { challenge?: boolean; teamSize?: number; tier?: number } = {}): Profile {
+export function startAttempt(profile: Profile, encounter: EncounterId, seed: number, options: { challenge?: boolean; teamSize?: number; tier?: number; difficulty?: DungeonDifficulty } = {}): Profile {
   if (profile.pending) {
-    if (profile.pending.encounter !== encounter || (options.tier !== undefined && options.tier !== profile.pending.tier)) {
+    if (profile.pending.encounter !== encounter || (options.tier !== undefined && options.tier !== profile.pending.tier)
+        || (options.difficulty !== undefined && options.difficulty !== profile.pending.difficulty)) {
       throw new Error('Conclua o encontro atual antes de abrir outro.')
     }
     return profile
   }
-  if (isZone(encounter) && !zoneUnlocked(profile, encounter)) throw new Error('Conclua o encontro anterior.')
+  if (options.difficulty !== undefined) {
+    const route = dungeonRoute(options.tier)
+    if (!route || route.zone !== encounter || options.challenge || options.teamSize !== undefined || !isDungeonDifficulty(options.difficulty)) {
+      throw new Error('Seleção de masmorra inválida.')
+    }
+    const blocked = dungeonBlock(profile, route.tier.id, options.difficulty)
+    if (blocked) throw new Error(blocked)
+  } else if (isZone(encounter) && !zoneUnlocked(profile, encounter)) throw new Error('Conclua o encontro anterior.')
   if (profile.completed.includes(encounter)) throw new Error('Este encontro já foi concluído.')
   if (encounter !== 'ruins' && !profile.completed.includes('ruins')) throw new Error(`Conclua a operação na ${encounters.ruins.name} primeiro.`)
-  if (options.tier !== undefined) {
+  if (options.tier !== undefined && options.difficulty === undefined) {
     if (encounter !== tierChallengeZone || !options.challenge) throw new Error('Escolha um desafio de tier na Torre.')
     const blocked = tierChallengeBlock(profile, options.tier)
     if (blocked) throw new Error(blocked)
@@ -257,6 +272,7 @@ export function startAttempt(profile: Profile, encounter: EncounterId, seed: num
     pending: { id: profile.nextAttempt, encounter, seed,
       ...(options.challenge && isZone(encounter) ? { challenge: true as const } : {}),
       ...(options.tier !== undefined ? { tier: options.tier } : {}),
+      ...(options.difficulty ? { difficulty: options.difficulty } : {}),
       ...(encounter === 'nest' ? { teamSize: Math.min(4, Math.max(2, Math.floor(options.teamSize ?? 2))) } : {}),
     },
     nextAttempt: profile.nextAttempt + 1,
@@ -272,19 +288,22 @@ export function settleAttempt(profile: Profile, attempt: Attempt, result: 'victo
   profile = updateCity(profile, now)
   if (result === 'defeat' || encounter === 'drill') return { ...profile, pending: null }
   const heroLevel = levelFor(profile.hero.xp)
-  const xp = gainExperience(profile.hero.xp, victoryExperience(profile, active))
+  const dungeon = dungeonRewardQuote(profile, active)
+  const xp = gainExperience(profile.hero.xp, dungeon?.xp ?? victoryExperience(profile, active))
   const xpGain = xp - profile.hero.xp
   profile = { ...profile, hero: { ...profile.hero, xp }, bindings: rewardBinding(profile.bindings) }
   const reward = encounters[encounter].reward
-  const gold = Math.max(profile.gold, Math.min(goldLimit(profile.city), profile.gold + reward.gold))
-  const source = `encounter:${encounter}`
+  const gold = Math.max(profile.gold, Math.min(goldLimit(profile.city), profile.gold + (dungeon?.gold ?? reward.gold)))
+  const supplies = dungeon?.supplies ?? reward.supplies
+  const source = dungeon ? `dungeon:${dungeon.progress}` : `encounter:${encounter}`
   const currency = ([
     { kind: 'gold', amount: gold - profile.gold, source },
     { kind: 'xp', amount: xpGain, source },
-    { kind: 'supplies', amount: reward.supplies, source },
+    { kind: 'supplies', amount: supplies, source },
   ] satisfies LootAward[]).filter(({ amount }) => amount > 0)
   if (isZone(encounter)) {
-    const prepared = { ...profile, gold, supplies: profile.supplies + reward.supplies }
+    const prepared = { ...profile, gold, supplies: profile.supplies + supplies }
+    if (dungeon) return eventMission(rewardDungeon(prepared, active, dungeon, heroLevel, now, currency, score), now)
     return eventMission(rewardExpedition(prepared, active, encounter, heroLevel, now, currency, score), now)
   }
   const tables = battleLootTables(active, score?.reinforced)

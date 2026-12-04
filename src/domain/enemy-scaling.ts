@@ -7,9 +7,10 @@ import type { EnemyCategory, EnemyContent } from '../content/enemy-categories'
 import { equipmentTier, tierChallengeZone } from '../content/equipment-tiers'
 import { monsters, type CoreArt, type MonsterId } from '../content/monsters'
 import { powerFromAttributes } from './power-weights'
+import { dungeonSelection } from './dungeons'
 import type { Attempt } from './profile'
 
-type EncounterSelection = Pick<Attempt, 'encounter' | 'challenge' | 'tier' | 'teamSize'>
+type EncounterSelection = Pick<Attempt, 'encounter' | 'challenge' | 'tier' | 'teamSize' | 'difficulty'>
 type EnemyArt = MonsterId | CoreArt | 'crawler' | 'wisp' | 'warden'
 type EnemyModel = MonsterId | 'crawler' | 'wisp'
 type EnemyStats = Attributes & { resistance: number; damageReduction: number }
@@ -42,6 +43,7 @@ export interface EncounterScale {
   participants: number
   baseLevel: number
   level: number
+  dungeon?: NonNullable<ReturnType<typeof dungeonSelection>>
 }
 
 const config = balance.enemies
@@ -55,17 +57,20 @@ export function encounterScale(attempt: EncounterSelection): EncounterScale {
   const region = expedition ? zone(encounter as ZoneId).region : 'fields'
   const baseLevel = encounter === 'ruins' || encounter === 'drill' ? stationLevel : bosses[encounter].level
   const tower = !!attempt.challenge && encounter === tierChallengeZone
+  const dungeon = dungeonSelection(attempt)
   const tier = tower && attempt.tier !== undefined ? equipmentTier(attempt.tier) : undefined
   return {
-    encounter, region, baseLevel, tier: tier?.id ?? 1, difficulty: attempt.challenge && expedition ? 'challenge' : 'normal',
-    content: encounter === 'nest' ? 'nest' : tower ? 'tower' : expedition ? 'expedition' : encounter === 'drill' ? 'training' : 'campaign',
+    encounter, region, baseLevel, tier: dungeon?.route.tier.id ?? tier?.id ?? 1, difficulty: attempt.challenge && expedition ? 'challenge' : 'normal',
+    content: dungeon ? 'dungeon' : encounter === 'nest' ? 'nest' : tower ? 'tower' : expedition ? 'expedition' : encounter === 'drill' ? 'training' : 'campaign',
     participants: encounter === 'nest' ? Math.min(4, Math.max(1, attempt.teamSize ?? 1)) : 1,
-    level: tier?.minLevel ?? (tower ? Math.max(baseLevel, config.towerLevel) : baseLevel),
+    level: dungeon?.level ?? tier?.minLevel ?? (tower ? Math.max(baseLevel, config.towerLevel) : baseLevel),
+    ...(dungeon ? { dungeon } : {}),
   }
 }
 
 function scaledEnemy(base: EnemyBase, scale: EncounterScale, level: number, anchor: number, category: EnemyCategory, boss?: BossId): EnemyStats {
   const factors = [config.categories[category], config.regions[scale.region], config.difficulty[scale.difficulty], config.content[scale.content]]
+  if (scale.dungeon) factors.push(scale.dungeon.rules.stats)
   const advanced = Math.max(0, level - Math.max(anchor, config.advancedGrowth.fromLevel))
   const standard = Math.max(0, level - anchor) - advanced
   const plan = (key: 'hp' | 'power' | 'defense') => {
@@ -91,7 +96,9 @@ function suggestion(scale: EncounterScale, stats: EnemyStats, boss: BossId): num
   }).sort((a, b) => a - b)[1]!
   const mitigation = config.bosses[boss].damageReduction
   const threat = hp * stats.hp / (1 - mitigation) / (1 + config.party.hp * (scale.participants - 1))
-    + power * stats.power + defense * stats.defense + mechanic * config.bosses[boss].mechanics + config.recommendedPower.tier * (scale.tier - 1)
+    + power * stats.power + defense * stats.defense + mechanic * (config.bosses[boss].mechanics
+      + Number(!!scale.dungeon?.rules.guard) + Number(!!scale.dungeon?.rules.pulseEvery) + Number(!!scale.dungeon?.rules.barrier))
+    + config.recommendedPower.tier * (scale.tier - 1)
   return Math.round((baseline + threat) / 10) * 10
 }
 
@@ -111,7 +118,14 @@ export function encounterBoss(scale: EncounterScale): EnemyDefinition | undefine
   }
   const { core } = zone(encounter)
   const category: BossEnemyCategory = bossCategory(encounter)
-  return definition({ ...core.stats, name: core.name, art: core.art }, scale, 'nucleus', 1, category, encounter)
+  return definition({ ...core.stats, name: scale.dungeon?.route.boss ?? core.name, art: core.art }, scale, 'nucleus', 1, category, encounter)
+}
+
+export function dungeonGuard(scale: EncounterScale, boss: { maxHp: number; power: number; defense: number }): EnemyDefinition {
+  const { hpShare, powerShare, defenseShare } = balance.dungeons.guard
+  return { id: 'dungeon-guard', slot: 4, name: 'Vigia do Ritual', art: 'wisp', category: 'elite', level: scale.level,
+    stats: { hp: Math.max(1, Math.round(boss.maxHp * hpShare)), power: Math.round(boss.power * powerShare),
+      defense: Math.round(boss.defense * defenseShare), speed: 10, resistance: 0, damageReduction: 0 } }
 }
 
 export function reinforcements(scale: EncounterScale): EnemyDefinition {
@@ -130,13 +144,15 @@ export function startingEnemies(scale: EncounterScale): EnemyDefinition[] {
   })
   const stage = zone(encounter)
   const mini = encounter === 'frostpath' || encounter === 'observatory' ? miniBosses[encounter] : undefined
-  return Array.from({ length: stage.focus }, (_, index) => {
-    const native = stage.monsters?.[index]
+  const wave = scale.dungeon?.route.enemies ?? stage.monsters
+  const length = scale.dungeon?.route.enemies.length ?? stage.focus
+  return Array.from({ length }, (_, index) => {
+    const native = wave?.[index]
     const defaultArt = index % 2 ? 'wisp' : 'crawler'
-    const monster: EnemyBase = native ? monsters[native] : {
+    const monster: EnemyBase = native ? (native === 'crawler' || native === 'wisp' ? creatures[native] : monsters[native]) : {
       name: `Foco de Mácula ${index + 1}`, art: defaultArt, hp: 29 + index * 8, power: 10 + index, defense: 5, speed: 6 + index,
     }
-    const last = index === stage.focus - 1
+    const last = index === length - 1
     const category = last ? mini ? 'miniBoss' : 'elite' : 'common'
     return definition({ ...monster, name: last && mini ? mini.name : monster.name }, scale,
       `focus-${index}`, [1, 4, 0][index]!, category, last ? mini?.id : undefined, native ?? defaultArt)

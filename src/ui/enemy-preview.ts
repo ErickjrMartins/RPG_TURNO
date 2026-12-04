@@ -13,6 +13,8 @@ export function enemyPreview(selection: Parameters<typeof encounterScale>[0]): s
   const opponents = [...startingEnemies(scale).filter((entry) => entry.boss && entry.boss !== boss.boss), boss]
   return `<details class="loot-details enemy-preview">
     <summary>Nv. ${boss.level} · Poder recomendado ${integer.format(boss.recommendedPower ?? 0)}</summary>
+    ${scale.dungeon ? `<p>Primeira onda · ${startingEnemies(scale).map(({ name, category, level }) =>
+      `${safe(name)} (${enemyCategoryNames[category]}, Nv. ${level})`).join(' · ')}</p>` : ''}
     ${opponents.map((enemy) => {
       const id = enemy.boss!
       const data = bosses[id]

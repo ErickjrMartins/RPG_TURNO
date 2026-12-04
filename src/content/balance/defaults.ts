@@ -2,8 +2,8 @@ import type { BalanceConfig } from './schema'
 
 // Valores da campanha atual. Null reserva um campo para uma decisão de balanceamento.
 export const balanceDefaults = {
-  schemaVersion: 14,
-  revision: '14.0.0',
+  schemaVersion: 15,
+  revision: '15.0.0',
   experience: {
     hero: { baseXp: 100, exponent: 1.8, maxLevel: 100, xpThresholds: null },
     difference: { zeroAt: 8, penaltyPerLevel: 0.12, bonusAfter: 1, bonusPerLevel: 0.05, maxBonus: 0.25 },
@@ -58,7 +58,7 @@ export const balanceDefaults = {
       'Mítico': { multiplier: 2.50, color: '#ff828c', extraSockets: 2, attunement: true, resonance: true },
       Divino: { multiplier: 3.00, color: '#f5d87b', extraSockets: 3, attunement: true, resonance: true },
     },
-    acquisitionLevels: { ruins: 1, gate: 1, watch: 2, hollow: 2, core: 3, drowned: 3, mothvault: 3, frostpath: 4, observatory: 4, nest: 3, test: 1, craft: 2, evolution: 1 },
+    acquisitionLevels: { ruins: 1, gate: 1, watch: 2, hollow: 2, core: 3, drowned: 3, mothvault: 3, frostpath: 4, observatory: 4, nest: 3, test: 1, craft: 2, evolution: 1, dungeon: 1 },
     percentScaling: {
       criticalChance: { levelStep: 0.008, refineStep: 0.03, itemCap: 0.035, totalCap: 0.10 },
       damageReduction: { levelStep: 0.006, refineStep: 0.025, itemCap: 0.045, totalCap: 0.14 },
@@ -315,7 +315,7 @@ export const balanceDefaults = {
     content: {
       campaign: { hp: 1, power: 1, defense: 1 }, expedition: { hp: 1, power: 1, defense: 1 },
       tower: { hp: 1, power: 1, defense: 1 }, nest: { hp: 1.03, power: 1, defense: 1 },
-      training: { hp: 1, power: 1, defense: 1 },
+      training: { hp: 1, power: 1, defense: 1 }, dungeon: { hp: 1, power: 1, defense: 1 },
     },
     party: { hp: 0.19, power: 0.035, defense: 0.015 },
     recommendedPower: { hp: 0.44, power: 2.8, defense: 2, mechanic: 32, tier: 435 },
@@ -359,6 +359,32 @@ export const balanceDefaults = {
     expeditionRatings: { watch: 8, hollow: 10, core: 11, drowned: 11, mothvault: 12, frostpath: 12, observatory: 13, nest: 12 },
     sweep: { energyPerDay: 5, energyPerSweep: 1, ash: 6 },
     expeditionEvent: { threads: 2, freeSpins: 1, maxFreeSpins: 99 },
+  },
+  dungeons: {
+    routes: [
+      { zone: 'watch', name: 'Estação Interdita', boss: 'Carcereiro da Estação', enemies: ['crawler', 'wisp'], material: 'Selo da Estação', drop: 'ichor' },
+      { zone: 'hollow', name: 'Galeria das Vozes', boss: 'Devorador de Ecos', enemies: ['wisp', 'crawler', 'rootbound'], material: 'Selo das Vozes', drop: 'ash' },
+      { zone: 'drowned', name: 'Arquivo Submerso', boss: 'Arquivista Afogado', enemies: ['moth', 'rootbound', 'rootbound'], material: 'Selo do Arquivo', drop: 'profaned-thread' },
+      { zone: 'core', name: 'Reator Abissal', boss: 'Sentinela do Reator', enemies: ['wisp', 'frostcat', 'glacier'], material: 'Selo do Reator', drop: 'curse-core' },
+      { zone: 'mothvault', name: 'Cisterna da Lua', boss: 'Arauto das Escamas', enemies: ['moth', 'moth', 'glacier'], material: 'Selo da Cisterna', drop: 'ichor' },
+      { zone: 'frostpath', name: 'Muralha da Geada', boss: 'Predador da Muralha', enemies: ['rootbound', 'frostcat', 'glacier'], material: 'Selo da Muralha', drop: 'refinement-stone' },
+      { zone: 'observatory', name: 'Observatório Partido', boss: 'Astrônomo de Cristal', enemies: ['glacier', 'moth', 'glacier'], material: 'Selo do Observatório', drop: 'awakening' },
+      { zone: 'hollow', name: 'Labirinto da Penumbra', boss: 'Tecelão da Penumbra', enemies: ['frostcat', 'wisp', 'moth'], material: 'Selo da Penumbra', drop: 'relic-fragment' },
+      { zone: 'core', name: 'Câmara da Fenda', boss: 'Carrasco da Fenda', enemies: ['glacier', 'rootbound', 'frostcat'], material: 'Selo da Fenda', drop: 'graft' },
+      { zone: 'observatory', name: 'Trono do Eclipse', boss: 'Soberano do Eclipse', enemies: ['glacier', 'glacier', 'glacier'], material: 'Selo do Eclipse', drop: 'refinement-stone' },
+    ],
+    recruitLevel: 3, baseGold: 22, goldPerTier: 4, exchangeCost: 4,
+    guard: { hpShare: 0.13, powerShare: 0.52, defenseShare: 0.70 },
+    difficulties: {
+      normal: { levelOffset: 0, stats: { hp: 1, power: 1, defense: 1 }, rewardScale: 1, xpShare: 0.045, seals: 2, firstSeals: 3, residue: 2,
+        supplies: 2, gearChance: 0.30, dropChance: 0.20, dropAmount: 1, minRarity: 'Comum', maxRarity: 'Raro', guard: false, pulseEvery: 0, pulseHp: 0, barrier: false },
+      hard: { levelOffset: 2, stats: { hp: 1.08, power: 1.12, defense: 1.06 }, rewardScale: 1.18, xpShare: 0.055, seals: 3, firstSeals: 4, residue: 2,
+        supplies: 2, gearChance: 0.40, dropChance: 0.28, dropAmount: 1, minRarity: 'Incomum', maxRarity: 'Épico', guard: true, pulseEvery: 0, pulseHp: 0, barrier: false },
+      nightmare: { levelOffset: 4, stats: { hp: 1.18, power: 1.19, defense: 1.11 }, rewardScale: 1.38, xpShare: 0.070, seals: 4, firstSeals: 5, residue: 3,
+        supplies: 3, gearChance: 0.50, dropChance: 0.35, dropAmount: 2, minRarity: 'Raro', maxRarity: 'Lendário', guard: true, pulseEvery: 3, pulseHp: 0.07, barrier: false },
+      abyssal: { levelOffset: 6, stats: { hp: 1.27, power: 1.25, defense: 1.16 }, rewardScale: 1.60, xpShare: 0.088, seals: 5, firstSeals: 7, residue: 4,
+        supplies: 3, gearChance: 0.60, dropChance: 0.43, dropAmount: 2, minRarity: 'Raro', maxRarity: 'Divino', guard: true, pulseEvery: 3, pulseHp: 0.09, barrier: true },
+    },
   },
   economy: {
     inventory: { initialCapacity: 48, expansionSlots: 6, maxCapacity: 120, expansionCredits: 25 },

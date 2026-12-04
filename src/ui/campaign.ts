@@ -3,14 +3,16 @@ import { encounters } from '../content/adventure'
 import { baseName } from '../content/city'
 import { coreExchange, dailyEnergy, regions, zones, zonesIds, type Region } from '../content/campaign'
 import { advancedTiers, tierChallengeZone } from '../content/equipment-tiers'
+import type { DungeonDifficulty } from '../content/dungeon-modes'
 import { materialSpec, stock } from '../content/relics'
 import { energyLeft, tierChallengeBlock, zoneUnlocked } from '../domain/campaign'
 import type { Profile } from '../domain/profile'
 import { safe } from './html'
 import { expeditionLootOdds, lootHistory } from './loot'
 import { enemyPreview } from './enemy-preview'
+import { dungeonsView } from './dungeons'
 
-export function missionsView(profile: Profile, challenge: boolean, size: number, error: string): string {
+export function missionsView(profile: Profile, challenge: boolean, size: number, error: string, dungeonMode: DungeonDifficulty = 'normal', dungeonMessage = ''): string {
   const energy = energyLeft(profile.campaign, Date.now())
   const { stock: bag } = profile.relicary
   return `<section class="view-width base-screen" aria-labelledby="mission-title">
@@ -18,6 +20,7 @@ export function missionsView(profile: Profile, challenge: boolean, size: number,
     <div class="base-head"><div><div class="eyebrow"><span></span> DISTRITO INTERDITADO</div><h1 id="mission-title">Expedições</h1></div>
       <span class="resource-chip">Energia diária ${energy}/${dailyEnergy} · ${bag.marks ?? 0} Marcas de Expurgo</span></div>
     <p class="form-error" role="status">${safe(error)}</p>
+    <div class="detail-actions"><a class="small-button" href="#dungeon-title">Ver Masmorras por tier</a></div>
     <section class="panel detail-panel">
       <h2>Zonas de Quarentena</h2>
       <div class="detail-actions"><button class="small-button" data-action="challenge" aria-pressed="${challenge}">Romper Selo</button>
@@ -44,6 +47,7 @@ export function missionsView(profile: Profile, challenge: boolean, size: number,
         </article>`
       }).join('')}</div></div>`).join('')}
     </section>
+    ${dungeonsView(profile, dungeonMode, dungeonMessage)}
     <section class="panel detail-panel" aria-labelledby="tier-challenge-title">
       <h2 id="tier-challenge-title">Desafios da ${zones[tierChallengeZone].name}</h2>
       <p>Ganhe resíduos para a Forja ao vencer. Depois da primeira purificação da Torre, também podem cair peças do tier escolhido.</p>

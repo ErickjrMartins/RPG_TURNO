@@ -161,6 +161,7 @@ export class BossHud {
       ...unit.effects.map(({ kind, rounds }) => effectChip(kind === 'shield' || kind === 'mending' ? 'buff' : 'debuff',
         `<img src="${assetUrl(`${effectArt[kind]}.webp`)}" alt="">`, effectNames[kind], rounds)),
       ...(battle.sealed ? [effectChip('buff', '⬢', 'Barreira do Núcleo')] : []),
+      ...(battle.dungeonPulseRound && unit.id === 'nucleus' ? [effectChip('ability', '◇', 'Preparando Pulso Ritual')] : []),
       ...(this.ability ? [effectChip('ability', '✦', this.ability)] : []),
     ].join('')
     if (chips !== this.effects) {
