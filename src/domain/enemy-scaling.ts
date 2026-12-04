@@ -71,6 +71,7 @@ export function encounterScale(attempt: EncounterSelection): EncounterScale {
 function scaledEnemy(base: EnemyBase, scale: EncounterScale, level: number, anchor: number, category: EnemyCategory, boss?: BossId): EnemyStats {
   const factors = [config.categories[category], config.regions[scale.region], config.difficulty[scale.difficulty], config.content[scale.content]]
   if (scale.dungeon) factors.push(scale.dungeon.rules.stats)
+  if (boss) factors.push(config.bossStats[boss])
   const advanced = Math.max(0, level - Math.max(anchor, config.advancedGrowth.fromLevel))
   const standard = Math.max(0, level - anchor) - advanced
   const plan = (key: 'hp' | 'power' | 'defense') => {
@@ -80,7 +81,7 @@ function scaledEnemy(base: EnemyBase, scale: EncounterScale, level: number, anch
     return Math.round(factors.reduce((value, factor) => value * factor[key], budget))
   }
   const profile = boss ? config.bosses[boss] : undefined
-  return { hp: Math.max(1, plan('hp')), power: plan('power'), defense: plan('defense'), speed: base.speed,
+  return { hp: Math.max(1, plan('hp')), power: plan('power'), defense: plan('defense'), speed: boss ? Math.round(base.speed * config.bossStats[boss].speed) : base.speed,
     resistance: profile?.resistance ?? (category === 'elite' ? 2 : 0), damageReduction: profile?.damageReduction ?? 0 }
 }
 

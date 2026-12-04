@@ -14,6 +14,16 @@ Na prévia privada, o servidor libera o painel para a identidade autenticada da 
 
 ## Executar
 
+### Balance Studio
+
+O **Balance Studio** aparece no topo para administradores. Edite as seções, valide e simule o rascunho. **Ativar revisão** publica os valores para novas sessões. **Restaurar** ativa uma revisão anterior como uma nova entrada no histórico. O Studio também aceita importação e exportação em JSON.
+
+No Sites, o servidor usa a identidade autenticada e exige `AURORA_BALANCE_ADMIN_EMAIL` para a conta proprietária ou `AURORA_BALANCE_ADMIN_IDS` com IDs autenticados do próprio Site separados por vírgulas. O histórico usa o vínculo D1 `DB` e a migração em `drizzle/`. O modo local `npm start -- --admin` usa SQLite em `work/balance.sqlite`. Defina `AURORA_BALANCE_DB` para escolher outro banco. Use `npm run test:studio` com um banco de teste, pois a suíte ativa e restaura revisões na instância indicada.
+
+O jogo carrega a revisão ao abrir ou recarregar a página. Batalhas pendentes conservam a configuração da tentativa. Uma nova curva de XP preserva o nível e a proporção de progresso do save. O jogo pode usar a última revisão válida quando está offline. O Studio requer conexão com o servidor.
+
+### Ambiente local
+
 Use Node.js 22.13 ou superior na linha 22, ou Node.js 24+.
 
 Para baixar o código do GitHub pela primeira vez, use `git clone https://github.com/ErickjrMartins/RPG_TURNO.git` e entre na pasta `RPG_TURNO`.

@@ -5,12 +5,14 @@ import { stat } from 'node:fs/promises'
 import { extname, resolve, sep } from 'node:path'
 import { createPlazaMiddleware } from './plaza.mjs'
 import { createLocalTestAdminMiddleware } from './test-admin.mjs'
+import { createBalanceMiddleware } from './studio.mjs'
 
 const dist = resolve('dist')
 const plaza = createPlazaMiddleware()
 const windows = process.argv.includes('--windows')
 const localAdmin = process.argv.includes('--admin')
 const testAdmin = createLocalTestAdminMiddleware(localAdmin)
+const studio = await createBalanceMiddleware(localAdmin)
 const types = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -51,9 +53,9 @@ async function asset(request, response) {
 }
 
 const server = createServer({ requestTimeout: 15_000, headersTimeout: 10_000 }, (request, response) => {
-  void testAdmin(request, response, () => plaza(request, response, () => {
+  void studio(request, response, () => testAdmin(request, response, () => plaza(request, response, () => {
     void asset(request, response).catch(() => response.writeHead(400).end())
-  }))
+  }))).catch(() => { if (!response.headersSent) response.writeHead(400).end() })
 })
 const port = windows ? 47942 : Number(process.env.PORT ?? 8080)
 server.on('error', (error) => {

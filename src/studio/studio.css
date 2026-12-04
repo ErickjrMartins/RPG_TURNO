@@ -1,0 +1,27 @@
+.studio { padding-block: 32px 56px; }
+.studio h1 { margin-block: 14px 8px; }
+.studio h2 { margin: 0 0 14px; }
+.studio-layout { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); align-items: start; gap: 18px; }
+.studio-panel { padding: clamp(14px, 2vw, 24px); min-width: 0; }
+.studio-layout + .studio-panel { margin-top: 18px; }
+.studio-path { margin: 12px 0 4px; color: #c8b59a; font: 0.8rem monospace; overflow-wrap: anywhere; }
+.studio-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+#studio-fields { display: block; max-height: 57vh; overflow-y: auto; padding-right: 8px; margin-bottom: 16px; }
+.studio-field { display: grid; align-content: start; gap: 5px; min-width: 0; }
+.studio-field > span { color: #e6dac7; font-size: 0.85rem; overflow-wrap: anywhere; }
+.studio-field :is(input:not([type=checkbox]), select, textarea) { width: 100%; min-width: 0; min-height: 38px; padding: 7px; color: #f3e7d5; border: 1px solid #675643; border-radius: 4px; background: #101719; }
+.studio-field textarea { font: 0.8rem monospace; resize: vertical; }
+.studio-tree, .studio-array, #studio-sim button { grid-column: 1 / -1; }
+.studio-tree, .studio-result { border: 1px solid #514538; padding: 10px; border-radius: 5px; }
+.studio-tree summary, .studio-result summary { color: #e8c494; font-weight: 700; cursor: pointer; }
+.studio-tree .studio-fields, .studio-result { margin-top: 9px; }
+.studio-publish { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-top: 16px; }
+.studio-import { margin-top: 16px; }
+.studio-table { overflow-x: auto; margin-block: 10px 4px; }
+.studio-table table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.studio-table :is(th, td) { text-align: left; padding: 8px; white-space: nowrap; border-bottom: 1px solid #514538; }
+#studio-history { list-style: none; margin: 0; padding: 0; }
+#studio-history li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding-block: 10px; }
+#studio-history li + li { border-top: 1px solid #514538; }
+#studio-history small { display: block; color: #c8b59a; }
+@media (max-width: 780px) { .studio-layout { grid-template-columns: minmax(0, 1fr); } }
