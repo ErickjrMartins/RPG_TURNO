@@ -10,14 +10,16 @@ async function loadBalance(): Promise<void> {
     return
   }
   try {
-    const response = await fetch(new URL('api/balance/active', document.baseURI), {
-      redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(1800),
-    })
-    if (response.ok) {
-      const { config } = await response.json()
-      installBalance(config)
-      try { localStorage.setItem(cacheKey, JSON.stringify(config)) } catch { /* Jogável sem espaço para cache. */ }
-      return
+    if (navigator.onLine) {
+      const response = await fetch(new URL('api/balance/active', document.baseURI), {
+        redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(1800),
+      })
+      if (response.ok) {
+        const { config } = await response.json()
+        installBalance(config)
+        try { localStorage.setItem(cacheKey, JSON.stringify(config)) } catch { /* Jogável sem espaço para cache. */ }
+        return
+      }
     }
   } catch { /* O modo offline usa a última revisão válida. */ }
   try { installBalance(JSON.parse(localStorage.getItem(cacheKey) ?? 'null')) } catch { /* Usa a revisão da build. */ }

@@ -1101,9 +1101,18 @@ try {
 render()
 refreshTestAdminAccess()
 if (import.meta.env.MODE !== 'portable') {
-  void fetch(new URL('api/balance-studio/access', document.baseURI), { cache: 'no-store', redirect: 'error' }).then(async (response) => {
-    if (response.ok && (await response.json()).allowed === true) root.querySelector<HTMLElement>('[data-balance-studio]')!.hidden = false
-  }).catch(() => {})
+  const studioLink = root.querySelector<HTMLElement>('[data-balance-studio]')!
+  const updateStudioAccess = async () => {
+    studioLink.hidden = true
+    if (!navigator.onLine) return
+    try {
+      const response = await fetch(new URL('api/balance-studio/access', document.baseURI), { cache: 'no-store', redirect: 'error' })
+      if (response.ok && (await response.json()).allowed === true && navigator.onLine) studioLink.hidden = false
+    } catch { /* O Studio depende do servidor. */ }
+  }
+  void updateStudioAccess()
+  window.addEventListener('online', updateStudioAccess)
+  window.addEventListener('offline', updateStudioAccess)
 }
 window.addEventListener('online', refreshTestAdminAccess)
 window.addEventListener('offline', refreshTestAdminAccess)
