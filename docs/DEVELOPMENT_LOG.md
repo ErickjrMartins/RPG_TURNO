@@ -1,5 +1,12 @@
 # Registro de desenvolvimento
 
+## Testes e simulações · 0.26.0
+
+- Base no PR #48 mesclado. A matriz automatizada confere limiares de XP, crescimento entre classes, tetos percentuais, custo de fabricação, progressão da Forja e limites da moeda. Os testes existentes cobrem dano, escudos, poderes, transferências, recompensas e duplicação de operações.
+- A simulação usa as funções de domínio em 2,3 milhões de sorteios de equipamento, 1,5 milhão de séries de fortalecimento, 54 jornadas de 28 dias e 25.268 combates simulados. Os resultados registram a obtenção de peças específicas por saque ou encomenda, o custo efetivo da Forja e o orçamento por rotina. [Relatório](RPG_BALANCE_SIMULATIONS.md)
+- O início e o primeiro épico ou lendário em dificuldades altas chegaram antes das faixas previstas. A rotina casual levou cerca de 7h20 e oito das 18 jornadas chegaram ao T3. Todas as jornadas terminaram com a Tesouraria inicial cheia. A revisão de balanceamento vigente continua na 18.0.0. A próxima calibragem pode comparar esses resultados com sessões reais.
+- Passaram 190 testes, lint, build para Sites e o fluxo de campanha no Chromium, incluindo 390 px e modo offline.
+
 ## Segurança e integridade · 0.25.0
 
 - Base no PR #47 mesclado. A campanha online ganha uma API autenticada separada do save local. Os comandos encaminham referências e escolhas. O servidor valida ações, custo, sorteio, estado e condição de vitória com as funções de domínio existentes.
