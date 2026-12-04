@@ -1,5 +1,11 @@
 # Registro de desenvolvimento
 
+## Integração visual · 0.27.0
+
+- Base no PR #49 mesclado. O Ferreiro ganhou comparação de atributos, prévia de poder da ficha, chance efetiva e materiais com saldo, falta e fontes. A prévia inclui a troca de peça e seus efeitos sobre conjuntos e limites. [Forja](../src/ui/smithing.ts) · [Cálculo da prévia](../src/ui/forge-preview.ts)
+- A confirmação de fabricação ou fortalecimento apresenta um selo com a cor da raridade e intensidade adequada ao resultado. A falha mostra o grau preservado e a próxima chance. O HUD acompanha Vida, XP, nível e poder, com realces em mudanças de nível e força. Os efeitos respeitam movimento reduzido.
+- Passaram 191 testes, lint e build. O Chromium verificou a campanha, incluindo modo offline, e o fluxo da Forja em desktop e 390 px, com falha, proteção, fabricação lendária e regional, persistência e conferência do poder após equipar. A tabela também foi verificada em 320 px. [Teste da Forja](../tests/forge-browser.mjs)
+
 ## Testes e simulações · 0.26.0
 
 - Base no PR #48 mesclado. A matriz automatizada confere limiares de XP, crescimento entre classes, tetos percentuais, custo de fabricação, progressão da Forja e limites da moeda. Os testes existentes cobrem dano, escudos, poderes, transferências, recompensas e duplicação de operações.

@@ -1,6 +1,6 @@
 {
   "name": "reinos-da-aurora",
-  "version": "0.26.0",
+  "version": "0.27.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -14,6 +14,7 @@
     "test:watch": "vitest",
     "simulate:balance": "node scripts/simulate-balance.mjs",
     "test:browser": "node tests/browser.mjs",
+    "test:forge": "node tests/forge-browser.mjs",
     "test:archer": "node tests/archer-browser.mjs",
     "test:strike": "node tests/strike-browser.mjs",
     "test:motion": "node tests/motion-browser.mjs",

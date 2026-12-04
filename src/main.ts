@@ -18,6 +18,7 @@ import '@fontsource-variable/dm-sans'
 import './style.css'
 import './ui/boss-hud.css'
 import './ui/player-hud.css'
+import './ui/forge.css'
 import { skillsByClass, type EncounterId } from './content/adventure'
 import { classes, classIds, type ClassId, type Presentation } from './content/classes'
 import { styleSlotsIds, type StyleSlot } from './content/wardrobe'
@@ -25,6 +26,7 @@ import type { BuildingId } from './content/city'
 import { advanceBattle, playerAction, skillBlocked, startBattle, type Battle, type BattleEvent } from './domain/battle'
 import { exchangeCore, isZone, redeemEnergy, sweepZone } from './domain/campaign'
 import { craftRelic } from './domain/crafting'
+import { combatPowerFor } from './domain/combat-power'
 import { materialActions, workMaterial } from './domain/materials'
 import { sellRelic } from './domain/merchant'
 import { smithingAction, smithRelic } from './domain/smithing'
@@ -51,7 +53,7 @@ import { eventsView, wardrobeView } from './ui/events'
 import { missionsView } from './ui/campaign'
 import { campView, updateCityView } from './ui/city'
 import { filters, paintRelicSelection, relicaryView, type RelicFilter } from './ui/relicary'
-import type { RelicSmithViewState } from './ui/smithing'
+import type { CraftAchievement, RelicSmithViewState } from './ui/smithing'
 import { InventoryPreview } from './ui/inventory-preview'
 import { createView, titleView } from './ui/foundation'
 import { message, sigil } from './ui/html'
@@ -77,11 +79,13 @@ root.innerHTML = `
     </header>
     <div class="view-width player-hud-slot" data-player-hud hidden></div>
     <main id="view" aria-busy="true"><p class="loading">Carregando Reinos da Aurora…</p></main>
+    <p class="visually-hidden" role="status" data-forge-status></p>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.26.0 · BALANCEAMENTO ${balance.revision}</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.27.0 · BALANCEAMENTO ${balance.revision}</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!
+const forgeStatus = root.querySelector<HTMLElement>('[data-forge-status]')!
 const audioButton = root.querySelector<HTMLButtonElement>('[data-action="audio"]')!
 const audioText = root.querySelector<HTMLElement>('#audio-text')!
 const testAdminButton = root.querySelector<HTMLButtonElement>('[data-action="test-admin-open"]')!
@@ -108,7 +112,7 @@ let error = ''
 let busy = false
 let battle: Battle | undefined
 const bossHud = new BossHud()
-const playerHud = new PlayerHud(root.querySelector('[data-player-hud]')!)
+const playerHud = new PlayerHud(root.querySelector('[data-player-hud]')!, reducedMotion)
 let selected = ''
 let overcharge = false
 let history: string[] = []
@@ -135,7 +139,7 @@ const plaza = new Plaza((state) => {
 })
 window.addEventListener('pagehide', () => plaza.leave())
 const relicState = {
-  filter: 'Tudo' as RelicFilter, chosen: '', bulk: false, family: 1, crafted: '',
+  filter: 'Tudo' as RelicFilter, chosen: '', bulk: false, family: 1, crafted: undefined as CraftAchievement | undefined,
   workshop: { tier: 1, selected: '', message: '' },
   smith: {} as RelicSmithViewState,
 }
@@ -281,7 +285,9 @@ function render(focusHeading = false, events: readonly BattleEvent[] = []): void
   } else if (screen === 'missions' && profile) {
     view.innerHTML = missionsView(profile, challenge, partySize, error, dungeonMode, dungeonMessage, commissionTier)
   } else if (screen === 'relicary' && profile) {
+    const openRecipes = new Set([...view.querySelectorAll<HTMLDetailsElement>('details[data-forge-recipe][open]')].map(({ dataset }) => dataset.forgeRecipe))
     view.innerHTML = relicaryView(profile, relicState, error, relicFromSky)
+    for (const recipe of view.querySelectorAll<HTMLDetailsElement>('details[data-forge-recipe]')) recipe.open = openRecipes.has(recipe.dataset.forgeRecipe)
   } else if (screen === 'camp' && profile) {
     view.innerHTML = campView(profile, error, building, Date.now())
   } else {
@@ -579,6 +585,20 @@ function modifyRelicary(change: (bag: Relicary, owner: Profile) => Relicary, don
   }, done)
 }
 
+function presentForgeResult(text: string, celebration?: 'craft' | 'strengthen'): void {
+  forgeStatus.textContent = ''
+  requestAnimationFrame(() => {
+    forgeStatus.textContent = text
+    if (!celebration || screen !== 'relicary') return
+    const result = view.querySelector<HTMLElement>(`[data-forge-achievement="${celebration}"]`)
+    if (!result) return
+    const details = result.closest('details')
+    if (details) details.open = true
+    result.scrollIntoView({ block: 'nearest' })
+    result.classList.add('forge-celebrate')
+  })
+}
+
 function relicAction(action: string, value: string | undefined): boolean {
   const item = profile?.relicary.relics.find((entry) => entry.key === relicState.chosen) ?? profile?.relicary.relics[0]
   switch (action) {
@@ -683,7 +703,7 @@ function relicAction(action: string, value: string | undefined): boolean {
     case 'forge-family': {
       const tier = equipmentTier(Number(value))
       if (tier) relicState.family = tier.id
-      relicState.crafted = ''
+      relicState.crafted = undefined
       break
     }
     case 'forge-reassemble':
@@ -691,10 +711,16 @@ function relicAction(action: string, value: string | undefined): boolean {
     case 'forge-signature':
     case 'forge-craft':
       if (isRelicId(value)) {
-        relicState.crafted = ''
+        relicState.crafted = undefined
         const method = action === 'forge-reassemble' ? 'fragments' : action === 'forge-regional' ? 'regional' : action === 'forge-signature' ? 'signature' : 'standard'
-        void campaign((current) => craftRelic(current, value, method), () => {
-          relicState.crafted = `${relicSpec(value).name} foi para o Relicário.`
+        let achievement: CraftAchievement | undefined
+        void campaign((current) => {
+          const next = craftRelic(current, value, method)
+          achievement = { item: next.relicary.relics.at(-1)!, method, quantity: next.relicary.relics.length - current.relicary.relics.length }
+          return next
+        }, () => {
+          relicState.crafted = achievement
+          presentForgeResult(`Fabricação concluída. ${relicSpec(value).name} foi para o Relicário.`, 'craft')
         })
       }
       return true
@@ -716,13 +742,19 @@ function relicAction(action: string, value: string | undefined): boolean {
     }
     case 'relic-refine': {
       if (!item) return true
-      let feedback = ''
+      let strengthening: RelicSmithViewState['strengthening']
       void campaign((current) => {
         const result = strengthenRelic(current, item.key, () => seed() / 0x100000000)
-        feedback = result.success ? `Fortalecimento concluído. Equipamento +${result.rank}.`
+        const feedback = result.success ? `Fortalecimento concluído. ${relicSpec(item.id).name} +${result.rank}.`
           : `A tentativa falhou. Seu equipamento continua +${result.rank} e a proteção contra azar aumentou.`
+        const powerDelta = result.success ? combatPowerFor(result.profile) - combatPowerFor(current) : 0
+        strengthening = { key: item.key, rank: result.rank, success: result.success, feedback, powerDelta }
         return result.profile
-      }, () => { relicState.smith = { ...relicState.smith, strengthening: { key: item.key, feedback } } })
+      }, () => {
+        if (!strengthening) return
+        relicState.smith = { ...relicState.smith, strengthening }
+        presentForgeResult(strengthening.feedback, strengthening.success ? 'strengthen' : undefined)
+      })
       return true
     }
     case 'relic-grade': if (item) modifyRelicary((bag) => gradeRelic(bag, item.key)); return true

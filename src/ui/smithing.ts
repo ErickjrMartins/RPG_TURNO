@@ -2,7 +2,9 @@ import { assetUrl } from '../assets'
 import { balance } from '../content/balance'
 import { zones } from '../content/campaign'
 import { equipmentTier, equipmentTiers, tierChallengeZone, tierExtraPieces } from '../content/equipment-tiers'
-import { equipmentRateKeys, equipmentRateNames, materialSpec, relicAttributes, relicSets, relicSpec, recruitsRelics, type RelicId, type StockId } from '../content/relics'
+import { equipmentRateKeys, equipmentRateNames, gearSlots, materialSpec, relicAttributes, relicSets, relicSpec, recruitsRelics, type RelicId, type StockId } from '../content/relics'
+import { rarityRank } from '../content/rarities'
+import { combatPowerFor } from '../domain/combat-power'
 import { craftingDetails, type CraftMethod } from '../domain/crafting'
 import { evolutionDetails, transferCompatibility, transferDetails } from '../domain/equipment-migration'
 import { baseRelicAttributes, equipmentBonuses, gemSlotsFor, rarityFor } from '../domain/equipment-scaling'
@@ -10,14 +12,21 @@ import type { Profile } from '../domain/profile'
 import { dismantleRewards, equipped, type Relic } from '../domain/relicary'
 import { smithingDetails, type SmithingAction } from '../domain/smithing'
 import { strengtheningCosts, strengtheningDetails } from '../domain/strengthening'
+import { forgePowerPreview } from './forge-preview'
 import { safe } from './html'
 import { rarityLabel } from './rarity'
+
+export interface CraftAchievement {
+  item: Relic
+  method: CraftMethod
+  quantity: number
+}
 
 export interface RelicSmithViewState {
   mode?: SmithingAction['kind']
   dismantle?: string
   sale?: string
-  strengthening?: { key: string; feedback: string }
+  strengthening?: { key: string; rank: number; feedback: string; success: boolean; powerDelta: number }
   setMark?: string
   transferTarget?: string
   migration?: { key: string; kind: 'evolution' | 'transfer'; feedback?: string }
@@ -26,6 +35,49 @@ export interface RelicSmithViewState {
 export const gearStatNames = { hp: 'Vida', power: 'Ataque', defense: 'Defesa', precision: 'Precisão', resistance: 'Resistência', affinity: 'Afinidade' } as const
 const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 2 })
 export const gearAmount = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 })
+const powerAmount = new Intl.NumberFormat('pt-BR')
+const signedAmount = new Intl.NumberFormat('pt-BR', { signDisplay: 'exceptZero', maximumFractionDigits: 2 })
+
+function direction(value: number): string { return value > 0 ? 'gain' : value < 0 ? 'loss' : 'neutral' }
+
+function powerPreview({ before, after, label, restriction }: ReturnType<typeof forgePowerPreview>): string {
+  if (after === undefined) return `<p class="forge-power-restriction">Prévia de poder · ${safe(restriction ?? '')}</p>`
+  const delta = after - before
+  return `<div class="forge-power" data-forge-power>
+    <div><b>Poder previsto</b><small>${label}</small></div>
+    <div class="forge-power-score"><span data-power-before="${before}">${powerAmount.format(before)}</span><span aria-hidden="true">→</span>
+      <strong data-power-after="${after}">${powerAmount.format(after)}</strong><b class="forge-power-delta ${direction(delta)}" data-power-delta="${delta}">${signedAmount.format(delta)}</b></div>
+  </div>`
+}
+
+function attributeComparison(before: ReturnType<typeof equipmentBonuses> | undefined, after: ReturnType<typeof equipmentBonuses>, left: string, right: string): string {
+  const rows = [...[...relicAttributes, 'affinity' as const].map((key) => ({ key, name: gearStatNames[key], rate: false })),
+    ...equipmentRateKeys.map((key) => ({ key, name: equipmentRateNames[key], rate: true }))]
+    .filter(({ key }) => (before?.[key] ?? 0) !== 0 || after[key] !== 0)
+    .map(({ key, name, rate }) => {
+      const previous = before?.[key] ?? 0
+      const current = after[key]
+      const delta = Math.round((current - previous) * (rate ? 10_000 : 100)) / 100
+      const format = rate ? percent : gearAmount
+      return `<tr><th scope="row">${name}</th><td>${format.format(previous)}</td><td>${format.format(current)}</td>
+        <td class="${direction(delta)}">${delta ? `${signedAmount.format(delta)}${rate ? ' pp' : ''}` : '—'}</td></tr>`
+    }).join('')
+  if (!rows) return ''
+  return `<table class="forge-stats"><caption class="visually-hidden">Comparação de atributos</caption>
+    <thead><tr><th scope="col">Atributo</th><th scope="col">${left}</th><th scope="col">${right}</th><th scope="col">Variação</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table>`
+}
+
+function achievementView(item: Relic, kind: 'craft' | 'strengthen', title: string, description: string, notable: boolean): string {
+  const rarity = rarityFor(item)
+  const intensity = Math.min(3, (rarityRank(rarity) >= 4 ? 2 : rarityRank(rarity) >= 2 ? 1 : 0) + Number(notable))
+  return `<div class="forge-achievement" data-forge-achievement="${kind}" data-intensity="${intensity}" style="--forge-energy:${balance.equipment.rarities[rarity].color}">
+    <span class="forge-achievement-icon"><img src="${assetUrl(relicSpec(item.id).icon)}" alt="" width="48" height="48"></span>
+    <div class="forge-achievement-copy"><strong>${safe(title)}</strong><span>${rarityLabel(rarity)} · ${safe(description)}</span></div>
+    <span class="forge-sparks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+  </div>`
+}
 
 export function attributeSummary(bonus: ReturnType<typeof equipmentBonuses>): string {
   return [
@@ -40,25 +92,28 @@ function averageStrengtheningCost({ attempts, average }: ReturnType<typeof stren
 
 export function strengtheningView(profile: Profile, item: Relic, state: RelicSmithViewState): string {
   const plan = strengtheningDetails(profile, item)
-  const feedback = state.strengthening?.key === item.key ? state.strengthening.feedback : ''
+  const feedback = state.strengthening?.key === item.key && state.strengthening.rank === item.refine ? state.strengthening : undefined
   const config = balance.enhancement.refine
   const tiers = config.successByRank.map((chance, index) => `<li><b>+${index + 1} · ${percent.format(chance)}</b>
     <span>${averageStrengtheningCost(strengtheningCosts(index + 1))}</span></li>`).join('')
   return `<div class="strengthening-panel">
-    <div role="status">${feedback ? `<p>${safe(feedback)}</p>` : ''}</div>
     ${plan ? `
-    <p><strong>+${item.refine} → +${plan.next.refine} · ${percent.format(plan.chance)} de sucesso</strong> · Chance inicial ${percent.format(plan.baseChance)}</p>
+    <div class="forge-odds"><strong>Fortalecimento +${item.refine} → +${plan.next.refine}</strong><span class="forge-chance" data-forge-chance>${percent.format(plan.chance)} de sucesso</span></div>
+    <p>Chance inicial ${percent.format(plan.baseChance)}</p>
     <p>${plan.chance === 1 ? 'Próxima tentativa garantida.' : `Proteção de azar da peça · ${plan.failures}/${config.pity.guaranteeAfter} falhas · +${gearAmount.format(config.pity.chancePerFailure * 100)} pontos percentuais por falha.`} Em caso de falha, você gasta somente o custo da tentativa.</p>
-    <div class="comparison">
-      <div><small>Antes · +${item.refine}</small><span>${attributeSummary(plan.before)}</span></div>
-      <div><small>Após o sucesso · +${plan.next.refine}</small><span>${attributeSummary(plan.after)}</span></div>
-    </div>
-    <p><b>Custo por tentativa</b> · ${plan.credits} Créditos (${gearAmount.format(profile.gold)} no saldo) ·
-      ${plan.materials.map(({ name, amount, available }) => `${amount} ${name} (${gearAmount.format(available)} na bolsa)`).join(' · ')}</p>
+    ${attributeComparison(plan.before, plan.after, `+${item.refine} atual`, `+${plan.next.refine} após sucesso`)}
+    ${powerPreview(forgePowerPreview(profile, plan.next, 'strengthen'))}
+    <p><b>Custo por tentativa</b></p>
+    <ul class="forge-materials" aria-label="Custo por tentativa">${materialRow({ name: 'Créditos', amount: plan.credits, available: profile.gold })}
+      ${plan.materials.map(materialRow).join('')}</ul>
     <p><b>Média a partir desta tentativa</b> · ${averageStrengtheningCost(plan)}</p>
     ${plan.restriction ? `<p>${plan.restriction}</p>` : ''}
     <button class="small-button" data-action="relic-refine" ${plan.restriction ? 'disabled' : ''}>Fortalecer para +${plan.next.refine}</button>`
     : `<p><strong>Fortalecimento máximo · +${config.maxRank}</strong></p>`}
+    ${feedback ? feedback.success
+      ? achievementView(item, 'strengthen', `${relicSpec(item.id).name} +${item.refine}`,
+        feedback.powerDelta ? `${signedAmount.format(feedback.powerDelta)} de poder total` : 'Fortalecimento concluído', item.refine % 5 === 0 || item.refine === config.maxRank)
+      : `<p class="forge-attempt-failed">${safe(feedback.feedback)}</p>` : ''}
     <details class="strengthening-costs"><summary>Chances iniciais e custos médios por nível</summary>
       <p>Médias com a proteção de azar a partir de zero falhas em cada nível.</p>
       <ol>${tiers}</ol>
@@ -66,41 +121,61 @@ export function strengtheningView(profile: Profile, item: Relic, state: RelicSmi
   </div>`
 }
 
-function recipeView(profile: Profile, id: RelicId, method: CraftMethod): string {
+function materialRow({ name, available, amount, sources }: { name: string; available: number; amount: number; sources?: string[] }): string {
+  const missing = Math.max(0, amount - available)
+  return `<li><div><b>${safe(name)}</b><span class="${missing ? 'loss' : 'gain'}">${gearAmount.format(available)} / ${gearAmount.format(amount)}</span></div>
+    ${missing ? `<small class="loss">Faltam ${gearAmount.format(missing)}</small>` : ''}
+    ${sources?.length ? `<small>${sources.map(safe).join(' · ')}</small>` : ''}</li>`
+}
+
+function recipeView(profile: Profile, id: RelicId, method: CraftMethod, power: number, crafted?: CraftAchievement): string {
   const plan = craftingDetails(profile, id, method)
-  const { recipe, attributes, rarity, tier, level, blueprint, restrictions, gemSlots } = plan
-  if (!recipe || !attributes) return ''
+  const { recipe, preview, attributes, rarity, tier, level, blueprint, restrictions, gemSlots } = plan
+  if (!recipe || !preview || !attributes) return ''
   const label = method === 'fragments' ? 'Recompor manto'
     : method === 'signature' ? `Fabricar edição ${rarity} · ${recipe.credits} créditos`
       : method === 'regional' ? `Fabricar com materiais · ${recipe.credits} créditos` : `Fabricar por ${recipe.credits} créditos`
   const action = { standard: 'forge-craft', fragments: 'forge-reassemble', regional: 'forge-regional', signature: 'forge-signature' }[method]
-  const price = `${profile.gold}/${recipe.credits} créditos${profile.gold < recipe.credits ? ` · faltam ${recipe.credits - profile.gold}` : ''}`
-  const ingredient = ({ name, available, amount, missing, sources }: typeof plan.materials[number]) => `
-    <li><b>${name} ${available}/${amount}</b>${missing ? ` <span class="loss">· faltam ${missing}</span>` : ''}
-      <small>${sources.join(' · ')}</small>
-    </li>`
+  const score = forgePowerPreview(profile, preview, 'craft', power)
+  const slot = score.slot
+  const current = slot && profile.relicary.relics.find(({ key }) => key === profile.relicary.slots[slot])
+  const success = crafted?.item.id === id && crafted.method === method ? crafted : undefined
   return `<div class="forge-recipe">
-    <p>${rarityLabel(rarity)} · ${tier.label} · Nível ${level} · ${recipe.outputQuantity} peça${recipe.outputQuantity === 1 ? '' : 's'}</p>
-    <p><strong>Atributos previstos</strong> · ${attributeSummary(attributes)} · ${gemSlots} encaixes</p>
-    <p><strong>Origem da receita</strong> · ${recipe.origin}</p>
-    <p>Desbloqueio após a primeira missão · ${price} · Sucesso garantido</p>
-    ${blueprint ? `<p>Projeto reutilizável</p><ul>${ingredient(blueprint)}</ul>` : ''}
-    <ul aria-label="Materiais exigidos">${plan.materials.map(ingredient).join('')}</ul>
-    ${plan.materials.some(({ limited }) => limited) ? '<p>Custos limitados pelo rendimento das expedições.</p>' : ''}
-    ${restrictions.length ? `<p>${restrictions.join(' ')}</p>` : ''}
+    <div class="forge-odds"><p>${rarityLabel(rarity)} · ${tier.label} · Nível ${level} · ${gemSlots} encaixes${recipe.outputQuantity > 1 ? ` · ${recipe.outputQuantity} peças` : ''}</p><span class="forge-chance" data-forge-chance>100% de sucesso</span></div>
+    <div class="forge-recipe-body">
+      <div>
+        <p class="forge-slot">${slot ? `${gearSlots[slot]} · ` : ''}${current ? relicSpec(current.id).name : 'Slot vazio'}</p>
+        ${attributeComparison(current ? equipmentBonuses(current) : undefined, attributes, 'Atual', 'Forja')}
+        ${powerPreview(score)}
+      </div>
+      <div>
+        <p><b>Materiais exigidos</b></p>
+        <ul class="forge-materials" aria-label="Materiais exigidos">${recipe.credits ? materialRow({ name: 'Créditos', amount: recipe.credits, available: profile.gold }) : ''}
+          ${blueprint ? materialRow({ ...blueprint, name: `${blueprint.name} (reutilizável)` }) : ''}${plan.materials.map(materialRow).join('')}
+        </ul>
+        ${plan.materials.some(({ limited }) => limited) ? '<p>Custos limitados pelo rendimento das expedições.</p>' : ''}
+        <p>${recipe.origin}</p>
+        ${restrictions.length ? `<p class="forge-restriction">${restrictions.map(safe).join(' ')}</p>` : ''}
+      </div>
+    </div>
     <button class="small-button" data-action="${action}" data-value="${id}" ${restrictions.length ? 'disabled' : ''}>${label}</button>
+    ${success ? achievementView(success.item, 'craft', 'Fabricação concluída',
+      `${relicSpec(success.item.id).name}${success.quantity > 1 ? ` ×${success.quantity}` : ''} no Relicário`, method === 'signature') : ''}
   </div>`
 }
 
-export function forgeView(profile: Profile, id: number, crafted: string): string {
+export function forgeView(profile: Profile, id: number, power = combatPowerFor(profile), crafted?: CraftAchievement): string {
   const tier = equipmentTier(id) ?? equipmentTiers[0]!
   const models: RelicId[] = tier.id === 1 ? Object.keys(recruitsRelics) as (keyof typeof recruitsRelics)[] : [tier.weapon, tier.armor]
   models.push(...tierExtraPieces(tier.id).map(({ id }) => id))
   const source = tier.id === 1 ? 'Campanha e expedições iniciais' : `${zones[tierChallengeZone].name} · Desafio ${tier.label}`
   const image = (icon: string) => `<img class="relic-icon" src="${assetUrl(icon)}" alt="" width="48" height="48">`
   const signature = tier.id === balance.crafting.signature.tier ? relicSpec(tier.weapon) : undefined
-  return `<section class="panel detail-panel" aria-labelledby="tier-forge-title">
-    <h2 id="tier-forge-title">Ferreiro de Selamento</h2>
+  return `<section class="panel detail-panel forge-panel" aria-labelledby="tier-forge-title">
+    <header class="forge-heading">
+      <span class="forge-mark" aria-hidden="true">${image('material-ore.webp')}</span>
+      <div><h2 id="tier-forge-title">Ferreiro de Selamento</h2><p>${source} · Níveis ${tier.minLevel}–${tier.maxLevel}</p></div>
+    </header>
     <div class="detail-actions">
       <button class="small-button" data-action="smith-equipment">Melhorias, gemas e desmonte</button>
       <button class="small-button" data-action="material-catalog">Fundir materiais</button>
@@ -108,21 +183,19 @@ export function forgeView(profile: Profile, id: number, crafted: string): string
     </div>
     <div class="inventory-filters" aria-label="Famílias de equipamentos">${equipmentTiers.map((entry) =>
       `<button class="small-button" data-action="forge-family" data-value="${entry.id}" aria-pressed="${entry.id === tier.id}">${entry.label}</button>`).join('')}</div>
-    <p>${source} · Níveis ${tier.minLevel}–${tier.maxLevel}</p>
-    <p role="status">${safe(crafted)}</p>
     ${signature ? `<article class="chapter forge-signature">
       <h3 class="relic-heading">${image(signature.icon)}${signature.name} · Projeto especial</h3>
-      ${recipeView(profile, tier.weapon, 'signature')}
+      ${recipeView(profile, tier.weapon, 'signature', power, crafted)}
     </article>` : ''}
     <div class="chapter-grid">${models.map((model) => {
       const spec = relicSpec(model)
-      const regional = recipeView(profile, model, 'regional')
+      const regional = recipeView(profile, model, 'regional', power, crafted)
       return `<article class="chapter">
         <h3 class="relic-heading">${image(spec.icon)}${spec.name}</h3>
         <p>${relicSets[spec.setId]}</p>
-        ${recipeView(profile, model, 'standard')}
-        ${regional ? `<details class="loot-details"><summary>Receita com materiais do tier</summary>${regional}</details>` : ''}
-        ${model === 'ash-mantle' ? `<details class="loot-details"><summary>Receita de fragmentos</summary>${recipeView(profile, model, 'fragments')}</details>` : ''}
+        ${recipeView(profile, model, 'standard', power, crafted)}
+        ${regional ? `<details class="loot-details" data-forge-recipe="${model}-regional"><summary>Receita com materiais do tier</summary>${regional}</details>` : ''}
+        ${model === 'ash-mantle' ? `<details class="loot-details" data-forge-recipe="${model}-fragments"><summary>Receita de fragmentos</summary>${recipeView(profile, model, 'fragments', power, crafted)}</details>` : ''}
       </article>`
     }).join('')}</div>
   </section>`

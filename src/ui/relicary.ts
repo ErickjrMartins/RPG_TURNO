@@ -17,7 +17,7 @@ import { safe } from './html'
 import { equipmentSetsView, setMarkView } from './equipment-sets'
 import { rarityLabel } from './rarity'
 import { materialInfo, materialWorkshop, type MaterialWorkshopState } from './materials'
-import { attributeSummary, dismantleYield, forgeView, gearAmount, gearStatNames, smithDismantle, smithMigration, smithUpgrades, strengtheningView, type RelicSmithViewState } from './smithing'
+import { attributeSummary, dismantleYield, forgeView, gearAmount, gearStatNames, smithDismantle, smithMigration, smithUpgrades, strengtheningView, type CraftAchievement, type RelicSmithViewState } from './smithing'
 
 export const filters = ['Tudo', 'Relíquias', 'Selos & Núcleos', 'Materiais', 'Consumíveis / Baús'] as const
 export type RelicFilter = typeof filters[number]
@@ -196,7 +196,7 @@ function systems(profile: Profile): string {
   </section>`
 }
 
-export function relicaryView(profile: Profile, state: { chosen: string; filter: RelicFilter; bulk: boolean; family: number; crafted: string; workshop?: MaterialWorkshopState; smith?: RelicSmithViewState }, error: string, fromSky = false): string {
+export function relicaryView(profile: Profile, state: { chosen: string; filter: RelicFilter; bulk: boolean; family: number; crafted?: CraftAchievement; workshop?: MaterialWorkshopState; smith?: RelicSmithViewState }, error: string, fromSky = false): string {
   const { relicary, hero } = profile
   const wearer = heroGearWearer(hero)
   const attr = attributesFor(profile)
@@ -262,7 +262,7 @@ export function relicaryView(profile: Profile, state: { chosen: string; filter: 
       </section>
     </div>
     <div data-relic-detail>${selectedDetail(profile, entry, stockItem, state.smith ?? {})}</div>
-    ${forgeView(profile, state.family, state.crafted)}
+    ${forgeView(profile, state.family, strength, state.crafted)}
     ${materialWorkshop(profile, state.workshop ?? { tier: 1, selected: '', message: '' })}
     <div class="base-tools">${systems(profile)}</div>
   </section>`

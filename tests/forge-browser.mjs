@@ -1,0 +1,133 @@
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright'
+import { createServer } from 'vite'
+
+const url = process.env.AURORA_URL ?? 'http://localhost:4173/'
+const browser = await chromium.launch({ executablePath: process.env.AURORA_CHROMIUM_PATH })
+const vite = await createServer({ appType: 'custom', server: { middlewareMode: true, hmr: false, watch: null } })
+
+async function fixture() {
+  const { equip, newProfile } = await vite.ssrLoadModule('/src/domain/profile.ts')
+  const { xpAtLevel } = await vite.ssrLoadModule('/src/domain/experience.ts')
+  const { createRelic, addStock } = await vite.ssrLoadModule('/src/domain/relicary.ts')
+  const { craftingDetails } = await vite.ssrLoadModule('/src/domain/crafting.ts')
+  const { equipmentTier } = await vite.ssrLoadModule('/src/content/equipment-tiers.ts')
+  const blade = equipmentTier(4).weapon
+  const profile = newProfile('Iara da Forja', 'warrior', 'feminine')
+  profile.hero.xp = xpAtLevel(30) + 25
+  profile.completed = ['ruins', 'gate']
+  profile.gold = 350
+  profile.relicary.relics.push({ ...createRelic('veil-edge', 'test-blade', 'craft'), refine: 3, strengtheningStart: 0 })
+  for (const [id, method] of [[blade, 'signature'], ['ash-mantle', 'regional']]) {
+    const { materials, blueprint } = craftingDetails(profile, id, method)
+    profile.relicary = addStock(profile.relicary, Object.fromEntries([...materials, ...(blueprint ? [blueprint] : [])].map(({ id, amount }) => [id, amount])))
+  }
+  profile.relicary = addStock(profile.relicary, { ash: 30, ichor: 6 })
+  return { profile: equip(profile, 'test-blade'), blade }
+}
+
+async function openForge(page, profile) {
+  page.setDefaultTimeout(12_000)
+  await page.goto(url)
+  await page.getByRole('button', { name: 'Novo jogo' }).waitFor()
+  await page.evaluate((save) => new Promise((resolve, reject) => {
+    const request = indexedDB.open('reinos-da-aurora', 1)
+    request.onerror = () => reject(request.error)
+    request.onsuccess = () => {
+      const db = request.result
+      const transaction = db.transaction('profiles', 'readwrite')
+      transaction.objectStore('profiles').put(save, 'campaign')
+      transaction.oncomplete = () => { db.close(); resolve() }
+      transaction.onabort = () => { db.close(); reject(transaction.error) }
+    }
+  }), profile)
+  await page.reload()
+  await page.getByRole('button', { name: 'Continuar' }).click()
+  await page.getByRole('button', { name: 'Abrir Relicário' }).click()
+  assert.equal(await page.locator('[data-level]').textContent(), '30')
+  assert.match(await page.locator('[data-gauge="xp"]').getAttribute('aria-valuetext'), /^25 \/ /)
+}
+
+const score = (page) => page.locator('.player-hud [data-power]').getAttribute('data-power')
+const status = (page, text) => page.locator('[data-forge-status]').filter({ hasText: text }).waitFor({ state: 'attached' })
+const waiting = (locator) => locator.waitFor({ state: 'visible' })
+
+try {
+  const { profile, blade } = await fixture()
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'no-preference' })
+  await openForge(page, profile)
+  const strengthening = page.locator('.strengthening-panel')
+  await page.locator('.relic-cell[data-value="test-blade"]').click()
+  const initial = await score(page)
+  const expected = await strengthening.locator('[data-power-after]').getAttribute('data-power-after')
+  assert.equal(await strengthening.locator('[data-power-before]').getAttribute('data-power-before'), initial)
+  assert.match(await strengthening.locator('[data-forge-chance]').textContent(), /95%/)
+  await page.evaluate(() => {
+    const original = crypto.getRandomValues.bind(crypto)
+    let attempt = 0
+    crypto.getRandomValues = (buffer) => {
+      if (!(buffer instanceof Uint32Array) || buffer.length !== 1) return original(buffer)
+      buffer[0] = attempt++ === 0 ? 0xffffffff : 0
+      return buffer
+    }
+  })
+  await strengthening.locator('[data-action="relic-refine"]').click()
+  await waiting(strengthening.getByText(/A tentativa falhou/))
+  assert.equal(await score(page), initial)
+  assert.equal(await strengthening.locator('[data-forge-achievement]').count(), 0)
+  assert.match(await strengthening.locator('[data-forge-chance]').textContent(), /100%/)
+  await strengthening.locator('[data-action="relic-refine"]').click()
+  await status(page, 'Fortalecimento concluído.')
+  await waiting(strengthening.locator('.forge-celebrate[data-forge-achievement="strengthen"]'))
+  assert.equal(await score(page), expected)
+
+  await page.locator('[data-action="forge-family"][data-value="4"]').click()
+  const signature = page.locator('.forge-signature')
+  const legendaryPower = await signature.locator('[data-power-after]').getAttribute('data-power-after')
+  await signature.locator('[data-action="forge-signature"]').click()
+  await status(page, 'Fabricação concluída.')
+  const result = signature.locator('.forge-celebrate[data-intensity="3"]')
+  await waiting(result)
+  assert.equal(await result.evaluate((el) => getComputedStyle(el).animationName), 'forge-ignite')
+  assert.equal(await score(page), expected, 'A peça fabricada só muda o poder ao equipar')
+  if (process.env.AURORA_SCREENSHOTS) await signature.screenshot({ path: 'work/forge-legendary.png', animations: 'disabled' })
+  await page.locator(`.relic-cell[data-value^="forge-${blade}-"]`).click()
+  await page.locator('[data-action="equip-slot"][data-value="weapon"]').click()
+  await page.locator(`.player-hud [data-power="${legendaryPower}"]`).waitFor()
+  await page.close()
+
+  const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' })
+  await openForge(mobile, profile)
+  const regional = mobile.locator('details[data-forge-recipe="ash-mantle-regional"]')
+  await regional.locator('summary').tap()
+  assert.match(await regional.locator('[data-forge-chance]').textContent(), /100%/)
+  const oldLife = Number(await mobile.locator('[data-gauge="life"]').getAttribute('aria-valuemax'))
+  const mantlePower = await regional.locator('[data-power-after]').getAttribute('data-power-after')
+  await regional.locator('[data-action="forge-regional"]').tap()
+  const mantle = regional.locator('.forge-celebrate[data-intensity="0"]')
+  await waiting(mantle)
+  assert.equal(await mantle.evaluate((el) => getComputedStyle(el).animationName), 'none')
+  assert(await regional.evaluate((el) => el.open))
+  assert(await mobile.locator('.forge-panel').evaluate((el) => el.scrollWidth <= el.clientWidth), 'A Forja cabe em 390 px')
+  if (process.env.AURORA_SCREENSHOTS) await regional.screenshot({ path: 'work/forge-mobile.png' })
+  await mobile.setViewportSize({ width: 320, height: 750 })
+  const overflow = await mobile.locator('.forge-panel').evaluate((el) => {
+    const { right } = el.getBoundingClientRect()
+    return Array.from(el.querySelectorAll('button, table, details, .chapter')).filter((node) => node.getBoundingClientRect().right > right + 1)
+      .map((node) => `${node.tagName} ${node.textContent.trim().slice(0, 45)}`)
+  })
+  assert.deepEqual(overflow, [], 'A Forja cabe em 320 px')
+  await mobile.setViewportSize({ width: 390, height: 844 })
+  await mobile.locator('.relic-cell[data-value^="forge-ash-mantle-"]').tap()
+  await mobile.locator('[data-action="equip-slot"][data-value="mantle"]').tap()
+  await mobile.locator(`.player-hud [data-power="${mantlePower}"]`).waitFor()
+  assert(Number(await mobile.locator('[data-gauge="life"]').getAttribute('aria-valuemax')) > oldLife)
+  await mobile.reload()
+  await mobile.getByRole('button', { name: 'Continuar' }).tap()
+  await mobile.locator(`.player-hud [data-power="${mantlePower}"]`).waitFor()
+
+  console.log('Forja: falha, proteção, sucesso, raridade, comparação, HUD e persistência verificados em desktop e em 390 px.')
+} finally {
+  await browser.close()
+  await vite.close()
+}

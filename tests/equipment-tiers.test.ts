@@ -118,8 +118,8 @@ it('mantém o investimento de refino ao avançar entre famílias', () => {
 it('apresenta os desafios bloqueados e o material da família selecionada na Forja', () => {
   expect(missionsView(ready(9), false, 2, '')).toContain('data-action="tier-expedition" data-value="2" disabled>Requer nível 10')
   expect(missionsView(ready(10), false, 2, '')).toContain('data-action="tier-expedition" data-value="2" >Iniciar desafio')
-  const forge = relicaryView(ready(10), { chosen: '', filter: 'Tudo', bulk: false, family: 2, crafted: '' }, '')
+  const forge = relicaryView(ready(10), { chosen: '', filter: 'Tudo', bulk: false, family: 2 }, '')
   expect(forge).toContain('Lâmina · Guardião')
   expect(forge).toContain('Manto · Guardião')
-  expect(forge).toContain('Resíduo · Guardião 0/9')
+  expect(forge).toContain('Resíduo · Guardião</b><span class="loss">0 / 9')
 })

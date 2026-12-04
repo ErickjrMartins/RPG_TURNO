@@ -36,6 +36,8 @@ O Poder Total e o Índice de Calamidade do Relicário mostram a mesma pontuaçã
 
 Equipamento, níveis, talentos, maestrias, glifos, indumentárias e passivas alimentam o cálculo. Habilidades preparadas e passivas são avaliadas pelos ganhos efetivos sobre a versão básica em uma referência curta de combate. O HUD mostra separadamente um valor temporário para escudos ativos, regeneração, Bastião e penalidades. A resolução de dano continua usando as regras de combate e os atributos da ficha.
 
+O HUD mantém nome, Vida, XP, nível e Poder Total no canto superior esquerdo. Mudanças de poder realçam a placa e níveis conquistados destacam o medalhão. A Vida acompanha o personagem em combate. A experiência e o poder da ficha refletem as alterações confirmadas no perfil.
+
 ### Combate em formação
 
 - Cada equipe tem até seis posições em duas fileiras de três. O herói ocupa uma posição e pode levar até duas tropas aliadas no início.
@@ -173,6 +175,8 @@ Na Oficina, uma pilha pode ser refinada para a família do próximo tier quando 
 O Ferreiro fica no Relicário. Cada receita exibe peça, nível, tier, raridade, origem, desbloqueio, custo em créditos, saldo e falta por ingrediente. A prévia usa os mesmos atributos e encaixes da peça fabricada. A fabricação é garantida com os requisitos atendidos. O projeto reutilizável da Lâmina Abissal lendária vem da vitória no desafio T4 da Torre das Cinzas. A receita usa 14 Minérios Abissais, 6 Essências Mágicas, 6 Fragmentos de Alma, 3 Núcleos de Monstro, 3 Núcleos de Chefe e 100 Créditos.
 
 O fortalecimento chega a +15. Até +3, o sucesso é garantido. A chance inicial cai do +4 (95%) ao +15 (25%). Cada falha custa os recursos da tentativa e acrescenta 10 pontos percentuais à próxima chance na mesma peça. Após cinco falhas consecutivas, o próximo fortalecimento é garantido. O Ferreiro mostra os atributos antes e após o próximo sucesso, o preço, a chance atual e o custo médio de cada nível. A tentativa gasta `2 + nível atual de fortalecimento` em Créditos e a mesma quantidade em Cinzas, mais 1 Icor ou Pedra de Fortalecimento.
+
+A Forja compara os atributos da peça produzida com os da peça equipada no encaixe indicado. A prévia calcula o Poder Total da ficha com a troca simulada, incluindo conjuntos e limites. O fortalecimento de uma peça equipada projeta o poder após o sucesso. Para uma peça guardada, o painel indica o poder ao equipá-la já fortalecida. Após a confirmação do save, a Forja apresenta o resultado com a cor da raridade. Faíscas e o brilho do selo ganham intensidade em peças raras e marcos como +5, +10, +15 e projetos especiais. A preferência de movimento reduzido mantém o resultado em estado estático.
 
 A evolução chega ao grau 3. O refino escolhe um atributo de base e soma 12% antes das gemas, com aumento mínimo de um ponto. Um encantamento ativo por peça é permitido a partir do grau 2. A ascensão eleva a raridade em uma categoria uma vez por peça, a partir de Raro, grau 3 e fortalecimento +5. Encaixar, remover e recuperar gemas usam os Pregos de Selamento. O desmonte individual exige confirmação e devolve as gemas. A fundição usa as receitas da Oficina.
 

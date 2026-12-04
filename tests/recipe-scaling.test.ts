@@ -50,7 +50,7 @@ it('cobra a mesma quantidade exibida e recalcula a falta antes de gravar', () =>
   const quote = craftingDetails(hero, tier.weapon)
   expect(quote.recipe?.materials[tier.materialId]).toBe(10)
   expect(quote.materials.find(({ id }) => id === tier.materialId)).toMatchObject({ amount: 10, available: 0, missing: 10 })
-  expect(forgeView(hero, 10, '')).toContain('Custos limitados pelo rendimento das expedições.')
+  expect(forgeView(hero, 10)).toContain('Custos limitados pelo rendimento das expedições.')
   const stock = Object.fromEntries(quote.materials.map(({ id, amount }) => [id, amount]))
   const short = { ...hero, relicary: { ...hero.relicary, stock: { ...stock, [tier.materialId]: 9 } } }
   expect(() => craftRelic(short, tier.weapon)).toThrow('Materiais insuficientes.')

@@ -668,11 +668,6 @@ img { max-width: 100%; }
 .loot-details li { margin-block: 4px; overflow-wrap: anywhere; }
 .loot-details li small { display: block; color: var(--muted); }
 .loot-details .loot-details { padding-inline-start: 10px; border-inline-start: 1px solid var(--line); }
-.forge-recipe { min-width: 0; }
-.forge-recipe ul { margin-block: 8px; padding-inline-start: 18px; font-size: .875rem; color: var(--muted); }
-.forge-recipe li + li { margin-block-start: 4px; }
-.forge-recipe li small { display: block; overflow-wrap: anywhere; }
-.forge-signature { margin-block: 10px; border-color: var(--gold); }
 .forge-option { padding: 5px 0 9px; border-bottom: 1px solid var(--line); }
 .material-workshop-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
 .material-workshop-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; align-content: start; }
