@@ -1,6 +1,7 @@
 import { strengthenRelic } from '../src/domain/strengthening'
 import { expect, it } from 'vitest'
 import { balance } from '../src/content/balance'
+import { combatPowerFor } from '../src/domain/combat-power'
 import { equipmentTier, tierChallengeZone } from '../src/content/equipment-tiers'
 import { materialOrigins } from '../src/content/material-sources'
 import { equipmentBonuses, gemSlotsFor, rarityFor } from '../src/domain/equipment-scaling'
@@ -11,6 +12,8 @@ import { decodeProfile, equip, newProfile, settleAttempt, startAttempt, type Pro
 import { addRelic, addStock, dismantleRelic, dismantleRewards, findRelic, gradeRelic, lockRelic, removePin, setPin } from '../src/domain/relicary'
 import { smithingDetails, smithRelic } from '../src/domain/smithing'
 import { forgeView } from '../src/ui/smithing'
+import { forgePowerPreview } from '../src/ui/forge-preview'
+import { strengtheningDetails } from '../src/domain/strengthening'
 
 const signature = balance.crafting.signature
 const blade = equipmentTier(signature.tier)!.weapon
@@ -33,8 +36,8 @@ it('mostra requisitos, faltas, locais, origem e atributos mesmo com a receita in
     sources: expect.arrayContaining(['Desafio T4 da Torre das Cinzas', 'Fundição de Obsidiana na Oficina']) }))
   expect(materialOrigins('glyph-void')).toContain('Túnel do Silêncio')
   expect(materialOrigins('tier-4-residue')).toContain('Desafio T4 da Torre das Cinzas')
-  const view = forgeView(profile, 4, '')
-  for (const label of ['Atributos previstos', 'Origem da receita', 'Projeto reutilizável', 'Minério Abissal 0/14', 'faltam 14', 'Sucesso garantido']) {
+  const view = forgeView(profile, 4)
+  for (const label of ['Comparação de atributos', 'Projeto obtido ao vencer', 'Projeto da Lâmina Abissal (reutilizável)', 'Minério Abissal</b><span class="loss">0 / 14', 'Faltam 14', '100% de sucesso', 'Prévia de poder · Requer nível 30.']) {
     expect(view).toContain(label)
   }
 })
@@ -64,6 +67,9 @@ it('fabrica a edição lendária com atributos idênticos à previsão e preserv
   const item = made.relicary.relics[0]!
   expect(rarityFor(item)).toBe('Lendário')
   expect(equipmentBonuses(item)).toEqual(before.attributes)
+  expect(forgePowerPreview(supplied, before.preview!, 'craft')).toMatchObject({
+    before: combatPowerFor(supplied), after: combatPowerFor(equip(made, item.key)), slot: 'weapon',
+  })
   expect(gemSlotsFor(item)).toBe(before.gemSlots)
   expect(made.gold).toBe(supplied.gold - 100)
   expect(made.relicary.stock).toEqual({ [signature.blueprint]: 1 })
@@ -109,6 +115,24 @@ it('fortalece, evolui, refina atributo e encanta respeitando a previsão e os re
   const enchanted = smithRelic(polished, item.key, action)
   expect(equipmentBonuses(enchanted.relicary.relics[0]!)).toEqual(smithingDetails(polished, polished.relicary.relics[0]!, action).attributes)
   expect(decodeProfile(JSON.parse(JSON.stringify(enchanted)))?.relicary.relics[0]).toMatchObject({ refinedAttribute: 'power', enchantment: 'damageReduction' })
+})
+
+it('projeta o poder com a peça fortalecida, equipada ou guardada, sem alterar o perfil', () => {
+  const profile = ready()
+  const relicary = addStock(addRelic(profile.relicary, 'veil-edge', 'blade', 'watch'), { ash: 2, ichor: 1 })
+  const stored = { ...profile, relicary }
+  const item = findRelic(relicary, 'blade')
+  const plan = strengtheningDetails(stored, item)!
+  const strengthened = strengthenRelic(stored, item.key, () => 0).profile
+  expect(forgePowerPreview(stored, plan.next, 'strengthen')).toMatchObject({
+    before: combatPowerFor(stored), after: combatPowerFor(equip(strengthened, item.key)), slot: 'weapon',
+  })
+  const equipped = equip(stored, item.key)
+  expect(forgePowerPreview(equipped, strengtheningDetails(equipped, findRelic(equipped.relicary, 'blade'))!.next, 'strengthen')).toMatchObject({
+    before: combatPowerFor(equipped), after: combatPowerFor(strengthenRelic(equipped, item.key, () => 0).profile),
+  })
+  expect(findRelic(stored.relicary, 'blade').refine).toBe(0)
+  expect(stored.relicary.slots.weapon).toBeUndefined()
 })
 
 it('ascende uma única vez sem trocar a peça, os encaixes ou o vínculo', () => {

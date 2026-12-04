@@ -26,8 +26,10 @@ export class PlayerHud {
   private readonly temporaryPower: HTMLElement
   private readonly life: HTMLElement
   private readonly xp: HTMLElement
+  private readonly levelNotice: HTMLElement
+  private previous?: { level: number; power: number }
 
-  constructor(private readonly host: HTMLElement) {
+  constructor(private readonly host: HTMLElement, private readonly reducedMotion: MediaQueryList) {
     host.innerHTML = `<section class="player-hud" aria-label="Ficha do personagem">
       <div class="player-medallion">
         <div class="player-portrait"><img data-portrait alt=""></div>
@@ -42,6 +44,7 @@ export class PlayerHud {
       <dl class="player-power"><dt title="Poder permanente da ficha">Poder total</dt><dd data-power></dd>
         <dt class="visually-hidden" data-temporary-label hidden>Poder temporário em combate</dt><dd class="player-power-temporary" data-temporary-power hidden></dd>
       </dl>
+      <p class="visually-hidden" role="status" data-level-notice></p>
     </section>`
     this.frame = host.querySelector('.player-hud')!
     this.portrait = host.querySelector('[data-portrait]')!
@@ -52,11 +55,16 @@ export class PlayerHud {
     this.temporaryPower = host.querySelector('[data-temporary-power]')!
     this.life = host.querySelector('[data-gauge="life"]')!
     this.xp = host.querySelector('[data-gauge="xp"]')!
+    this.levelNotice = host.querySelector('[data-level-notice]')!
   }
 
   paint(profile: Profile | null, battle?: Battle): void {
     this.host.hidden = !profile
-    if (!profile) return
+    if (!profile) {
+      this.previous = undefined
+      this.levelNotice.textContent = ''
+      return
+    }
     const { name, classId, presentation, xp } = profile.hero
     const portrait = heroArt(classId, presentation)
     if (this.portrait.getAttribute('src') !== portrait) {
@@ -82,11 +90,28 @@ export class PlayerHud {
     this.paintGauge(this.life, hp, maxHp)
     if (experience.atMax) this.paintGauge(this.xp, 1, 1, false, 'Nível máximo')
     else this.paintGauge(this.xp, experience.current, experience.required, true)
+    const previous = this.previous
+    this.previous = { level: experience.level, power }
+    if (!previous) return
+    if (experience.level > previous.level) {
+      this.levelNotice.textContent = `Você alcançou o nível ${number.format(experience.level)}.`
+      this.pulse(this.level.parentElement!, '#ffcf81')
+    }
+    if (power !== previous.power) this.pulse(this.power, power > previous.power ? '#ffd18c' : '#f0a5b4')
+  }
+
+  private pulse(element: HTMLElement, color: string): void {
+    if (this.reducedMotion.matches) return
+    element.getAnimations().forEach((animation) => animation.cancel())
+    element.animate([{ color, transform: 'scale(1.12)', filter: 'brightness(1.5)' }, { transform: 'none', filter: 'none' }],
+      { duration: 650, easing: 'ease-out' })
   }
 
   private paintGauge(gauge: HTMLElement, value: number, maximum: number, withPercent = false, label?: string): void {
     const fraction = Math.min(1, Math.max(0, value / maximum))
     const text = label ?? `${number.format(value)} / ${number.format(maximum)}${withPercent ? ` (${percentage.format(fraction)})` : ''}`
+    if (gauge.getAttribute('aria-valuenow') === String(value) && gauge.getAttribute('aria-valuemax') === String(maximum)
+      && gauge.getAttribute('aria-valuetext') === text) return
     gauge.style.setProperty('--fill-ratio', String(fraction))
     gauge.setAttribute('aria-valuemin', '0')
     gauge.setAttribute('aria-valuemax', String(maximum))

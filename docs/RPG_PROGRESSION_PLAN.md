@@ -217,3 +217,9 @@ A consolidação inicial manteve a curva linear de **100 XP por nível** do save
 - Os testes estatísticos conferem as raridades condicionais e a proteção contra azar em três cenários de loot, além da probabilidade e do custo médio de todos os graus de fortalecimento. A matriz cobre XP, classes, poder, limites de atributos, fabricação, cotas e conversão sem arbitragem. [Estatística](../tests/balance-statistics.test.ts) · [Matriz](../tests/balance-matrix.test.ts)
 - `npm run --silent simulate:balance` reproduz a auditoria com semente fixa. O relatório compara 54 jornadas entre três rotinas e três classes, o custo médio de obter materiais, a demora de uma encomenda específica e a disponibilidade de Créditos. A versão jogável usa a mesma revisão de balanceamento. [Relatório](RPG_BALANCE_SIMULATIONS.md)
 - Os pontos prioritários para uma futura calibragem são o ritmo de épicos e lendários nas dificuldades altas, a diferença entre classes na progressão casual e o rendimento das vitórias quando a Tesouraria satura. As durações derivam de cenários simulados e podem ser verificadas em sessões reais.
+
+## Etapa 22 — Integração visual
+
+- A Forja compara os atributos da peça fabricada com o encaixe atual e calcula o Poder Total com as regras da ficha. O fortalecimento usa os mesmos atributos e chances da tentativa. Os custos exibem saldo, exigência e falta por insumo. [Forja](../src/ui/smithing.ts) · [Prévia](../src/ui/forge-preview.ts)
+- A confirmação de fabricação ou fortalecimento exibe o resultado na mesma área. A cor acompanha a raridade, com efeitos mais intensos para projetos especiais e marcos de fortalecimento. O HUD responde ao perfil salvo e ao estado da batalha. [Efeitos](../src/ui/forge.css) · [HUD](../src/ui/player-hud.ts)
+- O teste de interface cobre falha, proteção, fabricação, comparação, persistência e preferência de movimento reduzido em 390 px e desktop. [Teste no navegador](../tests/forge-browser.mjs)
