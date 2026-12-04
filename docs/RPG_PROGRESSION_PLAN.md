@@ -1,8 +1,8 @@
 # Plano de progressão e balanceamento — Reinos da Aurora
 
-**Status** · Linha de base medida, curva progressiva e escalamento ativos, e raridades implementadas para revisão.
+**Situação da versão 0.27.0** · Diagnóstico vigente, fórmulas e nova ordem de execução na [auditoria da arquitetura](RPG_ARCHITECTURE_AUDIT.md).
 
-**Base analisada** · Mecânicas da `main` em `feb7516` e o cálculo exibido no HUD da prévia 0.7.0, em `a32bec8`.
+**Linha de base histórica** · As primeiras seções, incluindo o diagnóstico e as fórmulas originais, descrevem as mecânicas de `feb7516` e o cálculo no HUD da prévia 0.7.0, em `a32bec8`. As etapas de implementação registram a evolução posterior.
 
 A estrutura proposta é **expedição → saque → escolha de equipamento ou melhoria → próxima expedição**. A inspiração em Wartune está na conexão entre progressão, equipamento, fabricação e leitura de força. A identidade de Alvor vem do Relicário, das maldições, das Juras Profanas e das decisões de formação.
 

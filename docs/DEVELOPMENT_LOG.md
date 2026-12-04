@@ -1,5 +1,10 @@
 # Registro de desenvolvimento
 
+## Auditoria da arquitetura · Fase 1
+
+- Auditoria na base 0.27.0 com o PR #50 mesclado. O diagnóstico documenta as fórmulas, os contratos de persistência e os conflitos de revisão, capacidade, ritmo e hospedagem. O plano propõe nove fases com critérios de conclusão. [Relatório e plano](RPG_ARCHITECTURE_AUDIT.md)
+- Passaram 191 testes, lint, build para Sites e as suítes Chromium de campanha, Forja, Studio e mundo. A rotina estatística reproduziu as tabelas da Etapa 21. Aprovação pendente para o contrato de revisão da Fase 2. A entrega desta fase é documental.
+
 ## Integração visual · 0.27.0
 
 - Base no PR #49 mesclado. O Ferreiro ganhou comparação de atributos, prévia de poder da ficha, chance efetiva e materiais com saldo, falta e fontes. A prévia inclui a troca de peça e seus efeitos sobre conjuntos e limites. [Forja](../src/ui/smithing.ts) · [Cálculo da prévia](../src/ui/forge-preview.ts)
