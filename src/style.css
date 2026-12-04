@@ -735,11 +735,6 @@ img { max-width: 100%; }
 .enemies .health > i { background: linear-gradient(#eea175, #ad4e45); }
 .health > em { position: absolute; left: var(--hp); width: var(--shield); top: 0; height: 100%; background: linear-gradient(#a4ddff, #537fbb); }
 .health:has(em) { outline: 1px solid #aed7f4b0; }
-.hero-vitals { display: grid; grid-template-columns: 45px 1fr; align-items: center; gap: 9px; padding: 4px 10px 4px 4px; margin-bottom: 11px; background: #1b252c; border: 1px solid var(--line); border-radius: 4px; }
-.hero-vitals img { width: 45px; height: 43px; object-fit: cover; object-position: 50% 15%; border: 1px solid var(--line); background: #352b3b; }
-.vital-stats { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; margin-bottom: 4px; }
-.vital-stats strong { color: #f1d3a4; }
-.hero-vitals .health { height: 11px; }
 @media (max-width: 680px) {
   .unit-label { padding: 2px 4px; gap: 2px; transform: translate(-50%, calc((var(--lane) - 1) * 7px)); }
   .unit-label .health { height: 6px; }
