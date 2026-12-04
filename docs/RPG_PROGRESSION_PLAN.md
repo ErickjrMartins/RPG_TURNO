@@ -78,7 +78,7 @@ A configuração ativa é uma cópia validada e imutável de `balanceDefaults`. 
 | LootTableSystem | Receber encontro, tentativa e assento. Retornar espólio determinístico para a liquidação. | `expeditionSpoils` de `domain/campaign`. |
 | CraftingSystem | Futuramente, validar receita e saldo e retornar custo e produto para gravação conjunta. | Campo `crafting.recipes`, com estoque e Relicário como dependências. |
 | EnhancementSystem | Calcular custos e promover refino, grau e encaixes por meio das operações existentes. | `refinementCost`, `refineRelic`, `gradeRelic` e encaixes de `domain/relicary`. |
-| MaterialSystem | Reconhecer IDs, validar quantidades e compor saldo e pilhas. | `content/materials`, `addStock` e `stockPiles`. |
+| MaterialSystem | Reconhecer IDs, validar quantidades e consultar o saldo de suprimentos. | `content/materials`, `addStock` e `stockContents`. |
 | CombatPowerCalculator | Futuramente, derivar Poder Total da ficha com pesos aprovados. Recebe atributos permanentes. | `combatPower` preserva os pesos legados do Índice de Calamidade. |
 | EnemyScaling | Fornecer parâmetros de dificuldade ao combate. Os escalamentos futuros recebem encontro e atributos base. | `enemies`, catálogos atuais e fator de dano inimigo no Desafio. |
 | DungeonRewardSystem | Combinar recompensa nominal e espólio e registrar uma concessão por tentativa. | `settleAttempt`, `rewardExpedition` e `dungeonRewards`. |
@@ -229,3 +229,9 @@ A consolidação inicial manteve a curva linear de **100 XP por nível** do save
 - A API, o navegador e o simulador usam as mesmas funções do domínio. A API resolve a revisão com o leitor do Studio, antes de iniciar o cálculo. Cada operação síncrona usa uma configuração validada e restaura o contexto anterior ao sair. O catálogo de materiais, os limiares de XP e o rendimento de receitas são derivados da revisão selecionada. [Leitor de revisões](../src/server/balance-revisions.ts) · [Runtime](../src/content/balance/runtime.ts)
 - O navegador usa cache por esquema e mantém as batalhas pendentes na configuração gravada. No servidor, o identificador gravado na batalha recupera a revisão compatível do histórico. Ao voltar à base sob uma curva nova, o XP é convertido pelo nível e pela fração da faixa. Controle de revisão da campanha e recibos de recompensa continuam valendo. [API](../src/server/progression-api.ts) · [Save](../src/persistence/save.ts)
 - Os valores da build continuam na revisão 18.0.0 e as duas campanhas têm persistência própria. Mudanças de esquema e sincronização de inventário exigem projetos de compatibilidade. A Fase 3 propõe resolver a capacidade da Bolsa e da reserva, mantendo as instâncias de equipamento. [Auditoria](RPG_ARCHITECTURE_AUDIT.md#ordem-de-execução-proposta)
+
+## Fase 3 — Capacidade da Bolsa e reserva
+
+- A capacidade conta relíquias, inclusive as equipadas, com a mesma consulta na Bolsa, Forja e encomendas. Os suprimentos exibem o total disponível por tipo. A aba Reserva dá acesso às peças excedentes, com consulta de atributos, venda e desmonte pelas regras existentes. [Domínio](../src/domain/relicary.ts) · [Interface](../src/ui/relicary.ts)
+- Organizar preserva a fila da reserva. A liberação de espaço promove as peças mais antigas, aproveitando a ordem já persistida no save. IDs, encaixes, coeficientes e formatos de save continuam compatíveis. Os campos antigos de exibição de pilhas permanecem aceitos no esquema de balanceamento. [Testes do Relicário](../tests/relicary.test.ts)
+- Os sistemas existentes seguem para calibragem se as medições apontarem necessidade. A próxima avaliação de ritmo deve cruzar recompensas, custos da Forja e limites da Tesouraria. [Roteiro reavaliado](RPG_ARCHITECTURE_AUDIT.md#reavaliação-do-roteiro-na-0290)

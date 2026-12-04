@@ -604,6 +604,8 @@ img { max-width: 100%; }
 .detail-actions label, .detail-actions small { color: var(--muted); font-size: 12px; }
 .detail-actions select { min-height: 44px; color: #f3e9d6; background: #182229; border: 1px solid var(--line); padding: 5px; }
 .inventory-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+.inventory-section + .inventory-section { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 9px; }
+.inventory-section h3 { color: var(--gold-light); font-size: 15px; }
 .inventory-cell { min-width: 0; min-height: 62px; background: #1c272e; border: 1px solid var(--line); border-radius: 3px; padding: 4px; display: grid; gap: 2px; place-items: center; overflow-wrap: anywhere; line-height: 1.15; }
 .relic-icon { display: block; width: 48px; max-width: 100%; height: auto; object-fit: contain; }
 .relic-heading, .relic-slot-item { display: flex; align-items: center; gap: 6px; }
@@ -613,8 +615,7 @@ img { max-width: 100%; }
 .inventory-cell small { font-size: 10px; color: var(--muted); }
 .inventory-cell em { color: #cfe697; font-style: normal; }
 .rarity-label { color: var(--rarity-color); font-weight: 750; }
-.inventory-cell.empty { border-color: #ab956031; background: #1c272e54; }
-.inventory-cell[aria-pressed="true"], .inventory-cell:hover:not(.empty) { border-color: var(--gold); background: #393329; }
+.inventory-cell[aria-pressed="true"], .inventory-cell:hover { border-color: var(--gold); background: #393329; }
 .relic-cell { touch-action: manipulation; }
 .inventory-preview {
   position: fixed;

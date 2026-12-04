@@ -8,7 +8,7 @@ import type { Rarity } from '../content/rarities'
 import { equipmentBonuses, equipmentEdition, equipmentRecipe, gemSlotsFor } from './equipment-scaling'
 import { levelFor } from './experience'
 import type { Profile } from './profile'
-import { addStock, createRelic } from './relicary'
+import { addStock, createRelic, relicSpace } from './relicary'
 import { ingredientCost } from './recipe-scaling'
 
 export type CraftMethod = 'standard' | 'fragments' | 'regional' | 'signature'
@@ -74,7 +74,7 @@ export function craftingDetails(profile: Profile, id: RelicId, method: CraftMeth
     if (profile.pending || !profile.completed.includes('ruins')) restrictions.push('A Forja abre na base após a primeira missão.')
     if (levelFor(profile.hero.xp) < level) restrictions.push(`Requer nível ${level}.`)
     if (blueprint?.missing) restrictions.push(`Desbloqueio necessário · ${blueprint.name}.`)
-    if (profile.relicary.relics.length + recipe.outputQuantity > profile.relicary.capacity) restrictions.push('Libere espaço para a peça.')
+    if (relicSpace(profile.relicary).free < recipe.outputQuantity) restrictions.push('Libere espaço para a peça.')
     if (profile.gold < recipe.credits) restrictions.push('Créditos insuficientes.')
     if (materials.some(({ missing }) => missing)) restrictions.push('Materiais insuficientes.')
   }

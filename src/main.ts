@@ -35,7 +35,7 @@ import { isAppearance, wearAppearance } from './domain/wardrobe'
 import { harvestFarm, improveBuilding, isBuildingId, updateCity } from './domain/city'
 import { equip, expandRelicary, hire, levelFor, isTroop, moveRecruit, newProfile, settleAttempt, startAttempt, trainRecruit, type Profile } from './domain/profile'
 import { grantTestItem, setTestProgress } from './domain/test-admin'
-import { attuneRelic, chooseLineage, chooseMastery, dismantleRelic, dismantleRelics, gradeRelic, isGearSlot, isGlyph, isLineage, isPath, isPin, isRelicId, lockRelic, markRelicSet, organizeRelics, removePin, setPin, toggleGlyph, trainMastery, type Relicary } from './domain/relicary'
+import { attuneRelic, chooseLineage, chooseMastery, dismantleRelic, dismantleRelics, gradeRelic, isGearSlot, isGlyph, isLineage, isPath, isPin, isRelicId, lockRelic, markRelicSet, organizeRelics, removePin, reserveEquipBlock, setPin, toggleGlyph, trainMastery, type Relicary } from './domain/relicary'
 import { isEquipmentSet } from './content/equipment-sets'
 import { isDungeonDifficulty, type DungeonDifficulty } from './content/dungeon-modes'
 import { dungeonRoute } from './content/dungeons'
@@ -52,7 +52,7 @@ import { PlayerHud } from './ui/player-hud'
 import { eventsView, wardrobeView } from './ui/events'
 import { missionsView } from './ui/campaign'
 import { campView, updateCityView } from './ui/city'
-import { filters, paintRelicSelection, relicaryView, type RelicFilter } from './ui/relicary'
+import { filters, paintRelicSelection, relicaryView, relicSelection, type RelicFilter } from './ui/relicary'
 import type { CraftAchievement, RelicSmithViewState } from './ui/smithing'
 import { InventoryPreview } from './ui/inventory-preview'
 import { createView, titleView } from './ui/foundation'
@@ -81,7 +81,7 @@ root.innerHTML = `
     <main id="view" aria-busy="true"><p class="loading">Carregando Reinos da Aurora…</p></main>
     <p class="visually-hidden" role="status" data-forge-status></p>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.28.0 · BALANCEAMENTO ${balance.revision}</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.29.0 · BALANCEAMENTO ${balance.revision}</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!
@@ -600,7 +600,7 @@ function presentForgeResult(text: string, celebration?: 'craft' | 'strengthen'):
 }
 
 function relicAction(action: string, value: string | undefined): boolean {
-  const item = profile?.relicary.relics.find((entry) => entry.key === relicState.chosen) ?? profile?.relicary.relics[0]
+  const item = profile && relicSelection(profile, relicState.chosen, relicState.filter)
   switch (action) {
     case 'relicary':
       relicFromSky = screen === 'sky'
@@ -612,7 +612,11 @@ function relicAction(action: string, value: string | undefined): boolean {
       break
     case 'relic-filter': {
       const next = filters.find((id) => id === value)
-      if (next) relicState.filter = next
+      if (next && next !== relicState.filter) {
+        relicState.filter = next
+        relicState.chosen = ''
+        relicState.smith = {}
+      }
       break
     }
     case 'relic-select':
@@ -627,13 +631,15 @@ function relicAction(action: string, value: string | undefined): boolean {
       document.getElementById('relic-details')?.scrollIntoView({ block: 'start' })
       return true
     }
-    case 'smith-equipment':
-      if (profile && item) {
-        relicState.chosen = item.key
-        paintRelicSelection(view, profile, item.key, relicState.smith)
+    case 'smith-equipment': {
+      const piece = item ?? profile?.relicary.relics[0]
+      if (profile && piece) {
+        relicState.chosen = piece.key
+        paintRelicSelection(view, profile, relicState.chosen, relicState.smith)
         document.getElementById('smith-upgrades')?.scrollIntoView({ block: 'start' })
       } else document.querySelector('.inventory-grid')?.scrollIntoView({ block: 'start' })
       return true
+    }
     case 'smith-work': {
       const operation = smithingAction(value)
       if (operation && item) {
@@ -802,7 +808,7 @@ root.addEventListener('change', (event) => {
   if (!(event.target instanceof HTMLSelectElement) || busy) return
   if (screen === 'relicary' && event.target.id === 'relic-transfer') {
     relicState.smith.transferTarget = event.target.value
-    const item = profile?.relicary.relics.find(({ key }) => key === relicState.chosen) ?? profile?.relicary.relics[0]
+    const item = profile && relicSelection(profile, relicState.chosen, relicState.filter)
     if (item) relicState.smith.migration = { key: item.key, kind: 'transfer' }
     render()
     return
@@ -815,10 +821,15 @@ root.addEventListener('change', (event) => {
 })
 
 view.addEventListener('dblclick', (event) => {
-  if (screen !== 'relicary' || busy || event.button !== 0 || !(event.target instanceof Element)) return
+  if (screen !== 'relicary' || !profile || busy || event.button !== 0 || !(event.target instanceof Element)) return
   const cell = event.target.closest<HTMLButtonElement>('.relic-cell[data-value]')
   const key = cell?.dataset.value
-  if (key) void campaign((current) => equip(current, key))
+  if (!key) return
+  if (reserveEquipBlock(profile.relicary, key)) {
+    document.getElementById('relic-details')?.scrollIntoView({ block: 'start' })
+    return
+  }
+  void campaign((current) => equip(current, key))
 })
 
 root.addEventListener('submit', (event) => {
