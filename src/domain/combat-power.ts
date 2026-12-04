@@ -1,23 +1,17 @@
 import { balance } from '../content/balance'
-import { percentagePowerAttributes, powerAttributeKeys, type PowerAttribute } from '../content/power-attributes'
 import type { Skill } from '../content/adventure'
 import type { ClassId } from '../content/classes'
 import { bastionReduction, type Battle, type Unit } from './battle'
 import { criticalChanceFor, criticalMultiplierFor, heroCombatPreparation, heroSkillsFor, masteryMilestones, skillPotencyFor } from './hero-combat'
 import { attributesFor, type Profile } from './profile'
+import { powerFromAttributes, type PowerAttributes } from './power-weights'
 
-type PowerAttributes = Readonly<Partial<Record<PowerAttribute, number>>>
+export { powerFromAttributes } from './power-weights'
 type HeroAttributes = ReturnType<typeof attributesFor>
 const { weights, benchmark } = balance.combatPower
 const { resources, oath, abyss } = balance.combat
 const setRules = balance.equipment.collections
-const percentageKeys = new Set<PowerAttribute>(percentagePowerAttributes)
 const attackOf = (classId: ClassId) => classId === 'mage' ? 'magicAttack' : 'physicalAttack'
-
-export function powerFromAttributes(attributes: PowerAttributes): number {
-  return powerAttributeKeys.reduce((total, key) =>
-    total + (attributes[key] ?? 0) * (percentageKeys.has(key) ? 100 : 1) * weights[key], 0)
-}
 
 function heroPowerAttributes(profile: Profile, stats: HeroAttributes, preparation: ReturnType<typeof heroCombatPreparation>): PowerAttributes {
   const { arcana, setEffects } = preparation

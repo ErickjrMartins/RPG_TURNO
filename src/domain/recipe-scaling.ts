@@ -1,5 +1,4 @@
 import { balance, type BalanceConfig } from '../content/balance'
-import { bosses } from '../content/bosses'
 import { zonesIds, type ZoneId } from '../content/campaign'
 import { equipmentTier, tierChallengeZone } from '../content/equipment-tiers'
 import { lootCategory } from '../content/loot'
@@ -9,6 +8,7 @@ import type { Rarity } from '../content/rarities'
 import type { relicCategories } from '../content/relics'
 import { repeatableExpeditionAwards } from './campaign'
 import { battleLootTables, stockOdds } from './loot'
+import { encounterScale } from './enemy-scaling'
 
 type Scaling = BalanceConfig['crafting']['scaling']
 export interface RecipeScale {
@@ -32,12 +32,12 @@ export function scaledMaterialQuantity(base: number, scale: RecipeScale, kind: M
 
 function expeditionYield(zone: ZoneId, challenge: boolean, tier?: number): Yield {
   const attempt = { encounter: zone, challenge: challenge ? true as const : undefined, tier }
-  const level = tier ? equipmentTier(tier)!.minLevel : bosses[zone].level
+  const { level } = encounterScale(attempt)
   const weights = defaults.effort
   const effort = tier ? weights.tierChallenge + weights.tierStep * (tier - 2) : challenge ? weights.challenge : weights.normal
   const result: Yield = {}
   for (const { item, amount } of repeatableExpeditionAwards(zone, challenge, tier)) result[item] = amount / effort
-  for (const { item, min, max, chance } of stockOdds(battleLootTables(attempt, level), level)) {
+  for (const { item, min, max, chance } of stockOdds(battleLootTables(attempt), level)) {
     result[item] = (result[item] ?? 0) + chance * (min + max) / (2 * effort)
   }
   return result

@@ -6,6 +6,7 @@ import { relicSpec } from '../content/relics'
 import { equipped, relicBonuses } from '../domain/relicary'
 import { attributesFor, levelFor, recruitAttributes, trainingCost, type Profile } from '../domain/profile'
 import { styledHero } from './events'
+import { enemyPreview } from './enemy-preview'
 import { safe } from './html'
 
 const slotLabels = ['Frente · esquerda', 'Frente · centro', 'Frente · direita', 'Retaguarda · esquerda', 'Retaguarda · centro', 'Retaguarda · direita']
@@ -136,7 +137,7 @@ export function campView(saved: Profile, error: string, selected: BuildingId, no
         <span class="eyebrow">${gateCleared ? 'ENCONTRO CONCLUÍDO' : 'PRÓXIMO ENCONTRO'}</span>
         <h2>${encounters.gate.name}</h2>
         <p>${gateCleared ? 'O Custódio foi contido. A Central liberou as expedições no distrito.' : 'A maldição fechou a Linha 7. Prepare sua formação antes de atravessar o bloqueio.'}</p>
-        ${gateCleared ? '' : '<button class="button primary" data-action="gate">Ir ao Bloqueio <span aria-hidden="true">→</span></button>'}
+        ${gateCleared ? '' : `${enemyPreview({ encounter: 'gate' })}<button class="button primary" data-action="gate">Ir ao Bloqueio <span aria-hidden="true">→</span></button>`}
         <button class="button secondary" data-action="drill">${encounters.drill.name}</button>
         <button class="button secondary" data-action="missions">Expedições</button>
         <button class="button secondary" data-action="events">Eventos</button>

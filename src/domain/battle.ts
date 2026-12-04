@@ -1,9 +1,8 @@
 import { balance } from '../content/balance'
-import { abyssSpecs, effectNames, encounters, troops, type EffectKind, type Skill, type Visual } from '../content/adventure'
-import { zone } from '../content/campaign'
-import { bosses, type BossId } from '../content/bosses'
-import { challengeLevelBonus, scaleChallengeEnemy } from './experience-rewards'
-import { monsters, type CoreArt, type MonsterId } from '../content/monsters'
+import { abyssSpecs, effectNames, troops, type EffectKind, type Skill, type Visual } from '../content/adventure'
+import { bossMoves, bosses, type BossId } from '../content/bosses'
+import type { CoreArt, MonsterId } from '../content/monsters'
+import type { EnemyCategory } from '../content/enemy-categories'
 import { boundCurses, isBoundCurse, type BoundCurseId } from '../content/bindings'
 import { bindingAttributes, bindingRank } from './bindings'
 import type { Attributes, ClassId } from '../content/classes'
@@ -12,7 +11,8 @@ import type { SetCombatEffects } from '../content/equipment-sets'
 import { isZone } from './campaign'
 import { criticalChanceFor, criticalMultiplierFor, heroCombatPreparation, heroSkillsFor, masteryMilestones, skillPotencyFor } from './hero-combat'
 import type { Mastery } from './relicary'
-import { attributesFor, levelFor, recruitAttributes, type Attempt, type Profile } from './profile'
+import { attributesFor, recruitAttributes, type Attempt, type Profile } from './profile'
+import { encounterBoss, encounterScale, reinforcements, startingEnemies, type EncounterScale, type EnemyDefinition } from './enemy-scaling'
 
 export type Team = 'allies' | 'enemies'
 export type Phase = 'player' | 'resolution' | 'victory' | 'defeat'
@@ -37,7 +37,8 @@ export interface Unit extends Attributes, Partial<EquipmentRates> {
   resistance: number
   boss?: BossId
   level?: number
-  elite?: true
+  category?: EnemyCategory
+  secondPhase?: true
   bindingRank?: number
 }
 
@@ -51,7 +52,7 @@ export interface Abyss {
 
 export interface Battle {
   attempt: Attempt
-  challengeLevels: number
+  enemyScale: EncounterScale
   phase: Phase
   round: number
   units: Unit[]
@@ -107,12 +108,16 @@ function unit(id: string, name: string, art: Art, team: Team, slot: number, attr
   return { id, name, art, team, slot, ...attributes, maxHp: attributes.hp, precision: attributes.precision ?? 0, resistance: attributes.resistance ?? 0, effects: [] }
 }
 
+function spawnEnemy(enemy: EnemyDefinition): Unit {
+  return { ...unit(enemy.id, enemy.name, enemy.art, 'enemies', enemy.slot, enemy.stats),
+    boss: enemy.boss, level: enemy.level, category: enemy.category }
+}
+
 export function startBattle(profile: Profile): Battle {
   const attempt = profile.pending
   if (!attempt) throw new Error('Não há um encontro em andamento.')
   const heroStats = attributesFor(profile)
-  const heroLevel = levelFor(profile.hero.xp)
-  const challengeLevels = challengeLevelBonus(attempt, heroLevel)
+  const enemyScale = encounterScale(attempt)
   const hero = unit('hero', profile.hero.name, 'hero', 'allies', 1, heroStats)
   const { arcana, glyph, setEffects, energy, abyssRank } = heroCombatPreparation(profile)
   if (setEffects.openingShield) {
@@ -120,11 +125,7 @@ export function startBattle(profile: Profile): Battle {
   }
   const units = [hero]
   if (attempt.encounter === 'ruins') {
-    units.push(
-      unit('guide', 'Agente de Alvor', 'sentry', 'allies', 0, { hp: 72, power: 15, defense: 7, speed: 8 }),
-      { ...unit('crawler', 'Rastejante de Concreto', 'crawler', 'enemies', 1, { hp: 50, power: 14, defense: 5, speed: 6 }), level: balance.experience.rewards.stationLevel },
-      { ...unit('wisp', 'Vulto do Véu', 'wisp', 'enemies', 4, { hp: 37, power: 14, defense: 3, speed: 9 }), level: balance.experience.rewards.stationLevel },
-    )
+    units.push(unit('guide', 'Agente de Alvor', 'sentry', 'allies', 0, { hp: 72, power: 15, defense: 7, speed: 8 }))
   } else if (attempt.encounter === 'drill') {
     addBinding(units, profile)
     drillFormation(units)
@@ -132,35 +133,22 @@ export function startBattle(profile: Profile): Battle {
     for (const recruit of profile.recruits) {
       units.push(unit(recruit.id, troops[recruit.id].name, recruit.id, 'allies', recruit.slot, recruitAttributes(recruit, profile.relicary)))
     }
-    addBinding(units, profile)
-    if (isZone(attempt.encounter)) {
-      const stage = zone(attempt.encounter)
-      const bossLevel = bosses[attempt.encounter].level + challengeLevels
-      for (let slot = 0; slot < stage.focus; slot++) {
-        const id = stage.monsters?.[slot]
-        const position = [1, 4, 0][slot]!
-        const monster = id ? monsters[id] : { name: `Foco de Mácula ${slot + 1}`, art: slot % 2 ? 'wisp' as const : 'crawler' as const,
-          hp: 29 + slot * 8, power: 10 + slot, defense: 5, speed: 6 + slot }
-        const elite = slot === stage.focus - 1
-        const level = elite ? bossLevel : Math.max(1, bossLevel - balance.experience.rewards.commonLevelsBelowBoss)
-        units.push({ ...unit(`focus-${slot}`, monster.name, monster.art, 'enemies', position, scaleChallengeEnemy(monster, challengeLevels)),
-          level, ...(elite ? { elite: true as const } : {}) })
-      }
-      for (let seat = 2; seat <= (attempt.teamSize ?? 1); seat++) {
+    if (enemyScale.content === 'nest') {
+      for (let seat = 2; seat <= enemyScale.participants; seat++) {
         const slot = [0, 2, 3, 4, 5].find((spot) => !units.some((entry) => entry.team === 'allies' && entry.slot === spot))
         if (slot === undefined) break
         units.push(unit(`local-${seat}`, `Aliado local ${seat}`, seat % 2 ? 'bowman' : 'sentry', 'allies', slot,
           { hp: 73, power: 13, defense: 6, speed: 7 + seat }))
       }
-    } else {
-      units.push({ ...unit('warden', encounters.gate.boss, 'warden', 'enemies', 1, { hp: 120, power: 21, defense: 9, speed: 9 }), boss: 'gate' })
     }
+    addBinding(units, profile)
   }
+  units.push(...startingEnemies(enemyScale).map(spawnEnemy))
   const classId = profile.hero.classId
   const jurasUnlocked = attempt.encounter !== 'ruins'
   return {
     attempt,
-    challengeLevels,
+    enemyScale,
     phase: 'player',
     round: 1,
     units,
@@ -202,11 +190,6 @@ function drillFormation(units: Unit[]): void {
     const type = slot < 3 ? 'sentry' : 'bowman'
     units.push(unit(`drill-ally-${slot}`, `${troops[type].name} ${slot + 1}`, type, 'allies', slot,
       { hp: 65, power: 10, defense: 5, speed: slot < 3 ? 6 : 10 }))
-  }
-  for (let slot = 0; slot < 6; slot++) {
-    const front = slot < 3
-    units.push(unit(`drill-enemy-${slot}`, `${front ? 'Eco de Rocha' : 'Eco do Véu'} ${slot + 1}`,
-      front ? 'crawler' : 'wisp', 'enemies', slot, { hp: front ? 72 : 55, power: 6, defense: 5, speed: 7 + slot }))
   }
 }
 
@@ -307,9 +290,8 @@ function applySkill(state: Battle, actor: Unit, targets: Unit[], skill: Skill, e
       const weak = actor.effects.find((effect) => effect.kind === 'weakened')?.strength ?? 0
       const roll = random(state)
       const critical = roll < criticalChanceFor(actor)
-      const challenge = state.attempt.challenge && actor.team === 'enemies' ? balance.enemies.challengeDamageMultiplier : 1
       const rollFactor = critical ? criticalMultiplierFor(sets?.criticalDamage) : damageConfig.ordinaryBase + roll * damageConfig.ordinarySpread
-      const power = actor.power * skill.damage * powerUp * challenge * (1 - weak) * rollFactor
+      const power = actor.power * skill.damage * powerUp * (1 - weak) * rollFactor
       const inCircle = actor.id === 'hero' && state.abyss?.classId === 'mage' && (target.slot >= 3) === state.abyss.rear
       const attackBonus = (skill.cost ? sets?.paidDamage ?? 0 : sets?.basicDamage ?? 0)
         + (overcharge ? sets?.oathDamage ?? 0 : 0)
@@ -344,16 +326,24 @@ function applySkill(state: Battle, actor: Unit, targets: Unit[], skill: Skill, e
   }
 }
 
+export function bossPhaseIndex(state: Pick<Battle, 'reinforced' | 'sealed'>, actor: Unit): 0 | 1 {
+  if (!actor.boss) return 0
+  if (actor.secondPhase) return 1
+  const spec = bosses[actor.boss]
+  const inFinalPhase = spec.change === 'reinforced' ? state.reinforced
+    : spec.change === 'barrier-broken' ? !state.sealed : actor.hp * spec.layers <= actor.maxHp
+  return inFinalPhase ? 1 : 0
+}
+
 function checkOutcome(state: Battle, events: BattleEvent[]): void {
   if (state.units.find((entry) => entry.id === 'hero')?.hp === 0) state.phase = 'defeat'
   else if (state.units.every((entry) => entry.team === 'allies' || entry.hp === 0) && (state.nucleus || !isZone(state.attempt.encounter))) state.phase = 'victory'
   else {
     if (isZone(state.attempt.encounter) && !state.nucleus
       && state.units.every((entry) => entry.team === 'allies' || entry.hp === 0)) {
-      const { core } = zone(state.attempt.encounter)
+      const core = encounterBoss(state.enemyScale)!
       state.units = state.units.filter((entry) => entry.team === 'allies')
-      const level = bosses[state.attempt.encounter].level + state.challengeLevels
-      state.units.push({ ...unit('nucleus', core.name, core.art, 'enemies', 1, scaleChallengeEnemy(core.stats, state.challengeLevels)), boss: state.attempt.encounter, level })
+      state.units.push(spawnEnemy(core))
       state.nucleus = true
       state.sealed = state.attempt.encounter === 'nest'
       events.push({ kind: 'summon', target: 'nucleus', text: state.sealed ? 'Barreira erguida. Abra um Abismo para romper o selo.' : `${core.name} emergiu.` })
@@ -367,8 +357,13 @@ function checkOutcome(state: Battle, events: BattleEvent[]): void {
     const boss = state.units.find((entry) => entry.id === 'warden')
     if (boss && boss.hp > 0 && boss.hp < boss.maxHp / 2 && !state.reinforced) {
       state.reinforced = true
-      state.units.push(unit('reinforcement', 'Vulto Invocado', 'wisp', 'enemies', 4, { hp: 33, power: 14, defense: 3, speed: 10 }))
+      state.units.push(spawnEnemy(reinforcements(state.enemyScale)))
       events.push({ kind: 'summon', target: 'reinforcement', text: 'O Custódio invocou um vulto. Prepare-se para o Corte do Véu!' })
+    }
+    for (const enemy of state.units) {
+      if (!enemy.boss || enemy.boss === 'gate' || !enemy.hp || enemy.secondPhase || bossPhaseIndex(state, enemy) === 0) continue
+      enemy.secondPhase = true
+      events.push({ kind: 'effect', target: enemy.id, text: `${enemy.name} entrou na fase ${bosses[enemy.boss].phases[1].name}.` })
     }
   }
 }
@@ -496,6 +491,15 @@ export function advanceBattle(previous: Battle): Transition {
       const wounded = state.units.find((entry) => entry.team === actor.team && entry.id !== actor.id && entry.hp > 0 && entry.hp < entry.maxHp * 0.33)
       if (isBoundCurse(actor.art)) {
         applyBindingTurn(state, actor, actor.art, targets, events)
+      } else if (actor.boss) {
+        const move = bossMoves[actor.boss][bossPhaseIndex(state, actor)]
+        if (!move || state.round % move.every !== 0) applySkill(state, actor, targets.slice(0, 1), basicNpcSkill, events)
+        else {
+          const target = targets[0]!
+          const selected = move.skill.target === 'self' ? [actor] : actor.boss === 'gate'
+            ? targets.slice(0, 2) : areaTargets(state, move.skill, target)
+          applySkill(state, actor, selected, move.skill, events)
+        }
       } else if (actor.art === 'rootbound' && state.round % 2 === 0) {
         applySkill(state, actor, targets.slice(0, 1), { ...basicNpcSkill, name: 'Raízes Afogadas', visual: 'hex',
           damage: 0.85, effect: { kind: 'weakened', strength: 0.26, rounds: 2 } }, events)
@@ -509,8 +513,6 @@ export function advanceBattle(previous: Battle): Transition {
         applySkill(state, actor, targets.slice(0, 1), { ...basicNpcSkill, name: 'Salto de Geada', damage: 1.12 }, events)
       } else if (actor.art === 'wisp' && wounded && state.round % 2 === 0) {
         applySkill(state, actor, [wounded], { ...basicNpcSkill, name: 'Sopro do Véu', damage: 0, heal: 13 }, events)
-      } else if (actor.art === 'warden' && state.reinforced && state.round % 2 === 0) {
-        applySkill(state, actor, targets.slice(0, 2), { ...basicNpcSkill, name: 'Corte do Véu', damage: 1.1 }, events)
       } else {
         applySkill(state, actor, targets.slice(0, 1), basicNpcSkill, events)
       }

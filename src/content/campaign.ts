@@ -64,7 +64,7 @@ export const zones = {
     ...zoneBalance('frostpath'), relic: 'ash-mantle',
   },
   observatory: {
-    region: 'ridge', name: 'Torre das Cinzas', intro: 'A antena repete o sinal da maldição. O Vigia ergue uma muralha a cada três rodadas.', prerequisite: 'frostpath',
+    region: 'ridge', name: 'Torre das Cinzas', intro: 'Passe pela Sentinela de Cristal. O Vigia usa uma muralha na primeira fase e estilhaços na última camada.', prerequisite: 'frostpath',
     focus: 3, monsters: ['glacier', 'frostcat', 'glacier'],
     core: { name: 'Vigia do Gelo Antigo', art: 'glacier', stats: { hp: 158, power: 23, defense: 12, speed: 9 } },
     ...zoneBalance('observatory'), relic: 'abyss-heart',

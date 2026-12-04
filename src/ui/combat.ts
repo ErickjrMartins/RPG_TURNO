@@ -3,6 +3,7 @@ import { abyssSpecs, effectNames, encounters, items, type EncounterId, type Skil
 import { boundCurses, boundCurseIds } from '../content/bindings'
 import { regions, zone } from '../content/campaign'
 import { equipmentTier } from '../content/equipment-tiers'
+import { enemyCategoryNames } from '../content/enemy-categories'
 import { mageIcon } from '../content/mage'
 import { isZone } from '../domain/campaign'
 import { materialSpec, relicSpec, type StockId } from '../content/relics'
@@ -48,7 +49,7 @@ function unitLabel(unit: Unit, actionable: boolean, affected: boolean, aura: boo
       style="--lane:${(unit.slot % 3) - 1};--x:${point.x / arenaWidth * 100}%;--y:${point.y / arenaHeight * 100}%">
     <strong${unit.boss ? ' class="visually-hidden"' : ''}>${safe(unit.name)}</strong>
     ${healthBar(unit, shield)}
-    <small>${level ? `Nv. ${level} · ` : ''}${unit.elite ? 'Elite · ' : ''}${unit.hp} / ${unit.maxHp}${shield > 0 ? ` · ${shield} escudo` : ''}</small>
+    <small>${level ? `Nv. ${level} · ` : ''}${unit.category && unit.category !== 'common' && !unit.boss ? `${enemyCategoryNames[unit.category]} · ` : ''}${unit.hp} / ${unit.maxHp}${shield > 0 ? ` · ${shield} escudo` : ''}</small>
     ${effects.length ? `<span class="condition">${effects.join(' · ')}</span>` : ''}
   </${tag}>`
 }

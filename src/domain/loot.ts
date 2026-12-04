@@ -1,13 +1,13 @@
 import { balance, type BalanceConfig } from '../content/balance'
 import { bosses } from '../content/bosses'
-import { regions, zone, type Region, type ZoneId } from '../content/campaign'
+import { regions, zone, type ZoneId } from '../content/campaign'
 import { equipmentTier, tierChallengeZone } from '../content/equipment-tiers'
 import { materialsOfTier } from '../content/materials'
 import { lootCategories, lootCategory } from '../content/loot'
 import { monsters } from '../content/monsters'
 import { isRarity, rarities, rarityRank, type Rarity } from '../content/rarities'
 import { recruitsRelics, relicSpec, type RelicId, type StockId } from '../content/relics'
-import { challengeLevelBonus } from './experience-rewards'
+import { encounterBoss, encounterScale, reinforcements, startingEnemies, type EnemyDefinition } from './enemy-scaling'
 import type { Attempt, Profile } from './profile'
 import { isRelicId, isStock } from './relicary'
 
@@ -147,26 +147,18 @@ export function loginLootTable(): LootTable {
   return { id: 'event:login', label: 'Login diário', level: 0, rows: config.tables.events.login }
 }
 
-export function battleLootTables(attempt: Pick<Attempt, 'encounter' | 'tier' | 'challenge'>, heroLevel: number, reinforced = false): LootTable[] {
+export function battleLootTables(attempt: Pick<Attempt, 'encounter' | 'tier' | 'challenge' | 'teamSize'>, reinforced = false): LootTable[] {
   const tables = config.tables
   const { encounter } = attempt
   if (encounter === 'drill') return []
-  if (encounter === 'ruins') {
-    const level = balance.experience.rewards.stationLevel
-    return [enemyTable('crawler', level, 0), enemyTable('wisp', level, 1)]
-  }
+  const scale = encounterScale(attempt)
+  const firstWave = startingEnemies(scale).map(enemyTable)
+  if (encounter === 'ruins') return firstWave
   if (encounter === 'gate') {
-    const level = bosses.gate.level
-    return [
-      { id: 'boss:gate', label: 'Custódio da Linha 7', level, rows: tables.bosses.gate },
-      ...(reinforced ? [enemyTable('wisp', level, 0)] : []),
-    ]
+    return reinforced ? [...firstWave, enemyTable(reinforcements(scale), 0)] : firstWave
   }
   const spec = zone(encounter)
-  const level = bosses[encounter].level + challengeLevelBonus(attempt, heroLevel)
-  const difficulty = attempt.challenge ? 'challenge' : 'normal'
-  const region: Region = spec.region
-  const tier = attempt.tier ?? 1
+  const { level, difficulty, region, tier } = scale
   const materialLevel = equipmentTier(tier)?.minLevel ?? 1
   const materialTables = materialsOfTier(tier).flatMap(({ id, family }): LootTable[] => {
     const { drop } = balance.materials.families[family]
@@ -181,10 +173,8 @@ export function battleLootTables(attempt: Pick<Attempt, 'encounter' | 'tier' | '
     }]
   })
   return [
-    ...Array.from({ length: spec.focus }, (_, slot) => enemyTable(
-      spec.monsters?.[slot] ?? (slot % 2 ? 'wisp' : 'crawler'),
-      slot === spec.focus - 1 ? level : Math.max(1, level - balance.experience.rewards.commonLevelsBelowBoss), slot)),
-    { id: `boss:${encounter}`, label: spec.core.name, level, rows: tables.bosses[encounter] },
+    ...firstWave,
+    enemyTable(encounterBoss(scale)!, 0),
     { id: `region:${region}`, label: regions[region], level, rows: tables.regions[region] },
     { id: `dungeon:${encounter}`, label: spec.name, level, rows: tables.dungeons[encounter] },
     { id: `difficulty:${difficulty}`, label: attempt.challenge ? 'Romper Selo' : 'Normal', level, rows: tables.difficulties[difficulty] },
@@ -193,7 +183,9 @@ export function battleLootTables(attempt: Pick<Attempt, 'encounter' | 'tier' | '
   ]
 }
 
-function enemyTable(id: EnemyId, level: number, slot: number): LootTable {
+function enemyTable({ boss, model, level, name }: EnemyDefinition, slot: number): LootTable {
+  if (boss) return { id: `boss:${boss}`, label: name, level, rows: config.tables.bosses[boss] }
+  const id = model!
   const label = id === 'crawler' ? 'Rastejante de Concreto' : id === 'wisp' ? 'Vulto do Véu' : monsters[id].name
   return { id: `enemy:${id}:${slot}`, label, level, rows: config.tables.enemies[id], enemy: id }
 }
@@ -209,7 +201,7 @@ export function gearOdds(zoneId: ZoneId, heroLevel: number, challenge: boolean, 
   const protectedDrop = table.chance > 0 && equipment.pityAfter > 0 && misses + 1 >= equipment.pityAfter
   return {
     chance: protectedDrop ? 1 : table.chance, baseChance: table.chance, protectedDrop,
-    rarities: rarityOdds(table.maxRarity, tier?.minLevel ?? bosses[zoneId].level, heroLevel),
+    rarities: rarityOdds(table.maxRarity, encounterScale({ encounter: zoneId, challenge: challenge ? true : undefined, tier: tierId }).level, heroLevel),
   }
 }
 

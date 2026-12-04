@@ -1,7 +1,8 @@
 import { assetUrl, combatantArt } from '../assets'
 import { effectNames, type EffectKind } from '../content/adventure'
 import { bosses } from '../content/bosses'
-import type { Battle, BattleEvent } from '../domain/battle'
+import { enemyCategoryNames } from '../content/enemy-categories'
+import { bossPhaseIndex, type Battle, type BattleEvent } from '../domain/battle'
 import { safe } from './html'
 
 const defeatDuration = 720
@@ -10,14 +11,13 @@ const effectArt: Record<EffectKind, string> = {
 }
 
 export function bossHudState(battle: Battle) {
-  const unit = battle.units.find((entry) => entry.boss && entry.team === 'enemies')
+  const candidates = battle.units.filter((entry) => entry.boss && entry.team === 'enemies')
+  const unit = candidates.find((entry) => entry.hp > 0) ?? candidates.at(-1)
   if (!unit?.boss) return
   const spec = bosses[unit.boss]
   const layers = Math.ceil(unit.hp * spec.layers / unit.maxHp)
   const fill = layers > 0 ? (unit.hp * spec.layers - (layers - 1) * unit.maxHp) / unit.maxHp : 0
-  const secondPhase = spec.change === 'reinforced' ? battle.reinforced
-    : spec.change === 'barrier-broken' ? !battle.sealed : layers <= 1
-  return { unit, spec, layers, fill, phase: spec.phases[Number(secondPhase)]!, critical: unit.hp > 0 && unit.hp / unit.maxHp <= 0.15 }
+  return { unit, spec, layers, fill, phase: spec.phases[bossPhaseIndex(battle, unit)], critical: unit.hp > 0 && unit.hp / unit.maxHp <= 0.15 }
 }
 
 type HudState = NonNullable<ReturnType<typeof bossHudState>>
@@ -28,7 +28,7 @@ const chain = `<span class="boss-chain" aria-hidden="true">${Array.from({ length
 }).join('')}</span>`
 
 function markup({ unit, spec }: HudState): string {
-  return `<section class="boss-hud" data-boss="${unit.boss}" data-ornament="${spec.ornament}" data-particles="${spec.particles}" aria-label="Chefe: ${safe(unit.name)}">
+  return `<section class="boss-hud" data-boss="${unit.boss}" data-ornament="${spec.ornament}" data-particles="${spec.particles}" aria-label="${enemyCategoryNames[unit.category ?? 'boss']}: ${safe(unit.name)}">
     <div class="boss-nameplate">
       ${chain}
       <h2>${safe(unit.name)}</h2>

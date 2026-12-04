@@ -1,6 +1,8 @@
 import type { ZoneId } from './campaign'
+import type { Skill } from './adventure'
+import type { MiniBossId } from './enemy-categories'
 
-export type BossId = 'gate' | ZoneId
+export type BossId = 'gate' | ZoneId | MiniBossId
 
 interface BossPhase {
   name: string
@@ -82,4 +84,61 @@ export const bosses: Readonly<Record<BossId, BossSpec>> = {
       { name: 'Barreira rompida', energy: ['#b42e62', '#ffb493'] },
     ],
   },
+  'frost-sentinel': {
+    level: 8, layers: 2, rune: 'ᛋ', metal: '#8395ad', ornament: 'shards', particles: 'mist', change: 'last-layer',
+    phases: [
+      { name: 'Gelo compactado', energy: ['#326bab', '#b8e8ff'] },
+      { name: 'Gelo em ruptura', energy: ['#5250af', '#ffefff'] },
+    ],
+  },
+  'spire-sentinel': {
+    level: 9, layers: 2, rune: 'ᚺ', metal: '#879caf', ornament: 'shards', particles: 'sparks', change: 'last-layer',
+    phases: [
+      { name: 'Vigia de Cristal', energy: ['#336791', '#c2f2ff'] },
+      { name: 'Cristal exposto', energy: ['#6d50c3', '#bfeeff'] },
+    ],
+  },
+}
+
+export const miniBosses = {
+  frostpath: { id: 'frost-sentinel', name: 'Guardião da Geada' },
+  observatory: { id: 'spire-sentinel', name: 'Sentinela de Cristal' },
+} as const satisfies Partial<Record<ZoneId, { id: MiniBossId; name: string }>>
+
+export function bossCategory(id: BossId) {
+  if (id === 'frost-sentinel' || id === 'spire-sentinel') return 'miniBoss' as const
+  return id === 'observatory' || id === 'nest' ? 'specialBoss' as const : 'boss' as const
+}
+
+type BossSkill = Omit<Skill, 'cost' | 'cooldown' | 'icon' | 'description' | 'target'> & { target: 'self' | 'enemy' | 'row' }
+interface BossMove {
+  skill: Skill
+  every: number
+}
+
+function move(id: string, name: string, every: number, data: Omit<BossSkill, 'id' | 'name'>): BossMove {
+  return { every, skill: { id, name, cost: 0, cooldown: 0, icon: '', description: '', ...data } }
+}
+
+const glacialWall = move('glacial-wall', 'Muralha Glacial', 3, { target: 'self', visual: 'ward', effect: { kind: 'shield', strength: 25, rounds: 2 } })
+const frostLeap = move('frost-leap', 'Salto de Geada', 1, { target: 'enemy', visual: 'slash', damage: 1.12 })
+
+export const bossMoves: Record<BossId, readonly [BossMove | null, BossMove]> = {
+  gate: [null, move('gate-cut', 'Corte do Véu', 2, { target: 'row', visual: 'slash', damage: 1.1 })],
+  watch: [move('embers', 'Brasa Errante', 3, { target: 'enemy', visual: 'bolt', damage: 0.90 }),
+    move('ember-burst', 'Brasa Exposta', 2, { target: 'enemy', visual: 'blast', damage: 1.12, effect: { kind: 'burning', strength: 3, rounds: 2 } })],
+  hollow: [move('hollow-mist', 'Sopro do Silêncio', 3, { target: 'enemy', visual: 'hex', damage: 0.92 }),
+    move('deep-mist', 'Névoa Profunda', 2, { target: 'row', visual: 'hex', damage: 0.85, effect: { kind: 'weakened', strength: 0.17, rounds: 2 } })],
+  core: [move('veil-pulse', 'Pulso do Véu', 3, { target: 'enemy', visual: 'blast', damage: 1.04 }),
+    move('veil-fracture', 'Fratura do Véu', 2, { target: 'row', visual: 'blast', damage: 1.03 })],
+  drowned: [move('drowning-roots', 'Raízes Afogadas', 2, { target: 'enemy', visual: 'hex', damage: 0.85, effect: { kind: 'weakened', strength: 0.26, rounds: 2 } }),
+    move('open-roots', 'Raízes Expostas', 2, { target: 'row', visual: 'hex', damage: 0.95, effect: { kind: 'weakened', strength: 0.20, rounds: 2 } })],
+  mothvault: [move('cistern-scales', 'Escamas do Abismo', 2, { target: 'enemy', visual: 'hex', damage: 0.85, effect: { kind: 'marked', strength: 0.22, rounds: 2 } }),
+    move('hot-scales', 'Escamas Incandescentes', 2, { target: 'row', visual: 'blast', damage: 0.95, effect: { kind: 'marked', strength: 0.20, rounds: 2 } })],
+  frostpath: [frostLeap, move('thaw-rage', 'Fúria do Degelo', 1, { target: 'enemy', visual: 'slash', damage: 1.25 })],
+  observatory: [glacialWall, move('ancient-shards', 'Estilhaços Antigos', 2, { target: 'row', visual: 'blast', damage: 1.10 })],
+  nest: [move('sealed-pulse', 'Pulso da Barreira', 2, { target: 'enemy', visual: 'bolt', damage: 1.05 }),
+    move('rupture-wave', 'Onda da Ruptura', 2, { target: 'row', visual: 'blast', damage: 1.08, effect: { kind: 'marked', strength: 0.15, rounds: 2 } })],
+  'frost-sentinel': [glacialWall, move('frost-crack', 'Fenda de Geada', 2, { target: 'enemy', visual: 'slash', damage: 1.15 })],
+  'spire-sentinel': [glacialWall, move('crystal-fall', 'Queda de Cristal', 2, { target: 'row', visual: 'blast', damage: 0.9 })],
 }
