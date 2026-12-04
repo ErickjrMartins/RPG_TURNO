@@ -5,6 +5,7 @@ import { lootCategory } from '../loot'
 import { materialFamilyIds, materialRegions, materialSources } from '../material-families'
 import { equipmentSetEffectLimits, equipmentSetIds, equipmentSetStats, type SetEffectId } from '../equipment-sets'
 import { powerAttributeKeys } from '../power-attributes'
+import { enemyCategories, enemyContentTypes, miniBossIds } from '../enemy-categories'
 
 type Reader<Value> = (value: unknown, path: string) => Value
 type Shape = Record<string, Reader<unknown>>
@@ -103,6 +104,9 @@ const lootRows = list(object({
 }), 0)
 const gearTable = object({ chance: probability, maxRarity: rarity })
 const enemyIds = ['crawler', 'wisp', ...monsterIds] as const
+const bossIds = ['gate', ...zones, ...miniBossIds] as const
+const enemyFactors = object({ hp: numberIn(0.25, 3), power: numberIn(0.25, 3), defense: numberIn(0.25, 3) })
+const enemySteps = object({ hp: numberIn(0, 0.5), power: numberIn(0, 0.5), defense: numberIn(0, 0.5) })
 const preservedUpgrades = object({ strengthening: boolean, grade: boolean, gems: boolean, polishedAttribute: boolean, enchantment: boolean, attunement: boolean })
 const setStat = object({
   stat: (value, path) => equipmentSetStats.find((stat) => stat === value) ?? invalid(path, 'atributo de conjunto desconhecido'),
@@ -115,8 +119,8 @@ const setEffect = object({
 })
 
 const configReader = object({
-  schemaVersion: (value: unknown, path: string): 13 => {
-    if (value !== 13) invalid(path, 'schema incompatível')
+  schemaVersion: (value: unknown, path: string): 14 => {
+    if (value !== 14) invalid(path, 'schema incompatível')
     return value
   },
   revision: textMatching(/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/),
@@ -124,7 +128,7 @@ const configReader = object({
     hero: object({ baseXp: positiveCount, exponent: numberIn(1, 10), maxLevel: numberIn(1, 9999, true), xpThresholds: nullable(list(count)) }),
     difference: object({ zeroAt: positiveCount, penaltyPerLevel: probability, bonusAfter: count, bonusPerLevel: probability, maxBonus: probability }),
     rewards: object({
-      enemyBase: object({ common: count, elite: count, boss: count }), enemyGrowthPerLevel: nonNegative,
+      enemyBase: table(enemyCategories, count), enemyGrowthPerLevel: nonNegative,
       stationLevel: positiveCount, commonLevelsBelowBoss: count,
       mainQuest: object({ ruins: count, gate: count }), campaign: object({ gate: count, observatory: count }),
       sideQuestFirstClear: count, dailyEvent: count, challengeBonus: probability,
@@ -133,7 +137,7 @@ const configReader = object({
           const zone = zones.find((entry) => entry === value)
           return zone ?? invalid(path, 'expedição desconhecida')
         },
-        xpFraction: probability, statsPerLevel: growth,
+        xpFraction: probability,
       }),
     }),
     magePoints: object({ initial: count, perLevel: count }),
@@ -226,7 +230,7 @@ const configReader = object({
     }),
     tables: object({
       enemies: table(enemyIds, lootRows),
-      bosses: table(['gate', ...zones] as const, lootRows),
+      bosses: table(bossIds, lootRows),
       regions: table(['fields', 'marsh', 'ridge'] as const, lootRows),
       dungeons: table(zones, lootRows),
       difficulties: table(['normal', 'challenge'] as const, lootRows),
@@ -262,9 +266,18 @@ const configReader = object({
     }),
   }),
   enemies: object({
-    challengeDamageMultiplier: multiplier,
-    monsterMultiplier: nullable(multiplier),
-    bossMultiplier: nullable(multiplier),
+    towerLevel: numberIn(1, 9999, true),
+    levelGrowth: object({ hp: numberIn(0, 200, true), power: numberIn(0, 30, true), defense: numberIn(0, 30, true) }),
+    advancedGrowth: object({ fromLevel: numberIn(1, 9999, true), multiplier: object({ hp: probability, power: probability, defense: probability }) }),
+    tierGrowth: enemySteps,
+    categories: table(enemyCategories, enemyFactors),
+    regions: table(materialRegions, enemyFactors),
+    difficulty: table(['normal', 'challenge'] as const, enemyFactors),
+    content: table(enemyContentTypes, enemyFactors),
+    party: enemySteps,
+    recommendedPower: object({ hp: numberIn(0, 100), power: numberIn(0, 100), defense: numberIn(0, 100),
+      mechanic: numberIn(0, 1000), tier: numberIn(0, 10_000) }),
+    bosses: table(bossIds, object({ resistance: numberIn(0, 50, true), damageReduction: numberIn(0, 0.25), mechanics: numberIn(1, 5, true) })),
   }),
   combat: object({
     damage: object({ minimum: positiveCount, defenseFactor: nonNegative, ordinaryBase: multiplier, ordinarySpread: nonNegative, maxDamageReduction: probability }),

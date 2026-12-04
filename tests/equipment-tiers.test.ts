@@ -50,14 +50,14 @@ it('oferece material, arma, armadura, conjunto, receitas e requisito de nível e
   }
 })
 
-it('persiste a seleção, escala o combate dentro da faixa e concede o material apenas na vitória', () => {
+it('persiste a seleção, fixa o combate no nível de entrada do tier e concede o material apenas na vitória', () => {
   const tier = equipmentTier(2)!
   expect(() => startAttempt(ready(9), tierChallengeZone, 1, { challenge: true, tier: 2 })).toThrow('Requer nível 10')
   expect(() => startAttempt(ready(20), tierChallengeZone, 1, { tier: 2 })).toThrow('Escolha um desafio')
   const active = startAttempt(ready(30), tierChallengeZone, 1, { challenge: true, tier: 2 })
   expect(decodeProfile(JSON.parse(JSON.stringify(active)))?.pending?.tier).toBe(2)
   expect(decodeProfile({ ...active, pending: { ...active.pending, tier: 999 } })).toBeNull()
-  expect(Math.max(...startBattle(active).units.filter((unit) => unit.team === 'enemies').map((unit) => unit.level ?? 0))).toBe(19)
+  expect(Math.max(...startBattle(active).units.filter((unit) => unit.team === 'enemies').map((unit) => unit.level ?? 0))).toBe(10)
   expect(victoryExperience({ ...active, campaign: { ...active.campaign, zones: { observatory: { clears: 1, stars: 2 } } } }, active.pending!)).toBe(0)
   expect(settleAttempt(active, active.pending!, 'defeat', 1).relicary.stock[tier.materialId]).toBeUndefined()
   const win = settleAttempt(active, active.pending!, 'victory', 1)

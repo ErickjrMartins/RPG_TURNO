@@ -26,7 +26,7 @@ export function expeditionLootOdds(profile: Profile, id: ZoneId, challenge: bool
   const spec = zones[id]
   const misses = profile.loot?.misses[gearStreak(id, challenge, tier)] ?? 0
   const gear = gearOdds(id, heroLevel, challenge, tier, misses)
-  const tables = battleLootTables({ encounter: id, challenge: challenge ? true : undefined, tier }, heroLevel)
+  const tables = battleLootTables({ encounter: id, challenge: challenge ? true : undefined, tier })
   const enemyGear = enemyGearOdds(tables, heroLevel)
   const { pityAfter } = balance.loot.equipment
   const coreChance = Math.min(1, spec.rate + (challenge ? balance.loot.challengeBonus : 0))

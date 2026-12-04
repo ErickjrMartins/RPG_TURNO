@@ -5,7 +5,7 @@ describe('configuração de balanceamento', () => {
   it('carrega uma revisão serializável e devolve uma cópia imutável', () => {
     const input = { ...balance, experience: { ...balance.experience, hero: { ...balance.experience.hero, baseXp: 110 } } }
     const candidate = parseBalanceConfig(JSON.parse(JSON.stringify(input)))
-    expect(candidate).toMatchObject({ schemaVersion: 13, revision: '13.0.0' })
+    expect(candidate).toMatchObject({ schemaVersion: 14, revision: '14.0.0' })
     expect(candidate.experience.hero.baseXp).toBe(110)
     expect(balance.experience.hero.baseXp).toBe(100)
     expect(Object.isFrozen(candidate.experience.hero)).toBe(true)
@@ -39,7 +39,7 @@ describe('configuração de balanceamento', () => {
     const input = { ...balance, enhancement: { ...balance.enhancement, successChance: 0 }, loot: { ...balance.loot, voidShare: 1 } }
     expect(parseBalanceConfig(input).enhancement.successChance).toBe(0)
     expect(parseBalanceConfig(input).loot.voidShare).toBe(1)
-    expect(() => parseBalanceConfig({ ...balance, enemies: { ...balance.enemies, bossMultiplier: 0 } })).toThrow('enemies.bossMultiplier')
+    expect(() => parseBalanceConfig({ ...balance, enemies: { ...balance.enemies, towerLevel: 0 } })).toThrow('enemies.towerLevel')
   })
 
   it('rejeita materiais desconhecidos e quantidades fracionárias', () => {

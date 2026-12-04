@@ -8,6 +8,7 @@ import { energyLeft, tierChallengeBlock, zoneUnlocked } from '../domain/campaign
 import type { Profile } from '../domain/profile'
 import { safe } from './html'
 import { expeditionLootOdds, lootHistory } from './loot'
+import { enemyPreview } from './enemy-preview'
 
 export function missionsView(profile: Profile, challenge: boolean, size: number, error: string): string {
   const energy = energyLeft(profile.campaign, Date.now())
@@ -20,7 +21,7 @@ export function missionsView(profile: Profile, challenge: boolean, size: number,
     <section class="panel detail-panel">
       <h2>Zonas de Quarentena</h2>
       <div class="detail-actions"><button class="small-button" data-action="challenge" aria-pressed="${challenge}">Romper Selo</button>
-        <p>Calamidade Desperta: inimigos causam 35% a mais de dano. Dobra as Marcas, aumenta a chance de núcleos completos e dá XP extra contra inimigos do seu nível. No desafio ${zones[balance.experience.rewards.scalingChallenge.zone].name}, os inimigos acompanham o nível do herói.</p>
+        <p>Romper Selo aumenta Ataque e Vida dos inimigos e melhora as recompensas. Na ${zones[tierChallengeZone].name}, a seleção de desafio comum enfrenta o nível ${balance.enemies.towerLevel}. Cada desafio de tier tem seu próprio nível fixo.</p>
         <p>Novas purificações podem render versões de raridade mais alta. As maiores raridades aparecem nos desafios das zonas avançadas.</p>
         ${bag.energy ? `<button class="small-button" data-action="energy" ${energy >= dailyEnergy ? 'disabled' : ''}>Usar Frasco de Energia · ${bag.energy}</button>` : ''}</div>
       ${(Object.keys(regions) as Region[]).map((region) => `<div class="region-chapter terrain-${region}">
@@ -34,6 +35,7 @@ export function missionsView(profile: Profile, challenge: boolean, size: number,
           <h4>${spec.name}</h4><p>${spec.intro}</p>
           <p>Nota máxima: até ${spec.ratingRounds} rodadas, todos os aliados vivos e até 1 Corrosão.</p>
           <p>${current ? 'Primeira Purificação resgatada.' : 'Primeira Purificação: +3 Icor e 1 Núcleo de Maldição.'}</p>
+          ${enemyPreview({ encounter: id, challenge: challenge ? true : undefined })}
           ${expeditionLootOdds(profile, id, challenge)}
           <div class="detail-actions">
             <button class="small-button" data-action="expedition" data-value="${id}" ${open ? '' : 'disabled'}>${open ? 'Iniciar capítulo' : `Requer ${next}`}</button>
@@ -47,7 +49,8 @@ export function missionsView(profile: Profile, challenge: boolean, size: number,
       <p>Ganhe resíduos para a Forja ao vencer. Depois da primeira purificação da Torre, também podem cair peças do tier escolhido.</p>
       <div class="chapter-grid">${advancedTiers.map((tier) => {
         const blocked = tierChallengeBlock(profile, tier.id)
-        return `<article class="chapter"><h3>${tier.label}</h3><p>Níveis ${tier.minLevel}–${tier.maxLevel} · +${balance.loot.tierResiduePerClear} ${materialSpec(tier.materialId).name}</p>
+        return `<article class="chapter"><h3>${tier.label}</h3><p>Nível fixo ${tier.minLevel} · +${balance.loot.tierResiduePerClear} ${materialSpec(tier.materialId).name}</p>
+          ${enemyPreview({ encounter: tierChallengeZone, challenge: true, tier: tier.id })}
           ${expeditionLootOdds(profile, tierChallengeZone, true, tier.id)}
           <div class="detail-actions"><button class="small-button" data-action="tier-expedition" data-value="${tier.id}" ${blocked ? 'disabled' : ''}>${blocked ?? 'Iniciar desafio'}</button></div>
         </article>`
@@ -57,6 +60,7 @@ export function missionsView(profile: Profile, challenge: boolean, size: number,
       <section class="panel detail-panel">
         <div class="eyebrow">PROTÓTIPO LOCAL</div><h2>Ninhos de Calamidade</h2>
         <p>O herói lidera aliados controlados pelo jogo em uma equipe de 2 a 4 participantes. Cada posição tem seu próprio espólio. O núcleo anuncia quando um Abismo pode partir sua barreira.</p>
+        ${enemyPreview({ encounter: 'nest', challenge: challenge ? true : undefined, teamSize: size })}
         ${expeditionLootOdds(profile, 'nest', challenge)}
         <div class="detail-actions" aria-label="Tamanho da equipe">${[2, 3, 4].map((number) => `<button class="small-button" data-action="nest-size" data-value="${number}" aria-pressed="${size === number}">${number} participantes</button>`).join('')}</div>
         <button class="button primary" data-action="expedition" data-value="nest" ${zoneUnlocked(profile, 'nest') ? '' : 'disabled'}>${zoneUnlocked(profile, 'nest') ? `Entrar no ${zones.nest.name}` : `Requer ${zones.watch.name}`}</button>

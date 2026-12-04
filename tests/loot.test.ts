@@ -59,26 +59,26 @@ it('sorteia a chance de peça e a raridade em fluxos independentes e reproduzív
 })
 
 it('compõe fontes por inimigo, chefe, região, expedição, dificuldade e evento', () => {
-  const tables = battleLootTables(tower, 9)
+  const tables = battleLootTables(tower)
   expect(tables.map(({ id }) => id).filter((id) => !id.startsWith('material:'))).toEqual([
-    'enemy:glacier:0', 'enemy:frostcat:1', 'enemy:glacier:2', 'boss:observatory',
+    'enemy:glacier:0', 'enemy:frostcat:1', 'boss:spire-sentinel', 'boss:observatory',
     'region:ridge', 'dungeon:observatory', 'difficulty:challenge', 'event:expedition',
   ])
   expect(stockOdds(tables, 9).map(({ item }) => item)).toContain('watch-blueprint')
   expect(stockOdds(tables, 2).filter(({ item }) => !item.startsWith('material-'))).toEqual([])
-  expect(enemyGearOdds(tables, 9)).toHaveLength(3)
+  expect(enemyGearOdds(tables, 9)).toHaveLength(2)
   expect(enemyGearOdds(tables, 9).flatMap(({ rarities }) => rarities.map(({ rarity }) => rarity)))
     .not.toContain('Épico')
-  expect(enemyGearOdds(battleLootTables(watch, 9), 9)).toHaveLength(0)
+  expect(enemyGearOdds(battleLootTables(watch), 9)).toHaveLength(0)
   for (let seed = 0; seed < 1000; seed++) {
     for (const award of rollEnemyEquipment(tables, { ...tower, seed }, 9, 1)) {
       expect(['Comum', 'Incomum', 'Raro']).toContain(award.rarity)
     }
   }
   expect(lootCategory('ice-trophy')).toBe('boss')
-  const gate = battleLootTables({ encounter: 'gate' }, 2)
+  const gate = battleLootTables({ encounter: 'gate' })
   expect(rollStock(gate, 5, 1, 2)).toEqual([{ kind: 'stock', item: 'warden-trophy', amount: 1, source: 'boss:gate' }])
-  expect(battleLootTables({ encounter: 'gate' }, 2, true)).toHaveLength(2)
+  expect(battleLootTables({ encounter: 'gate' }, true)).toHaveLength(2)
 })
 
 it('sorteia quantidades inclusivas por posição e mantém garantias', () => {
@@ -111,7 +111,7 @@ it('garante a sexta vitória elegível, preserva outros contadores e registra um
   const guaranteed = startAttempt(profile, 'watch', missSeed)
   const won = settleAttempt(guaranteed, guaranteed.pending!, 'victory', now)
   expect(won.loot?.misses[key]).toBeUndefined()
-  expect(won.loot?.history[0]).toMatchObject({ id: `battle-${guaranteed.pending?.id}`, protected: true, revision: '13.0.0' })
+  expect(won.loot?.history[0]).toMatchObject({ id: `battle-${guaranteed.pending?.id}`, protected: true, revision: '14.0.0' })
   expect(won.loot?.history[0]?.awards).toEqual(expect.arrayContaining([
     expect.objectContaining({ kind: 'equipment' }), expect.objectContaining({ kind: 'gold' }), expect.objectContaining({ kind: 'xp' }),
   ]))

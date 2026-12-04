@@ -40,7 +40,7 @@ it('registra 11 famílias em cada tier com catálogo acessível e origens válid
     expect(rule.drop.regions.length).toBeGreaterThan(0)
     expect(rule.drop.max).toBeGreaterThanOrEqual(rule.drop.min)
     if (material.tier >= 2) {
-      const tables = battleLootTables({ ...tower, tier: material.tier }, 100)
+      const tables = battleLootTables({ ...tower, tier: material.tier })
       expect(stockOdds(tables, 100).find(({ item }) => item === material.id)?.chance).toBe(rule.drop.chance)
     }
   }
@@ -48,7 +48,7 @@ it('registra 11 famílias em cada tier com catálogo acessível e origens válid
 
 it('vincula drops à região, ao nível e à dificuldade', () => {
   const odds = (encounter: 'watch' | 'drowned' | 'frostpath', challenge?: true) =>
-    stockOdds(battleLootTables({ encounter, challenge }, 100), 100).map(({ item }) => item)
+    stockOdds(battleLootTables({ encounter, challenge }), 100).map(({ item }) => item)
   expect(odds('watch')).toContain(ore)
   expect(odds('watch')).not.toContain('material-1-crystal')
   expect(odds('watch')).not.toContain('material-1-stone')
@@ -56,8 +56,8 @@ it('vincula drops à região, ao nível e à dificuldade', () => {
   expect(odds('drowned', true)).toContain('material-1-ascension')
   expect(odds('frostpath')).toContain('material-1-crystal')
   expect(odds('frostpath', true)).not.toContain(steel)
-  expect(rollStock(battleLootTables(tower, 9), 1, 1, 9).some(({ item }) => item === steel)).toBe(false)
-  const amounts = Array.from({ length: 20 }, (_, seed) => rollStock(battleLootTables(tower, 10), seed, 1, 10)
+  expect(rollStock(battleLootTables(tower), 1, 1, 9).some(({ item }) => item === steel)).toBe(false)
+  const amounts = Array.from({ length: 20 }, (_, seed) => rollStock(battleLootTables(tower), seed, 1, 10)
     .find(({ item }) => item === steel)?.amount)
   expect(new Set(amounts)).toEqual(new Set([2, 3]))
 })

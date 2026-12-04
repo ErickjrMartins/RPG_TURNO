@@ -79,7 +79,7 @@ it('premia a primeira missão secundária e o desafio, com penalidade contra ini
   expect(settleAttempt(veteran, repeat.pending!, 'defeat').hero.xp).toBe(veteran.hero.xp)
 })
 
-it('escala o desafio avançado e paga o evento uma vez por dia', () => {
+it('usa níveis fixos nos desafios avançados e paga o evento uma vez por dia', () => {
   const hero = newProfile('Íris', 'mage', 'feminine')
   const veteran = { ...hero, hero: { ...hero.hero, xp: xpAtLevel(30) }, campaign: {
     ...hero.campaign, zones: { frostpath: { stars: 3, clears: 1 }, observatory: { stars: 2, clears: 1 } },
@@ -88,11 +88,13 @@ it('escala o desafio avançado e paga o evento uma vez por dia', () => {
   const challenge = startAttempt(veteran, 'observatory', 42, { challenge: true })
   const normalEnemies = startBattle(normal).units.filter((unit) => unit.team === 'enemies')
   const enemies = startBattle(challenge).units.filter((unit) => unit.team === 'enemies')
-  expect(enemies.map((unit) => unit.level)).toEqual([29, 29, 30])
+  expect(enemies.map((unit) => unit.level)).toEqual([11, 11, 12])
   expect(enemies[0]!.hp).toBeGreaterThan(normalEnemies[0]!.hp)
-  expect(enemies[2]!.elite).toBe(true)
+  expect(enemies[2]!.category).toBe('miniBoss')
   expect(victoryExperience(normal, normal.pending!)).toBe(0)
-  expect(victoryExperience(challenge, challenge.pending!)).toBe(Math.floor(experienceFor(veteran.hero.xp).required * 0.05))
+  expect(victoryExperience(challenge, challenge.pending!)).toBe(0)
+  const tiered = startAttempt(veteran, 'observatory', 42, { challenge: true, tier: 4 })
+  expect(victoryExperience(tiered, tiered.pending!)).toBe(Math.floor(experienceFor(veteran.hero.xp).required * 0.05))
 
   const now = Date.UTC(2026, 11, 2, 12)
   const daily = claimLogin(hero, now)

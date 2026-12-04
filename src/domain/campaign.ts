@@ -98,7 +98,7 @@ export function repeatableExpeditionAwards(zone: ZoneId, challenge: boolean, tie
 
 function resolveSpoils(attempt: Attempt, zone: ZoneId, first: boolean, heroLevel: number, misses: number) {
   const spec = zones[zone]
-  const tables = battleLootTables(attempt, heroLevel)
+  const tables = battleLootTables(attempt)
   const key = gearStreak(zone, !!attempt.challenge, attempt.tier)
   return Array.from({ length: zone === 'nest' ? attempt.teamSize ?? 2 : 1 }, (_, index) => {
     const seat = index + 1

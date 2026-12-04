@@ -1,5 +1,13 @@
 # Registro de desenvolvimento
 
+## Escalamento de inimigos e chefes · 0.20.0
+
+- Base no PR #42 mesclado. O BalanceConfig 14.0.0 adiciona a escala fixa de encontros e a configuração de categorias, dificuldade, região, tier e equipe. O Bloqueio e a Estação mantêm seus atributos de referência. O combate, as recompensas e a interface compartilham os níveis escolhidos.
+- Foram simuladas 32 sementes por classe e cenário. No Posto, Atirador e Canalizador passaram de 3 para 2 rodadas em média ao evoluir do nível 2 ao 20 com a mesma formação e equipamento. Metas e resultados são expressos em rodadas, pois a velocidade de reprodução da arena é ajustável.
+- Com formação de referência, a Torre T2 levou 4,5–5,0 rodadas e 90–100 de dano da equipe por rodada. T4 levou 9,6–10,0 rodadas e 125–130 de dano. Após reduzir a pressão nos níveis avançados, T10 levou 12,0–12,9 rodadas, 289–312 de dano e 61–73% de Vida restante em média por classe. Todas as classes venceram as 32 amostras nesses três tiers com o equipamento testado.
+- Em Ninhos normais de 2 a 4 participantes, as equipes venceram em 4,0–5,0 rodadas em média. Os companheiros do modo local foram usados para a amostra. A calibração com partidas reais fica pendente.
+- Passaram 160 testes, lint e build. A ficha da Torre, o minichefe, as quatro camadas e a transição de fase do Vigia foram verificados no Chromium em 1440 px e 390 px. A sessão de 390 px usou toque e modo offline.
+
 ## Poder Total · 0.19.0
 
 - Base no PR #41 mesclado. O BalanceConfig 13.0.0 adota os pesos de referência, compartilha os cálculos de crítico, habilidades e maestria com o combate e separa pontuação permanente de efeitos temporários.

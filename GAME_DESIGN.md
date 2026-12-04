@@ -256,7 +256,13 @@ O custo para subir de nível é `floor(100 × nível atual^1,8)`. Os primeiros t
 
 Na vitória, o herói recebe o XP dos inimigos comuns, elites e chefes derrotados. A Estação Aurora e o Bloqueio concluem missões principais. A primeira conclusão de uma expedição concede um bônus de missão secundária. Bloqueio e Observatório são marcos da campanha. Cada expedição rende XP de masmorra e o modo Desafio adiciona bônus. O calendário de login concede XP de evento uma vez ao dia. Reforços invocados, derrotas, varreduras e o Simulador ficam fora das recompensas de XP.
 
-Inimigos inferiores reduzem o XP por nível de diferença. A oito níveis abaixo, o combate correspondente deixa de conceder XP. O Desafio do Observatório escala os atributos dos inimigos até o nível do herói e dá uma recompensa proporcional à faixa de XP nos níveis avançados.
+Inimigos inferiores reduzem o XP por nível de diferença. A oito níveis abaixo, o combate correspondente deixa de conceder XP. A Torre das Cinzas tem nível fixo 9 no modo normal, 12 em Romper Selo e o nível inicial do tier nos desafios por família. Ao enfrentar a Torre no nível do chefe em um desafio, a recompensa usa um piso percentual da faixa de XP.
+
+Nível, categoria, tier, região, dificuldade e tipo de conteúdo definem a ficha do inimigo. A campanha usa níveis fixos. Comuns e elites dividem a primeira onda das expedições. Minichefes aparecem na Cobertura da Geada e na Torre das Cinzas. Os chefes especiais da Torre e do Ninho têm resistências e mecânicas próprias. A ficha da missão mostra o nível, o Poder recomendado e as habilidades de cada fase. O Poder recomendado serve como referência de preparação.
+
+O HUD de chefes usa a Vida de combate para desenhar de duas a quatro camadas. A fase muda na última camada, quando o Custódio chama reforço ou quando um Abismo rompe a barreira do Ninho. A mudança atualiza a paleta e a habilidade do chefe. Cada minichefe e chefe principal tem sua própria tabela de espólios.
+
+No Ninho, a seleção de dois a quatro participantes altera Vida, Ataque e Defesa dos inimigos. Cada posição extra da equipe é preenchida por um aliado controlado pelo jogo. O modo por turnos permite medir dano por rodada, sobrevivência e rodadas até a vitória. A velocidade visual da arena varia com os controles do jogador.
 
 A expansão PvE prevê novas regiões, pesquisa, forja ampliada, talentos, gemas, masmorras, montaria, criatura auxiliar, desafios locais e conquistas. Um QTE acessível é uma possibilidade para experimento futuro. Conta, PvP, guildas, combate cooperativo, chat e eventos online constituem uma fase posterior independente da presença na Pátio de Alvor.
 

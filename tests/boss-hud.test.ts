@@ -3,6 +3,7 @@ import type { EncounterId } from '../src/content/adventure'
 import { zone, zonesIds } from '../src/content/campaign'
 import { advanceBattle, playerAction, startBattle } from '../src/domain/battle'
 import { newProfile } from '../src/domain/profile'
+import { encounterBoss } from '../src/domain/enemy-scaling'
 import { bossHudState } from '../src/ui/boss-hud'
 
 function encounter(id: EncounterId) {
@@ -35,13 +36,15 @@ describe('HUD de chefes', () => {
     expect(action.events).toContainEqual(expect.objectContaining({ kind: 'action', actor: 'warden', ability: 'Corte do Véu' }))
   })
 
-  it.each(zonesIds)('mostra o chefe de %s apenas após eliminar os focos', (id) => {
+  it.each(zonesIds)('mostra o chefe principal de %s após eliminar os focos', (id) => {
     const battle = encounter(id)
-    expect(bossHudState(battle)).toBeUndefined()
+    if (id === 'frostpath' || id === 'observatory') expect(bossHudState(battle)?.unit.category).toBe('miniBoss')
+    else expect(bossHudState(battle)).toBeUndefined()
     for (const unit of battle.units) if (unit.team === 'enemies') unit.hp = 0
     const emerged = advanceBattle({ ...battle, phase: 'resolution' }).state
+    const hp = encounterBoss(battle.enemyScale)!.stats.hp
     expect(bossHudState(emerged)).toMatchObject({
-      unit: { boss: id, name: zone(id).core.name, hp: zone(id).core.stats.hp, maxHp: zone(id).core.stats.hp },
+      unit: { boss: id, name: zone(id).core.name, hp, maxHp: hp },
       fill: 1,
     })
     if (id === 'nest') {

@@ -287,7 +287,7 @@ export function settleAttempt(profile: Profile, attempt: Attempt, result: 'victo
     const prepared = { ...profile, gold, supplies: profile.supplies + reward.supplies }
     return eventMission(rewardExpedition(prepared, active, encounter, heroLevel, now, currency, score), now)
   }
-  const tables = battleLootTables(active, heroLevel, score?.reinforced)
+  const tables = battleLootTables(active, score?.reinforced)
   const materials = [
     ...stockAwards(balance.loot.fixed[encounter], source),
     ...rollStock(tables, active.seed, 1, heroLevel),

@@ -75,7 +75,7 @@ it('fabrica a edição lendária com atributos idênticos à previsão e preserv
 
 it('mantém o tempo esperado de obtenção da receita T4 dentro de uma faixa de vitórias', () => {
   const attempt = { encounter: tierChallengeZone, challenge: true, tier: 4 } as const
-  const tables = battleLootTables(attempt, 30)
+  const tables = battleLootTables(attempt)
   const inputs = craftingDetails(ready(), blade, 'signature').materials
   const sample = Array.from({ length: 128 }, (_, trial) => {
     const counts = new Map<string, number>()
