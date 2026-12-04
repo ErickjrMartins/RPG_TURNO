@@ -1,10 +1,9 @@
 import { balance, type BalanceConfig } from '../content/balance'
 import { bundledBalance } from '../content/balance/runtime'
 
-const { maxLevel } = balance.experience.hero
-export const maxHeroLevel = maxLevel
-export const thresholds = buildThresholds(balance.experience.hero)
 const bundledThresholds = buildThresholds(bundledBalance.experience.hero)
+const cachedCurves = new WeakMap<BalanceConfig['experience']['hero'], readonly number[]>([[bundledBalance.experience.hero, bundledThresholds]])
+export const maxHeroLevel = bundledBalance.experience.hero.maxLevel
 
 function buildThresholds({ baseXp, exponent, maxLevel, xpThresholds }: BalanceConfig['experience']['hero']): readonly number[] {
   if (xpThresholds) return xpThresholds
@@ -12,15 +11,25 @@ function buildThresholds({ baseXp, exponent, maxLevel, xpThresholds }: BalanceCo
   for (let level = 1; level < maxLevel; level++) {
     values.push(values[level - 1]! + Math.floor(baseXp * level ** exponent))
   }
-  return values
+  return Object.freeze(values)
+}
+
+export function xpThresholds(): readonly number[] {
+  const rule = balance.experience.hero
+  const saved = cachedCurves.get(rule)
+  if (saved) return saved
+  const curve = buildThresholds(rule)
+  cachedCurves.set(rule, curve)
+  return curve
 }
 
 export function xpAtLevel(level: number): number {
-  return thresholds[Math.min(maxLevel, Math.max(1, level)) - 1]!
+  const curve = xpThresholds()
+  return curve[Math.min(curve.length, Math.max(1, level)) - 1]!
 }
 
 export function levelFor(totalXp: number): number {
-  return levelInCurve(totalXp, thresholds)
+  return levelInCurve(totalXp, xpThresholds())
 }
 
 function levelInCurve(totalXp: number, curve: readonly number[]): number {
@@ -35,15 +44,16 @@ function levelInCurve(totalXp: number, curve: readonly number[]): number {
 }
 
 export function validXpBasis(value: unknown): value is readonly number[] {
-  return Array.isArray(value) && value.length === maxLevel && value[0] === 0
+  return Array.isArray(value) && value.length === maxHeroLevel && value[0] === 0
     && value.every((entry, i) => Number.isSafeInteger(entry) && (i === 0 || entry > value[i - 1]))
 }
 
 export function rebaseXp(xp: number, basis: readonly number[] = bundledThresholds): number {
-  if (basis.every((value, index) => value === thresholds[index])) return xp
+  const curve = xpThresholds()
+  if (basis === curve || basis.every((value, index) => value === curve[index])) return xp
   const level = levelInCurve(xp, basis)
   const start = xpAtLevel(level)
-  if (level === maxLevel) return start
+  if (level === curve.length) return start
   const previous = basis[level - 1]!
   const range = xpAtLevel(level + 1) - start
   const offset = BigInt(xp - previous) * BigInt(range) / BigInt(basis[level]! - previous)
@@ -52,13 +62,13 @@ export function rebaseXp(xp: number, basis: readonly number[] = bundledThreshold
 
 export function experienceFor(totalXp: number) {
   const level = levelFor(totalXp)
-  const atMax = level === maxLevel
+  const atMax = level === maxHeroLevel
   const start = xpAtLevel(level)
   return { level, current: atMax ? 0 : totalXp - start, required: xpAtLevel(level + 1) - start, atMax }
 }
 
 export function gainExperience(totalXp: number, reward: number): number {
-  return totalXp + Math.min(reward, Math.max(0, xpAtLevel(maxLevel) - totalXp))
+  return totalXp + Math.min(reward, Math.max(0, xpAtLevel(maxHeroLevel) - totalXp))
 }
 
 export function migrateLegacyXp(totalXp: number): number {

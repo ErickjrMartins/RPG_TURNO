@@ -18,9 +18,8 @@ interface MaterialTask {
   level: number
 }
 
-const config = balance.materials
-
 export function materialTasks(profile: Profile, material: FamilyMaterial, now = Date.now()) {
+  const config = balance.materials
   const tasks: MaterialTask[] = []
   const rule = config.families[material.family]
   const tier = equipmentTier(material.tier)!

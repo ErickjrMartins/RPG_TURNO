@@ -6,14 +6,13 @@ import { enemyXpMultiplier, gainExperience, levelFor, xpAtLevel } from './experi
 import type { Attempt, Profile } from './profile'
 import { addStock } from './relicary'
 
-const config = balance.dungeons
 type DungeonAttempt = Pick<Attempt, 'encounter' | 'tier' | 'difficulty'>
 
 export function dungeonSelection(attempt: DungeonAttempt) {
   const route = dungeonRoute(attempt.tier)
   const difficulty = attempt.difficulty
   if (!route || !isDungeonDifficulty(difficulty) || route.zone !== attempt.encounter) return undefined
-  return { route, difficulty, rules: config.difficulties[difficulty], level: dungeonLevel(route.tier.id, difficulty) }
+  return { route, difficulty, rules: balance.dungeons.difficulties[difficulty], level: dungeonLevel(route.tier.id, difficulty) }
 }
 
 export function dungeonBlock(profile: Profile, tier: number, difficulty: DungeonDifficulty): string | undefined {
@@ -39,7 +38,8 @@ export function dungeonRewardQuote(profile: Profile, attempt: DungeonAttempt) {
   const xpRange = xpAtLevel(xpLevel + 1) - xpAtLevel(xpLevel)
   const share = (rules.xpShare + (first ? firstClearXpShare : 0)) * (tier >= advancedTier ? advancedXpFactor : 1)
   const xp = gainExperience(profile.hero.xp, Math.floor(xpRange * share * enemyXpMultiplier(heroLevel, level))) - profile.hero.xp
-  const gold = Math.floor((config.baseGold + (tier - 1) * config.goldPerTier) * rules.rewardScale)
+  const { baseGold, goldPerTier } = balance.dungeons
+  const gold = Math.floor((baseGold + (tier - 1) * goldPerTier) * rules.rewardScale)
   const stock: Partial<Record<StockId, number>> = { [route.materialId]: rules.seals + (first ? rules.firstSeals : 0) }
   if (tier > 1) stock[route.tier.materialId] = rules.residue
   else stock.ash = rules.residue
@@ -49,7 +49,7 @@ export function dungeonRewardQuote(profile: Profile, attempt: DungeonAttempt) {
 export function dungeonExchangePlan(profile: Profile, tier: number) {
   const route = dungeonRoute(tier)
   if (!route) return undefined
-  const cost = config.exchangeCost
+  const cost = balance.dungeons.exchangeCost
   const output: StockId = tier > 1 ? route.tier.materialId : 'refinement-stone'
   const available = profile.relicary.stock[route.materialId] ?? 0
   const blocked = profile.pending || !profile.completed.includes('gate') || available < cost

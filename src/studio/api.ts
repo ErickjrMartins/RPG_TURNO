@@ -1,5 +1,6 @@
 import { bundledBalance } from '../content/balance/runtime'
 import { validateStudioBalance } from '../content/balance/studio-fields'
+import { activeBalance, bundledVersion, versionRevision, type BalanceVersion } from '../server/balance-revisions'
 
 export const adminBalancePath = '/api/balance-studio'
 export const activeBalancePath = '/api/balance/active'
@@ -13,24 +14,9 @@ interface Statement {
   run(): Promise<{ meta: { changes: number } }>
 }
 export interface BalanceDatabase { prepare(query: string): Statement }
-type VersionRow = { version: number; label: string; author: string; created_at: string | null; restored_from: number | null }
-const builtin = { version: 0, label: 'Configuração da build', author: 'Repositório', created_at: null, restored_from: null }
 
 function json(data: unknown, status = 200) {
   return Response.json(data, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } })
-}
-
-async function latest(db: BalanceDatabase) {
-  const row = await db.prepare('SELECT * FROM balance_versions ORDER BY version DESC LIMIT 1').first<VersionRow & { config: string }>()
-  if (!row) return { ...builtin, head: 0, config: bundledBalance }
-  const { config, ...metadata } = row
-  const candidate = JSON.parse(config)
-  if (candidate.schemaVersion !== bundledBalance.schemaVersion) return { ...builtin, head: row.version, config: bundledBalance }
-  return { ...metadata, head: row.version, config: validateStudioBalance(candidate, revision(row.version)) }
-}
-
-function revision(version: number): string {
-  return `${bundledBalance.schemaVersion}.0.${version}`
 }
 
 function versionId(value: unknown): value is number {
@@ -62,7 +48,7 @@ export async function handleBalanceRequest(request: Request, actor: string | nul
   const url = new URL(request.url)
   if (url.pathname === activeBalancePath) {
     if (request.method !== 'GET') return json({ error: 'Método inválido.' }, 405)
-    const config = db ? await latest(db).then((row) => row.config).catch(() => null) : bundledBalance
+    const config = db ? await activeBalance(db).then((row) => row.config).catch(() => null) : bundledBalance
     return config ? json({ config }) : json({ error: 'Revisão ativa indisponível.' }, 503)
   }
   if (url.pathname === `${adminBalancePath}/access` && request.method === 'GET') return json({ allowed: !!actor && !!db })
@@ -75,17 +61,17 @@ export async function handleBalanceRequest(request: Request, actor: string | nul
       const selected = url.searchParams.get('version')
       if (selected !== null) {
         if (!/^\d+$/.test(selected) || !versionId(Number(selected))) return json({ error: 'Revisão inválida.' }, 400)
-        if (Number(selected) === 0) return json({ version: { ...builtin, config: bundledBalance } })
-        const row = await db.prepare('SELECT * FROM balance_versions WHERE version = ?').bind(Number(selected)).first<VersionRow & { config: string }>()
+        if (Number(selected) === 0) return json({ version: { ...bundledVersion, config: bundledBalance } })
+        const row = await db.prepare('SELECT * FROM balance_versions WHERE version = ?').bind(Number(selected)).first<BalanceVersion & { config: string }>()
         return row ? json({ version: { ...row, config: JSON.parse(row.config) } }) : json({ error: 'Revisão indisponível.' }, 404)
       }
-      const active = await latest(db)
+      const active = await activeBalance(db)
       const before = url.searchParams.get('before')
       if (before !== null && (!/^\d+$/.test(before) || !versionId(Number(before)))) return json({ error: 'Cursor inválido.' }, 400)
       const { results } = await db.prepare('SELECT version, label, author, created_at, restored_from FROM balance_versions WHERE version < ? ORDER BY version DESC LIMIT 31')
-        .bind(before === null ? Number.MAX_SAFE_INTEGER : Number(before)).all<VersionRow>()
+        .bind(before === null ? Number.MAX_SAFE_INTEGER : Number(before)).all<BalanceVersion>()
       const previous = results.length > 30 ? results[29]!.version : null
-      return json({ active, versions: [...results.slice(0, 30), ...(previous === null ? [builtin] : [])], previous })
+      return json({ active, versions: [...results.slice(0, 30), ...(previous === null ? [bundledVersion] : [])], previous })
     }
     if (request.method !== 'POST') return json({ error: 'Método inválido.' }, 405)
     if (request.headers.get('origin') !== url.origin || !/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type') ?? '')) {
@@ -96,7 +82,7 @@ export async function handleBalanceRequest(request: Request, actor: string | nul
     if (!versionId(expected) || typeof label !== 'string' || !label.trim() || label.length > 100 || /[\u0000-\u001f\u007f]/u.test(label)) {
       return json({ error: 'Informe a revisão ativa esperada e um nome de até 100 caracteres.' }, 400)
     }
-    const current = await latest(db)
+    const current = await activeBalance(db)
     if (current.version !== expected) return json({ error: 'Outra revisão já foi ativada. Recarregue o histórico e revise seu rascunho.' }, 409)
     let target: unknown = payload.config
     let restoredFrom: number | null = null
@@ -107,7 +93,7 @@ export async function handleBalanceRequest(request: Request, actor: string | nul
       target = row ? JSON.parse(row.config) : bundledBalance
     } else if (action !== 'publish') return json({ error: 'Ação inválida.' }, 400)
     const next = current.head + 1
-    const config = validateStudioBalance(target, revision(next))
+    const config = validateStudioBalance(target, versionRevision(next))
     const created = new Date().toISOString()
     const result = await db.prepare(`INSERT INTO balance_versions (version, label, author, created_at, restored_from, config)
       SELECT ?, ?, ?, ?, ?, ? WHERE COALESCE((SELECT MAX(version) FROM balance_versions), 0) = ?`)

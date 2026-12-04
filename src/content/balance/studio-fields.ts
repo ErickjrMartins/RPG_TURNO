@@ -33,7 +33,7 @@ export function writeField(config: unknown, path: string, value: unknown): void 
   target[key] = value
 }
 
-export function validateStudioBalance(value: unknown, revision: string) {
+export function validateStudioBalance(value: unknown, revision?: string) {
   const candidate = parseBalanceConfig(value)
   const canonical = structuredClone(bundledBalance)
   for (const { paths } of studioFields) for (const path of paths) writeField(canonical, path, readField(candidate, path))
@@ -52,6 +52,7 @@ export function validateStudioBalance(value: unknown, revision: string) {
   if (edited.some(({ credits }) => credits > Math.max(...candidate.economy.city.goldLimits))) {
     throw new Error('BalanceConfig.crafting.recipes: o preço ultrapassa a capacidade máxima da Tesouraria.')
   }
+  if (revision === undefined || revision === candidate.revision) return candidate
   writeField(canonical, 'revision', revision)
   return parseBalanceConfig(canonical)
 }

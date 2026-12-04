@@ -1,5 +1,12 @@
 # Registro de desenvolvimento
 
+## Central de balanceamento · Fase 2 · 0.28.0
+
+- Base no PR #51 mesclado. O navegador e a progressão online consultam a revisão ativa validada pelo Studio. Uma batalha online recupera pelo histórico as regras aplicadas ao começar. A transação usa essa revisão até concluir o combate e calcular a recompensa. [Revisões](../src/server/balance-revisions.ts) · [Progressão](../src/server/progression-api.ts)
+- Os cálculos de XP, atributos, Forja, materiais, loot e recompensas usam a revisão selecionada. Derivações em cache são indexadas pela configuração. O contexto de cálculo é síncrono e sai de escopo antes de qualquer gravação assíncrona. [Contrato de execução](../src/content/balance/runtime.ts)
+- Os valores padrão e os formatos de save permanecem os mesmos. O XP é convertido entre curvas compatíveis pelo nível e pela fração da faixa. Referências históricas indisponíveis conservam a opção de abandonar a batalha online. A próxima fase proposta cobre a política da Bolsa, a reserva e a compatibilidade das famílias de equipamentos. [Plano](RPG_PROGRESSION_PLAN.md#fase-2--revisões-da-central-de-balanceamento)
+- Passaram 193 testes, lint, build para Sites e as suítes Chromium de campanha, Forja e Studio. Os testes cobrem duas batalhas online em revisões diferentes, publicação, restauração, idempotência e cache offline. A simulação completa reproduziu o mesmo relatório da auditoria, com SHA-256 `ee3d406ac4b9e4fa97ed6f39ea785c58ff9f49c40d0c0c889b72513fd490533a`. [Paridade](../tests/server-progression.test.mjs) · [Fórmulas](../tests/balance-revisions.test.ts)
+
 ## Auditoria da arquitetura · Fase 1
 
 - Auditoria na base 0.27.0 com o PR #50 mesclado. O diagnóstico documenta as fórmulas, os contratos de persistência e os conflitos de revisão, capacidade, ritmo e hospedagem. O plano propõe nove fases com critérios de conclusão. [Relatório e plano](RPG_ARCHITECTURE_AUDIT.md)

@@ -6,10 +6,7 @@ import type { EquipmentRate, Rarity } from '../content/rarities'
 import { equipmentRateKeys, pins, relicAttributes, relicSpec, type Bonuses, type EquipmentRates, type RelicId, type StockId } from '../content/relics'
 import type { Relic } from './relicary'
 
-const equipment = balance.equipment
-const recipes = new Map(balance.crafting.recipes?.map((recipe) => [recipe.outputId, recipe]))
-
-export type EquipmentSource = keyof typeof equipment.acquisitionLevels
+export type EquipmentSource = keyof typeof balance.equipment.acquisitionLevels
 export type EquipmentOwner = 'hero' | TroopId
 export interface EquipmentEdition {
   source: EquipmentSource
@@ -24,7 +21,7 @@ export type GearWearer = { owner: 'hero'; classId: ClassId; level: number } | { 
 
 export function equipmentEdition(id: Relic['id'], source: EquipmentSource, rarity?: Rarity): EquipmentEdition {
   const family = relicSpec(id).family
-  const level = family === undefined ? equipment.acquisitionLevels[source] : equipmentTier(family)!.minLevel
+  const level = family === undefined ? balance.equipment.acquisitionLevels[source] : equipmentTier(family)!.minLevel
   return { source, level, ...(rarity ? { rarity } : {}) }
 }
 
@@ -35,8 +32,8 @@ type EquipmentRecipe = Omit<NonNullable<typeof balance.crafting.recipes>[number]
 export function equipmentRecipe(id: Relic['id']): EquipmentRecipe | undefined {
   const tier = equipmentTier(relicSpec(id).family ?? 1)!
   if (tier.id === 1) {
-    if (!relicSpec(id).family) return recipes.get(id)
-    const { ash, ichor, credits } = equipment.collections.recruitsArmor
+    if (!relicSpec(id).family) return balance.crafting.recipes?.find(({ outputId }) => outputId === id)
+    const { ash, ichor, credits } = balance.equipment.collections.recruitsArmor
     return { id: `forge-${id}`, outputId: id, outputQuantity: 1, materials: { ash, ichor }, credits, successChance: null }
   }
   const { residue, ash, ichor, baseCredits, creditsPerTier } = balance.crafting.tierRecipes
@@ -61,7 +58,7 @@ export function equipmentBlock(item: Relic, wearer: GearWearer): string | undefi
 }
 
 export function gemSlotsFor(item: Pick<Relic, 'grade' | 'id' | 'edition'>): number {
-  const extra = item.edition ? equipment.rarities[rarityFor(item)].extraSockets : 0
+  const extra = item.edition ? balance.equipment.rarities[rarityFor(item)].extraSockets : 0
   return item.grade + balance.enhancement.pinSlotsAboveGrade + extra
 }
 
@@ -89,6 +86,7 @@ export function baseRelicAttributes(id: RelicId): Bonuses {
 }
 
 export function equipmentBonuses(item: Relic): Required<Bonuses> & EquipmentRates & { affinity: number } {
+  const { equipment } = balance
   const spec = relicSpec(item.id)
   const base = baseRelicAttributes(item.id)
   const historicalRank = item.strengtheningStart ?? item.refine

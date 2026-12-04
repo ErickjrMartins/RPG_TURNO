@@ -69,29 +69,29 @@ export const abyssSpecs = {
 } as const satisfies Record<ClassId, Skill & { tint: string }>
 
 export const encounters = {
-  watch: { ...zones.watch, reward: { ...balance.dungeonRewards.encounters.watch, itemId: null } },
-  hollow: { ...zones.hollow, reward: { ...balance.dungeonRewards.encounters.hollow, itemId: null } },
-  core: { ...zones.core, reward: { ...balance.dungeonRewards.encounters.core, itemId: null } },
-  drowned: { ...zones.drowned, reward: { ...balance.dungeonRewards.encounters.drowned, itemId: null } },
-  mothvault: { ...zones.mothvault, reward: { ...balance.dungeonRewards.encounters.mothvault, itemId: null } },
-  frostpath: { ...zones.frostpath, reward: { ...balance.dungeonRewards.encounters.frostpath, itemId: null } },
-  observatory: { ...zones.observatory, reward: { ...balance.dungeonRewards.encounters.observatory, itemId: null } },
-  nest: { ...zones.nest, reward: { ...balance.dungeonRewards.encounters.nest, itemId: null } },
+  watch: { ...zones.watch, get reward() { return { ...balance.dungeonRewards.encounters.watch, itemId: null } as const } },
+  hollow: { ...zones.hollow, get reward() { return { ...balance.dungeonRewards.encounters.hollow, itemId: null } as const } },
+  core: { ...zones.core, get reward() { return { ...balance.dungeonRewards.encounters.core, itemId: null } as const } },
+  drowned: { ...zones.drowned, get reward() { return { ...balance.dungeonRewards.encounters.drowned, itemId: null } as const } },
+  mothvault: { ...zones.mothvault, get reward() { return { ...balance.dungeonRewards.encounters.mothvault, itemId: null } as const } },
+  frostpath: { ...zones.frostpath, get reward() { return { ...balance.dungeonRewards.encounters.frostpath, itemId: null } as const } },
+  observatory: { ...zones.observatory, get reward() { return { ...balance.dungeonRewards.encounters.observatory, itemId: null } as const } },
+  nest: { ...zones.nest, get reward() { return { ...balance.dungeonRewards.encounters.nest, itemId: null } as const } },
   ruins: {
     name: 'Estação Aurora',
     intro: 'A estação está interditada. Escolha uma habilidade e indique o alvo para conter a primeira maldição.',
-    reward: { ...balance.dungeonRewards.encounters.ruins, itemId: 'dawn-brooch' },
+    get reward() { return { ...balance.dungeonRewards.encounters.ruins, itemId: 'dawn-brooch' } as const },
   },
   gate: {
     name: 'Bloqueio da Linha 7',
     boss: 'Custódio da Linha 7',
     intro: 'Um trem parou atrás da barreira. O Custódio invoca reforço e muda de ataque abaixo de metade da vida.',
-    reward: { ...balance.dungeonRewards.encounters.gate, itemId: 'gate-insignia' },
+    get reward() { return { ...balance.dungeonRewards.encounters.gate, itemId: 'gate-insignia' } as const },
   },
   drill: {
     name: 'Simulador de Combate',
     intro: 'A Central montou um exercício com doze posições. Teste Juras e Abismos com uma formação completa.',
-    reward: { ...balance.dungeonRewards.encounters.drill, itemId: null },
+    get reward() { return { ...balance.dungeonRewards.encounters.drill, itemId: null } as const },
   },
 } as const
 

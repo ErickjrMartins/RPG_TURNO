@@ -4,9 +4,8 @@ import { equipmentBonuses } from './equipment-scaling'
 import type { Profile } from './profile'
 import { addStock, findRelic, type Relic } from './relicary'
 
-const config = balance.enhancement.refine
-
 export function strengtheningCosts(rank: number, failures = 0) {
+  const config = balance.enhancement.refine
   const baseChance = config.successByRank[rank - 1]
   if (baseChance === undefined) throw new Error('Grau de fortalecimento indisponível.')
   const chanceAt = (misses: number) => misses >= config.pity.guaranteeAfter
@@ -28,7 +27,7 @@ export function strengtheningCosts(rank: number, failures = 0) {
 }
 
 export function strengtheningDetails(profile: Profile, item: Relic) {
-  if (item.refine >= config.maxRank) return undefined
+  if (item.refine >= balance.enhancement.refine.maxRank) return undefined
   const failures = item.strengtheningFailures ?? 0
   const costs = strengtheningCosts(item.refine + 1, failures)
   const stock = profile.relicary.stock

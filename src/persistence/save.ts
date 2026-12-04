@@ -1,7 +1,7 @@
 import { decodeProfile, isProfile, type Profile } from '../domain/profile'
 import { balance, type BalanceConfig } from '../content/balance'
 import { bundledBalance } from '../content/balance/runtime'
-import { rebaseXp, thresholds, validXpBasis } from '../domain/experience'
+import { rebaseXp, xpThresholds, validXpBasis } from '../domain/experience'
 import { backupKey, campaignKey, openGameDatabase, profileStore } from './database'
 
 type StoredProfile = Profile & { xpBasis?: readonly number[]; pendingBalance?: BalanceConfig }
@@ -18,7 +18,7 @@ function storeProfile(profile: Profile): StoredProfile {
   const bundled = balance.revision === bundledBalance.revision
   const current: StoredProfile = { ...profile }
   if (bundled) delete current.xpBasis
-  else current.xpBasis = thresholds
+  else current.xpBasis = xpThresholds()
   if (profile.pending && !bundled) current.pendingBalance = balance
   else delete current.pendingBalance
   return current

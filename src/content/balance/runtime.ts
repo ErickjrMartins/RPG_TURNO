@@ -2,12 +2,19 @@ import { balanceDefaults } from './defaults'
 import { parseBalanceConfig, type BalanceConfig } from './schema'
 
 export const bundledBalance = parseBalanceConfig(balanceDefaults)
-let installed = bundledBalance
+export let balance = bundledBalance
 
-export function installBalance(candidate: unknown): void {
-  installed = parseBalanceConfig(candidate)
+export function installBalance(config: BalanceConfig): void {
+  balance = config
 }
 
-export function installedBalance(): BalanceConfig {
-  return installed
+// Load storage before entering this scope. A turn or quote resolves synchronously in one revision.
+export function withBalance<Result>(config: BalanceConfig, run: () => Result extends PromiseLike<unknown> ? never : Result): Result {
+  const previous = balance
+  balance = config
+  try {
+    return run()
+  } finally {
+    balance = previous
+  }
 }

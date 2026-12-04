@@ -8,9 +8,7 @@ export interface EconomyDay {
   merchant: number
 }
 
-const rules = balance.economy
-const limits = { repeat: rules.repeatCreditsPerDay, merchant: rules.merchantCreditsPerDay } as const
-type CreditBudget = keyof typeof limits
+type CreditBudget = 'repeat' | 'merchant'
 
 export function isEconomyDay(value: unknown): value is EconomyDay {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
@@ -25,7 +23,9 @@ function currentDay(profile: Profile, now: number): EconomyDay {
 }
 
 export function creditsRemaining(profile: Profile, budget: CreditBudget, now: number): number {
-  return Math.max(0, limits[budget] - currentDay(profile, now)[budget])
+  const { repeatCreditsPerDay, merchantCreditsPerDay } = balance.economy
+  const limit = budget === 'repeat' ? repeatCreditsPerDay : merchantCreditsPerDay
+  return Math.max(0, limit - currentDay(profile, now)[budget])
 }
 
 export function grantCredits(profile: Profile, requested: number, now: number, budget?: CreditBudget): Profile {

@@ -4,7 +4,7 @@ import { expect, it } from 'vitest'
 import { bundledBalance } from '../src/content/balance/runtime.ts'
 import { activeBalancePath, adminBalancePath, handleBalanceRequest } from '../src/studio/api.ts'
 import { runSimulations } from '../src/studio/simulations.ts'
-import { levelFor, rebaseXp, thresholds, xpAtLevel } from '../src/domain/experience.ts'
+import { levelFor, rebaseXp, xpThresholds, xpAtLevel } from '../src/domain/experience.ts'
 import hostedWorker from '../server/sites-worker.mjs'
 
 function database() {
@@ -67,6 +67,7 @@ it('simula a curva, PvE, equipamento, economia, fortalecimento e insumos pelas f
 })
 
 it('traduz XP gravado sob outra curva e preserva nível e proporção', () => {
+  const thresholds = xpThresholds()
   const old = thresholds.map((value) => value * 2)
   const xp = (xpAtLevel(9) + xpAtLevel(10)) * 2
   const sample = Math.floor(xp / 2)

@@ -14,7 +14,7 @@ import { craftRelic, type CraftMethod } from '../domain/crafting'
 import { exchangeDungeonSeal } from '../domain/dungeons'
 import { evolveEquipment, transferEquipment } from '../domain/equipment-migration'
 import { claimLogin, earnAppearance, spinAltar } from '../domain/events'
-import { rebaseXp, thresholds, validXpBasis } from '../domain/experience'
+import { rebaseXp, xpThresholds, validXpBasis } from '../domain/experience'
 import { isMageNode, resetMageTree, toggleMageSlot, trainMageNode } from '../domain/mage'
 import { materialActions, workMaterial } from '../domain/materials'
 import { saleDetails, sellRelic } from '../domain/merchant'
@@ -37,19 +37,27 @@ type Outcome = { kind: string; success?: boolean; rank?: number; phase?: Battle[
 const methods: readonly CraftMethod[] = ['standard', 'regional', 'fragments', 'signature']
 const missing = (message: string): never => { throw new ProgressionError(400, message) }
 
-export function decodeCampaign(raw: string): CampaignState {
+export function readCampaignState(raw: string): CampaignState {
   const stored = JSON.parse(raw) as CampaignState
   if (stored?.version !== 1 || !validXpBasis(stored.xpBasis) || typeof stored.rules !== 'string') {
     throw new Error('Formato da campanha online incompatível.')
   }
   const saved = stored.profile
   if (!saved?.hero || !Number.isSafeInteger(saved.hero.xp) || saved.hero.xp < 0) throw new Error('Campanha online inválida.')
-  const profile = decodeProfile({ ...saved, hero: { ...saved.hero, xp: rebaseXp(saved.hero.xp, stored.xpBasis) } })
   const battle = stored.battle
-  if (!profile || !!profile.pending !== !!battle || (battle && (battle.phase !== 'player'
-      || battle.attempt.id !== profile.pending?.id || battle.attempt.seed !== profile.pending.seed
-      || battle.attempt.encounter !== profile.pending.encounter))) throw new Error('Campanha online inválida.')
-  return { ...stored, profile }
+  if (!!saved.pending !== !!battle || (battle && (battle.phase !== 'player' || battle.attempt.id !== saved.pending?.id
+      || battle.attempt.seed !== saved.pending.seed || battle.attempt.encounter !== saved.pending.encounter))) {
+    throw new Error('Campanha online inválida.')
+  }
+  return stored
+}
+
+export function decodeCampaign(raw: string | CampaignState): CampaignState {
+  const stored = typeof raw === 'string' ? readCampaignState(raw) : raw
+  const saved = stored.profile
+  const profile = decodeProfile({ ...saved, hero: { ...saved.hero, xp: rebaseXp(saved.hero.xp, stored.xpBasis) } })
+  if (!profile) throw new Error('Campanha online inválida.')
+  return { ...stored, profile, rules: stored.battle ? stored.rules : balance.revision, xpBasis: xpThresholds() }
 }
 
 function attemptOptions(args: ProgressionCommand['args']) {
@@ -125,7 +133,7 @@ export function applyProgression(current: CampaignState | null, command: Progres
   }
   profile = { ...profile, revision: `online-${command.expected + 1}` }
   if (!isProfile(profile) || !!profile.pending !== !!battle) throw new ProgressionError(503, 'O estado calculado não pôde ser salvo.')
-  return { next: { version: 1, rules: balance.revision, xpBasis: thresholds, profile, battle } satisfies CampaignState, outcome }
+  return { next: { version: 1, rules: balance.revision, xpBasis: xpThresholds(), profile, battle } satisfies CampaignState, outcome }
 }
 
 function atBase(profile: Profile, kind: ProgressionCommand['kind'], args: ProgressionCommand['args'], now: number, random: () => number, outcome: Outcome): Profile {
