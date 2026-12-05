@@ -6,6 +6,7 @@ import type { WalkPose } from '../game/map-walk'
 import { lobbySpawns, type Position } from '../game/plaza-ground'
 import { lobbyAvailable, type LobbyState } from '../game/lobby'
 import { lobbyCapacity, lobbyChatLimit } from '../game/lobby-protocol'
+import { lobbyMissions, lobbyModes, lobbySealPositions } from '../game/lobby-activity'
 import { safe } from './html'
 import { mapAvatar, paintMapVisitor, poseMapHero, positionMapActor } from './map-avatar'
 
@@ -20,6 +21,7 @@ export function lobbyView(hero: Profile['hero']): string {
       <div class="plaza-map lobby-map panel" style="--lobby-art:url('${background}')">
         <button class="plaza-ground" data-action="lobby-move" aria-label="Mover no santuário" aria-describedby="lobby-controls"></button>
         <div class="lobby-portal-glow" aria-hidden="true"></div>
+        <div data-lobby-ritual-markers aria-hidden="true"></div>
         ${lobbySpawns.map(({ x, y }, index) => `<span class="lobby-spawn" data-lobby-spawn="${index + 1}" aria-hidden="true"
           style="left:${x * 100}%;top:${y * 100}%"></span>`).join('')}
         <span class="plaza-avatar lobby-hero self" data-lobby-hero aria-hidden="true">
@@ -30,11 +32,12 @@ export function lobbyView(hero: Profile['hero']): string {
       <aside class="panel lobby-guide" aria-labelledby="lobby-portal-title">
         <div class="lobby-portal-status">
           <i aria-hidden="true"></i>
-          <div><h2 id="lobby-portal-title">Portal Ritual</h2><p>Selado</p></div>
+          <div><h2 id="lobby-portal-title">Portal Ritual</h2><p data-lobby-portal-status>Selado</p></div>
         </div>
         <p id="lobby-controls">Clique ou toque no piso. No teclado, mantenha WASD ou as setas pressionadas para caminhar.</p>
         ${lobbyAvailable ? `<section class="lobby-room" aria-labelledby="lobby-room-title">
           <h2 id="lobby-room-title">Sala multiplayer</h2>
+          <p data-lobby-notice role="status"></p>
           <div data-lobby-entry>
             <button class="button primary" data-action="lobby-create">Criar sala</button>
             <form id="lobby-join">
@@ -53,6 +56,24 @@ export function lobbyView(hero: Profile['hero']): string {
               <button class="button primary" data-action="lobby-ready">Ficar pronto</button>
               <button class="small-button" data-action="lobby-leave">Sair da sala</button>
             </div>
+            <section class="lobby-activity" aria-labelledby="lobby-activity-title">
+              <h2 id="lobby-activity-title">Atividade</h2>
+              <p data-lobby-selection></p>
+              <form id="lobby-activity-select">
+                <label for="lobby-mission">Missão</label>
+                <select id="lobby-mission" name="mission">${Object.entries(lobbyMissions).map(([id, { name }]) => `<option value="${id}">${name}</option>`).join('')}</select>
+                <label for="lobby-difficulty">Dificuldade</label>
+                <select id="lobby-difficulty" name="difficulty">${Object.entries(lobbyModes).map(([id, { name }]) => `<option value="${id}">${name}</option>`).join('')}</select>
+                <button class="small-button" type="submit">Confirmar atividade</button>
+              </form>
+              <p data-lobby-activity-status role="status"></p>
+              <p data-lobby-activity-timer></p>
+              <div class="lobby-room-actions">
+                <button class="button primary" data-action="lobby-launch" hidden>Iniciar atividade</button>
+                <button class="button primary" data-action="lobby-seal" hidden>Canalizar selo <kbd>E</kbd></button>
+                <button class="small-button" data-action="lobby-reset" hidden>Voltar à preparação</button>
+              </div>
+            </section>
             <ol class="lobby-roster" data-lobby-roster aria-label="Vagas do grupo"></ol>
             <section class="lobby-social" aria-labelledby="lobby-chat-title">
               <h2 id="lobby-chat-title">Chat da sala</h2>
@@ -65,7 +86,6 @@ export function lobbyView(hero: Profile['hero']): string {
               <button class="small-button" data-action="lobby-emote" title="Saudação equipada, atalho Y">Saudar <kbd>Y</kbd></button>
             </section>
           </div>
-          <p data-lobby-notice role="status"></p>
         </section>` : ''}
       </aside>
     </div>
@@ -114,6 +134,63 @@ function paintSocial(active: HTMLElement, state: LobbyState): void {
   for (const button of active.querySelectorAll<HTMLButtonElement>('#lobby-chat button, [data-action="lobby-emote"]')) {
     button.disabled = state.phase !== 'online' || state.pending
   }
+}
+
+function setLobbyText(node: Element, value: string): void {
+  if (node.textContent !== value) node.textContent = value
+}
+
+function paintActivity(view: HTMLElement, active: HTMLElement, map: HTMLElement, state: LobbyState): void {
+  const { mission, difficulty, phase, run, seconds } = state.activity
+  const waiting = phase === 'waiting'
+  const participating = run?.participants.includes(state.self)
+  const manages = state.leader === state.self && !!state.self
+  const disabled = state.pending || state.phase !== 'online'
+  const online = state.players.filter(({ connected }) => connected)
+  const minimum = lobbyMissions[mission].minPlayers
+  const enough = online.length >= minimum
+  const everyoneReady = online.every(({ ready }) => ready)
+  const board = map.querySelector<HTMLElement>('[data-lobby-ritual-markers]')!
+  const positions = lobbySealPositions(state.activity)
+  const sealCount = run?.sealed.length ?? 0
+  const staged = phase === 'active' || phase === 'complete'
+  const markerKey = staged && run ? JSON.stringify([run.id, run.sealed.map(({ node }) => node)]) : ''
+  if (board.dataset.ritual !== markerKey) {
+    board.dataset.ritual = markerKey
+    board.innerHTML = markerKey ? positions.map(({ x, y }, index) => `<i class="lobby-ritual-marker"
+      data-ritual-node="${index}" data-sealed="${run?.sealed.some(({ node }) => node === index)}" style="left:${x * 100}%;top:${y * 100}%"></i>`).join('') : ''
+  }
+  map.dataset.ritualPhase = state.room ? phase : 'waiting'
+  setLobbyText(view.querySelector('[data-lobby-portal-status]')!, phase === 'opening' ? 'Abrindo' : phase === 'active' ? 'Aberto' : 'Selado')
+  const choose = active.querySelector<HTMLFormElement>('#lobby-activity-select')!
+  choose.hidden = !waiting || !manages
+  const selected = `${state.room}:${mission}:${difficulty}`
+  if (choose.dataset.selection !== selected) {
+    choose.dataset.selection = selected
+    choose.querySelector<HTMLSelectElement>('#lobby-mission')!.value = mission
+    choose.querySelector<HTMLSelectElement>('#lobby-difficulty')!.value = difficulty
+  }
+  choose.querySelector('button')!.disabled = disabled
+  const launch = active.querySelector<HTMLButtonElement>('[data-action="lobby-launch"]')!
+  launch.hidden = !waiting || !manages
+  launch.disabled = disabled || !enough || !everyoneReady
+  const seal = active.querySelector<HTMLButtonElement>('[data-action="lobby-seal"]')!
+  seal.hidden = phase !== 'active' || !participating
+  seal.disabled = disabled
+  const reset = active.querySelector<HTMLButtonElement>('[data-action="lobby-reset"]')!
+  reset.hidden = !manages || (phase !== 'complete' && phase !== 'expired')
+  reset.disabled = disabled
+  active.querySelector<HTMLButtonElement>('[data-action="lobby-ready"]')!.hidden = !waiting
+  setLobbyText(active.querySelector('[data-lobby-selection]')!, `${lobbyMissions[mission].name} · ${lobbyModes[difficulty].name}`)
+  const help = {
+    waiting: enough ? 'Aguardando a confirmação do grupo.' : `Mínimo de ${minimum} jogadores conectados.`,
+    opening: 'O grupo está atravessando o portal.',
+    active: participating ? `Selos: ${sealCount}/${positions.length}. Aproxime-se e canalize.` : 'Você está observando esta tentativa.',
+    complete: 'Atividade concluída. O grupo estabilizou os selos.',
+    expired: 'O tempo acabou. O grupo pode tentar novamente.',
+  }
+  setLobbyText(active.querySelector('[data-lobby-activity-status]')!, help[phase])
+  setLobbyText(active.querySelector('[data-lobby-activity-timer]')!, phase === 'opening' ? `Abre em ${seconds} s` : phase === 'active' ? `${seconds} s restantes` : '')
 }
 
 function paintRoster(active: HTMLElement, state: LobbyState): void {
@@ -231,6 +308,11 @@ export function paintLobbyRoom(view: HTMLElement, state: LobbyState): void {
   if (notice.textContent !== message) notice.textContent = message
   if (state.room) {
     paintRoster(active, state)
+    paintActivity(view, active, map, state)
     paintSocial(active, state)
+  } else {
+    map.dataset.ritualPhase = 'waiting'
+    map.querySelector<HTMLElement>('[data-lobby-ritual-markers]')!.replaceChildren()
+    setLobbyText(view.querySelector('[data-lobby-portal-status]')!, 'Selado')
   }
 }

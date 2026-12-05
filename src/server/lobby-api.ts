@@ -1,6 +1,8 @@
 import { lobbyBodyLimit, lobbyCapacity, lobbyChatText, lobbyCodePattern, lobbyEmoteMs, lobbyHero, lobbyHistoryLimit,
   lobbyPlayerIdPattern, lobbyPose, lobbyTokenPattern, type LobbyMessage, type LobbyPlayer, type LobbyPose, type LobbySnapshot } from '../game/lobby-protocol'
 import { lobbyGround, lobbySpawns } from '../game/plaza-ground'
+import { initialLobbyActivity, isLobbyActivityAction, lobbyActivityView, type LobbyActivity } from '../game/lobby-activity'
+import { LobbyActivityError, updateLobbyActivity } from './lobby-activity'
 
 const awayMs = 8000
 const reserveMs = 60_000
@@ -17,7 +19,7 @@ interface Member extends Omit<LobbyPlayer, 'connected' | 'ready'> {
   lastChat?: number
   lastEmote?: number
 }
-interface RoomState { messages?: LobbyMessage[] }
+interface RoomState { messages?: LobbyMessage[]; activity?: LobbyActivity }
 interface StoredRoom { revision: number; members: string; state: string }
 interface Statement {
   bind(...args: Array<number | string>): Statement
@@ -48,7 +50,8 @@ function snapshot(room: string, self: string, leader: string, members: Member[],
     return { id, slot, name, classId, presentation, level, power, x, y, direction, connected, ready: connected && member.ready === true,
       emote: connected && emote && emote + lobbyEmoteMs > now ? emote : undefined }
   }).sort((a, b) => a.slot - b.slot)
-  return response({ room, self, leader, players, messages: state.messages ?? [] } satisfies LobbySnapshot)
+  return response({ room, self, leader, players, messages: state.messages ?? [],
+    activity: lobbyActivityView(state.activity ?? initialLobbyActivity, now) } satisfies LobbySnapshot)
 }
 
 function appendMessage(state: RoomState, text: string, by?: string): RoomState {
@@ -105,8 +108,9 @@ export async function handleLobby(request: Request, identity: string | null | un
   const chat = lobbyChatText(body?.text)
   const managing = action === 'transfer' || action === 'remove'
   const social = action === 'chat' || action === 'emote'
+  const activityAction = isLobbyActivityAction(action)
   if (typeof token !== 'string' || !lobbyTokenPattern.test(token)
-      || (action !== 'create' && action !== 'join' && action !== 'sync' && action !== 'leave' && action !== 'ready' && !managing && !social)
+      || (action !== 'create' && action !== 'join' && action !== 'sync' && action !== 'leave' && action !== 'ready' && !managing && !social && !activityAction)
       || (action === 'ready' && typeof ready !== 'boolean')
       || (action === 'chat' && !chat)
       || (managing && (typeof target !== 'string' || !lobbyPlayerIdPattern.test(target)))
@@ -146,11 +150,14 @@ export async function handleLobby(request: Request, identity: string | null | un
       if (!stored || members.length === 0) return response({ error: 'A sala expirou ou não existe.' }, 410)
       const previousState: RoomState = JSON.parse(stored.state)
       let state = previousState
+      const activity = state.activity ?? initialLobbyActivity
+      const activityPhase = lobbyActivityView(activity, now).phase
       for (const expired of previous.filter((entry) => !members.includes(entry))) state = appendMessage(state, `${expired.name} saiu por inatividade.`)
       const leaderBefore = electLeader(members, now)?.id
       let own = members.find((entry) => entry.account === account)
       if (own && own.token !== token) return response({ error: 'Esta conta já tem uma sessão nesta sala.' }, 409)
       if (action === 'join' && !own) {
+        if (activityPhase === 'opening' || activityPhase === 'active') return response({ error: 'Aguarde o grupo terminar a atividade.' }, 409)
         const slot = lobbySpawns.findIndex((_, index) => !members.some((entry) => entry.slot === index))
         if (slot === -1 || members.length >= lobbyCapacity) return response({ error: 'A sala está cheia.' }, 409)
         own = memberAt(slot, now)
@@ -163,8 +170,11 @@ export async function handleLobby(request: Request, identity: string | null | un
       if (action === 'leave') {
         members.splice(index, 1)
         state = appendMessage(state, `${own.name} saiu da sala.`)
-      } else if (action === 'sync' || action === 'ready' || managing || social) {
-        if ((action === 'ready' || social) && !present(own, now)) return response({ error: 'Reconecte antes de interagir com a sala.' }, 409)
+      } else if (action === 'sync' || action === 'ready' || managing || social || activityAction) {
+        if ((action === 'ready' || social || activityAction) && !present(own, now)) return response({ error: 'Reconecte antes de interagir com a sala.' }, 409)
+        if (action === 'ready' && (activityPhase !== 'waiting' || (body?.version ?? 0) !== activity.version)) {
+          return response({ error: 'A atividade mudou. Confira a seleção antes de confirmar.' }, 409)
+        }
         if (managing) {
           if (leaderBefore !== own.id || !present(own, now)) return response({ error: 'Apenas o líder pode gerenciar o grupo.' }, 403)
           const guest = members.find(({ id }) => id === target && id !== own.id)
@@ -191,6 +201,13 @@ export async function handleLobby(request: Request, identity: string | null | un
           state = appendMessage(state, isReady ? `${own.name} está pronto.` : `${own.name} cancelou a preparação.`)
         }
         members[members.indexOf(own)] = isReady === (own.ready === true) ? current : { ...current, ready: isReady }
+        if (activityAction) {
+          const update = updateLobbyActivity(activity, action, body!, current, members.filter((entry) => present(entry, now)),
+            leaderBefore === own.id, now)
+          if (update.activity !== activity) state = { ...state, activity: update.activity }
+          if (update.resetReady) members = members.map((entry) => entry.ready ? { ...entry, ready: false } : entry)
+          if (update.message) state = appendMessage(state, update.message)
+        }
       }
       const retained = members.find((entry) => entry.id === leaderBefore && present(entry, now))
       const leader = transfer ?? retained?.id ?? electLeader(members, now)?.id ?? ''
@@ -209,7 +226,8 @@ export async function handleLobby(request: Request, identity: string | null | un
       if (saved) return action === 'leave' ? response({ left: true }) : snapshot(room, own.id, leader, members, state, now)
     }
     return response({ error: 'A sala está ocupada. Tente novamente.' }, 503)
-  } catch {
+  } catch (cause) {
+    if (cause instanceof LobbyActivityError) return response({ error: cause.message }, cause.status)
     return response({ error: 'Salas indisponíveis no momento.' }, 503)
   }
 }

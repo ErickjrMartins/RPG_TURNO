@@ -1,6 +1,7 @@
 import { lobbyCapacity, lobbyCodePattern, lobbyHero, lobbyHistoryLimit, lobbyPath, lobbyPlayerIdPattern, lobbyPollMs, lobbyPose, lobbyTokenPattern,
   type LobbyCommand, type LobbyHero, type LobbyMessage, type LobbyPlayer, type LobbyPose, type LobbySnapshot } from './lobby-protocol'
 import type { PlazaHero } from './plaza'
+import { initialLobbyActivityView, readLobbySelection, type LobbyActivityView } from './lobby-activity'
 
 const sessionKey = 'aurora-lobby-session'
 interface Ticket { room: string; token: string; hero: string }
@@ -11,11 +12,13 @@ export interface LobbyState {
   leader: string
   players: LobbyPlayer[]
   messages: LobbyMessage[]
+  activity: LobbyActivityView
   notice: string
   pending: boolean
 }
 
-const local: LobbyState = { phase: 'local', room: '', self: '', leader: '', players: [], messages: [], notice: '', pending: false }
+const local: LobbyState = { phase: 'local', room: '', self: '', leader: '', players: [], messages: [],
+  activity: initialLobbyActivityView, notice: '', pending: false }
 export const lobbyAvailable = import.meta.env.MODE !== 'portable' && ['https:', 'http:'].includes(location.protocol)
 
 function storedTicket(): Ticket | undefined {
@@ -71,7 +74,8 @@ function decode(value: unknown): LobbySnapshot {
   const leader = players.some(({ id }) => id === data.leader) ? data.leader! : players[0]!.id
   const messages = Array.isArray(data.messages) ? data.messages.slice(-lobbyHistoryLimit).filter((entry) => entry
     && typeof entry.id === 'string' && typeof entry.text === 'string' && (entry.by === undefined || typeof entry.by === 'string')) : []
-  return { room: data.room, self: data.self, leader, players, messages }
+  const activity = data.activity && readLobbySelection(data.activity) ? data.activity : initialLobbyActivityView
+  return { room: data.room, self: data.self, leader, players, messages, activity }
 }
 
 export class Lobby {

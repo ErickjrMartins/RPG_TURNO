@@ -102,6 +102,35 @@
 .lobby-room-actions { margin-bottom: 9px; }
 .lobby-member-actions { grid-column: 1 / -1; }
 .lobby-member-actions .small-button { min-height: 32px; font-size: 12px; }
+.lobby-activity { border-top: 1px solid #51475d; padding: 9px 0 0; margin-bottom: 9px; }
+.lobby-activity h2, .lobby-activity p { margin-bottom: 5px; }
+.lobby-activity select { width: 100%; min-height: 33px; margin: 2px 0 6px; }
+.lobby-activity [hidden], .lobby-room-actions [hidden] { display: none; }
+.lobby-activity [data-lobby-activity-timer]:empty { display: none; }
+.lobby-activity [data-lobby-activity-timer] { color: #ffe3ad; font-variant-numeric: tabular-nums; }
+.lobby-map[data-ritual-phase="opening"] .lobby-portal-glow,
+.lobby-map[data-ritual-phase="active"] .lobby-portal-glow {
+  background: radial-gradient(ellipse at 50% 60%, #d0a5ffbb, #7944d94a 62%, transparent 76%);
+  opacity: .95;
+}
+.lobby-map[data-ritual-phase="active"] .lobby-spawn { opacity: .30; }
+.lobby-ritual-marker {
+  position: absolute;
+  z-index: 2;
+  width: 8%;
+  aspect-ratio: 2.8;
+  translate: -50% -50%;
+  border: 1px solid #f1c4ff;
+  border-radius: 50%;
+  box-shadow: inset 0 0 8px #ba7bff, 0 0 9px #9c68ff;
+  background: #6518bf53;
+  pointer-events: none;
+}
+.lobby-ritual-marker[data-sealed="true"] {
+  border-color: #e8f3c8;
+  background: #5ad9a746;
+  box-shadow: inset 0 0 9px #71d7a9, 0 0 8px #71d7a96f;
+}
 .lobby-social { border-top: 1px solid #51475d; padding-top: 10px; }
 .lobby-social form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; }
 .lobby-social form input { min-width: 0; text-transform: none; letter-spacing: 0; }
@@ -127,7 +156,9 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .lobby-portal-glow { animation: lobby-portal-breathe 7s ease-in-out infinite alternate; }
+  .lobby-map[data-ritual-phase="opening"] .lobby-portal-glow { animation: lobby-portal-open 2.4s ease-out both; }
   .lobby-hero[data-emote]::after { animation: lobby-salute .5s ease-out both; }
 }
 @keyframes lobby-portal-breathe { from { opacity: .42; } to { opacity: .78; } }
+@keyframes lobby-portal-open { from { opacity: .50; scale: .82; } 60% { opacity: 1; scale: 1.22; } to { opacity: .95; scale: 1; } }
 @keyframes lobby-salute { from { opacity: 0; transform: translateY(10px) scale(.6); } to { opacity: 1; transform: none; } }

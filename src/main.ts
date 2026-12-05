@@ -5,6 +5,7 @@ import { familyMaterial } from './content/materials'
 import { relicSpec } from './content/relics'
 import { Plaza } from './game/plaza'
 import { Lobby } from './game/lobby'
+import { lobbySealDistance, lobbySealPositions, readLobbySelection } from './game/lobby-activity'
 import { isBoundCurse } from './content/bindings'
 import { bindCurse } from './domain/bindings'
 import { lobbyGround, lobbySpawns, plazaGround, skyGround, type Position } from './game/plaza-ground'
@@ -154,6 +155,7 @@ const relicState = {
 let relicFromSky = false
 let sky: SkyState = { position: skySpawn, step: false, showBindings: false }
 let lobbyPosition: Position = lobbySpawns[0]
+let announcedLobbyRun: string | undefined
 const lobby = new Lobby(() => ({ ...lobbyPosition, direction: mapWalk.pose.direction }), (state, place) => {
   if (screen !== 'lobby' || !profile || !view.querySelector('.lobby-screen')) return
   if (place) {
@@ -163,11 +165,28 @@ const lobby = new Lobby(() => ({ ...lobbyPosition, direction: mapWalk.pose.direc
     mapWalk.pose.direction = place.direction
     paintLobby(view, profile.hero, lobbyPosition, mapWalk.pose)
   }
+  if (state.activity.phase === 'opening' && state.activity.run?.id !== announcedLobbyRun) {
+    announcedLobbyRun = state.activity.run?.id
+    audio.play('arcane-void')
+  }
   paintLobbyRoom(view, state)
 })
 
 function lobbyHeroFor(player: Profile) {
   return { ...player.hero, level: levelFor(player.hero.xp), power: combatPowerFor(player) }
+}
+
+function channelLobbySeal(): void {
+  const { activity, self } = lobby.state
+  const { run, phase } = activity
+  if (phase !== 'active' || !run?.participants.includes(self)) return
+  let closest: { node: number; distance: number } | undefined
+  for (const [node, position] of lobbySealPositions(activity).entries()) {
+    if (run.sealed.some((entry) => entry.node === node)) continue
+    const distance = lobbySealDistance(lobbyPosition, position)
+    if (!closest || distance < closest.distance) closest = { node, distance }
+  }
+  if (closest) lobby.command({ action: 'seal', run: run.id, node: closest.node })
 }
 const groundByMap = { sky: skyGround, plaza: plazaGround, lobby: lobbyGround }
 const mapDirections: Record<string, readonly [number, number]> = {
@@ -929,6 +948,13 @@ root.addEventListener('submit', (event) => {
     if (screen === 'lobby' && text && lobby.command({ action: 'chat', text })) input.value = ''
     return
   }
+  if (event.target.id === 'lobby-activity-select') {
+    event.preventDefault()
+    const fields = new FormData(event.target)
+    const selection = readLobbySelection({ mission: fields.get('mission'), difficulty: fields.get('difficulty') })
+    if (screen === 'lobby' && selection) lobby.command({ action: 'select', selection })
+    return
+  }
   if (event.target.id !== 'create-hero') return
   event.preventDefault()
   void createHero().catch((cause: unknown) => {
@@ -1045,7 +1071,7 @@ root.addEventListener('click', (event) => {
       return
     case 'lobby-ready': {
       const own = lobby.state.players.find(({ id }) => id === lobby.state.self)
-      if (screen === 'lobby' && own) lobby.command({ action: 'ready', ready: !own.ready })
+      if (screen === 'lobby' && own) lobby.command({ action: 'ready', ready: !own.ready, version: lobby.state.activity.version })
       return
     }
     case 'lobby-transfer':
@@ -1057,6 +1083,15 @@ root.addEventListener('click', (event) => {
       return
     case 'lobby-emote':
       if (screen === 'lobby') lobby.command({ action: 'emote' })
+      return
+    case 'lobby-launch':
+      if (screen === 'lobby') lobby.command({ action: 'launch', version: lobby.state.activity.version })
+      return
+    case 'lobby-seal':
+      if (screen === 'lobby') channelLobbySeal()
+      return
+    case 'lobby-reset':
+      if (screen === 'lobby' && lobby.state.activity.run) lobby.command({ action: 'reset', run: lobby.state.activity.run.id })
       return
     case 'lobby-leave':
       lobby.leave()
@@ -1191,6 +1226,9 @@ document.addEventListener('keydown', (event) => {
     } else if (key === 'y' && !event.repeat) {
       event.preventDefault()
       lobby.command({ action: 'emote' })
+    } else if (key === 'e' && !event.repeat && lobby.state.activity.phase === 'active') {
+      event.preventDefault()
+      channelLobbySeal()
     } else if (key === 'enter' && lobby.state.phase === 'online') {
       const focusedButton = document.activeElement?.closest('button')
       if (!focusedButton || focusedButton.matches('[data-action="lobby-move"]')) {
