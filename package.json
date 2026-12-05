@@ -1,6 +1,6 @@
 {
   "name": "reinos-da-aurora",
-  "version": "0.30.0",
+  "version": "0.31.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -25,7 +25,8 @@
     "build:portable": "tsc --noEmit && vite build --mode portable && node scripts/portable.mjs",
     "start": "node server/start.mjs",
     "test:world": "node tests/world-browser.mjs",
-    "test:sky": "node tests/sky-browser.mjs"
+    "test:sky": "node tests/sky-browser.mjs",
+    "test:lobby": "node tests/lobby-browser.mjs"
   },
   "dependencies": {
     "@fontsource-variable/cinzel": "5.3.0",

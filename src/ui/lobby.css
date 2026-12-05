@@ -1,0 +1,78 @@
+.lobby-screen { max-width: 1140px; }
+
+.lobby-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(185px, 220px);
+  align-items: start;
+  gap: 12px;
+}
+
+.lobby-map {
+  container-type: inline-size;
+  border-color: #716482;
+  background: #181d27 var(--lobby-art) center / cover;
+  box-shadow: inset 0 0 32px #090b1280;
+}
+
+.lobby-portal-glow {
+  position: absolute;
+  inset: 24% 40% 52%;
+  border-radius: 49% 49% 14% 14%;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 68%, #a26cde44, #51318612 62%, transparent 75%);
+  opacity: .62;
+}
+
+.lobby-spawn {
+  position: absolute;
+  width: 8%;
+  aspect-ratio: 3.5;
+  translate: -50% -50%;
+  border: 1px solid #c1a4e5b8;
+  border-radius: 50%;
+  color: #bd93e9;
+  background: radial-gradient(ellipse, #9669c629, transparent 74%);
+  box-shadow: inset 0 0 5px currentColor, 0 0 6px #9770c473;
+  pointer-events: none;
+}
+.lobby-spawn::before,
+.lobby-spawn::after { content: ''; position: absolute; }
+.lobby-spawn::before { inset: 18% 11%; border: 1px solid currentColor; border-radius: inherit; opacity: .55; }
+.lobby-spawn::after {
+  inset: 50% auto auto 50%;
+  width: 12%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%) scaleY(.55) rotate(45deg);
+  background: currentColor;
+  box-shadow: 0 0 7px currentColor;
+}
+.lobby-spawn[data-lobby-spawn="1"] { border-color: #f0ce98c9; color: #e5b975; }
+.lobby-hero { --avatar-size: clamp(37px, 9.5cqw, 86px); }
+.lobby-hero strong { border-color: #9e81b3; background: #1b1624ef; color: #f4e5ff; }
+
+.lobby-guide {
+  padding: 15px;
+  border-color: #534663;
+  background: linear-gradient(145deg, #24202e, #171b23 72%);
+}
+.lobby-guide h2 { margin: 0; font-size: 18px; }
+.lobby-guide p { margin: 0; font-size: 14px; color: var(--muted); }
+.lobby-guide > p { padding-top: 10px; margin-top: 10px; border-top: 1px solid #51475d; }
+.lobby-portal-status { display: flex; align-items: center; gap: 13px; }
+.lobby-portal-status i {
+  flex: 0 0 17px;
+  aspect-ratio: 1;
+  transform: rotate(45deg);
+  border: 1px solid #c598ed;
+  box-shadow: inset 0 0 6px #9762bb, 0 0 7px #9560ba5c;
+}
+.lobby-portal-status p { color: #dbc3f6; }
+
+@media (max-width: 705px) {
+  .lobby-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lobby-portal-glow { animation: lobby-portal-breathe 7s ease-in-out infinite alternate; }
+}
+@keyframes lobby-portal-breathe { from { opacity: .42; } to { opacity: .78; } }

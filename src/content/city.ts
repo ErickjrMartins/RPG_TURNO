@@ -2,6 +2,7 @@ import { balance } from './balance'
 
 export const baseName = 'Central de Contenção'
 export const plazaName = 'Pátio de Alvor'
+export const lobbyName = 'Santuário de Selamento'
 
 export const buildings = {
   council: {

@@ -1,5 +1,11 @@
 # Registro de desenvolvimento
 
+## Santuário de Selamento · Fase A · 0.31.0
+
+- Base no PR #54 mesclado. A Central abre o Santuário de Selamento, com câmera fixa, cenário próprio em WebP, quatro selos de chegada e Portal Ritual selado. Os limites acompanham as bordas do piso pintado. A visita local usa o herói atual e reaproveita o controle, os sprites de caminhada e a ancoragem dos mapas existentes. [Interface](../src/ui/lobby.ts) · [Área andável](../src/game/plaza-ground.ts)
+- Passaram lint, 198 testes automatizados, build para Sites e build portátil. O Chromium verificou a entrada pela Central, a arte, os quatro selos, a caminhada, o portal selado e o retorno em desktop e 390 px. Passaram também as regressões do Pátio de Alvor e do Reino dos Céus. [Teste do santuário](../tests/lobby-browser.mjs) · [Pátio](../tests/world-browser.mjs) · [Reino dos Céus](../tests/sky-browser.mjs)
+- A próxima etapa do lobby cobre salas isoladas, presença multiplayer e reconexão no Sites.
+
 ## Calibragem de recompensas, Forja e economia · 0.30.0
 
 - Base no PR #53 mesclado. A revisão padrão 18.1.0 reduz de 389 para 325 selos o custo de encomenda Abissal T2 e de seis para três os Fragmentos de Alma da Lâmina Abissal lendária. A receita continua exigindo três Núcleos de Chefe. A revisão histórica 18.0.0 continua disponível para combates em andamento e saves anteriores. [Configuração](../src/content/balance/defaults.ts) · [Histórico online](../src/server/balance-revisions.ts) · [Save](../src/persistence/save.ts)
