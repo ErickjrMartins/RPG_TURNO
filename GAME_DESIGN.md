@@ -256,7 +256,7 @@ A praça comum fica dentro da Central. O jogador pode visitar e se movimentar lo
 
 ## Santuário de Selamento
 
-A Central dá acesso ao santuário de preparação. Uma câmera fixa enquadra a plataforma de pedra, os quatro selos de chegada e o Portal Ritual. Na Fase A a visita é local. O herói aparece no primeiro selo e caminha livremente pelo piso com clique, toque, WASD e setas. Os quatro selos são pontos de chegada, e o Portal Ritual permanece selado. A futura abertura dependerá da confirmação do grupo e do servidor.
+A Central dá acesso ao santuário de preparação. Uma câmera fixa enquadra a plataforma de pedra, os quatro selos de chegada e o Portal Ritual. Na Fase A a visita é local. O herói aparece no primeiro selo e caminha livremente pelo piso com clique, toque, WASD e setas. Segurar uma tecla mantém a caminhada, duas direções podem ser combinadas sem alterar a velocidade, e soltar a última tecla ou perder o foco encerra a caminhada de teclado. Os quatro selos são pontos de chegada, e o Portal Ritual permanece selado. A futura abertura dependerá da confirmação do grupo e do servidor.
 
 ## Progressão
 

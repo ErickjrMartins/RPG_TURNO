@@ -30,6 +30,71 @@ function waitForPosition(page, x, y, direction) {
   }, { x, y, direction })
 }
 
+async function checkKeyboard(page, hero, ground, selectGround) {
+  const position = () => hero.evaluate((actor) => [parseFloat(actor.style.left), parseFloat(actor.style.top)])
+  const waitForMovement = (test) => hero.evaluate((actor, test) => new Promise((resolve, reject) => {
+    const started = performance.now()
+    const scan = () => {
+      const x = parseFloat(actor.style.left)
+      const y = parseFloat(actor.style.top)
+      const reached = (test.minX === undefined || x > test.minX) && (test.maxX === undefined || x < test.maxX)
+        && (test.maxY === undefined || y < test.maxY)
+      if (reached) resolve()
+      else if (performance.now() - started > 1500) reject(new Error(`Movimento esperado ${JSON.stringify(test)}. Posição: ${x}, ${y}.`))
+      else requestAnimationFrame(scan)
+    }
+    scan()
+  }), test)
+  const assertStopped = async () => {
+    const [x, y] = await position()
+    await waitForPosition(page, x, y)
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 120)))
+    assert.deepEqual(await position(), [x, y])
+  }
+
+  await ground.focus()
+  await page.keyboard.down('d')
+  await waitForMovement({ minX: 37 })
+  await page.keyboard.down('w')
+  await waitForMovement({ minX: 41, maxY: 59 })
+  await page.keyboard.up('w')
+  const [beforeTurn, level] = await position()
+  await page.keyboard.up('d')
+  await page.keyboard.down('a')
+  await waitForMovement({ maxX: beforeTurn - 4 })
+  assert.equal((await position())[1], level)
+  await page.keyboard.up('a')
+  await assertStopped()
+
+  const [beforeArrow] = await position()
+  await page.keyboard.down('ArrowLeft')
+  await waitForMovement({ maxX: beforeArrow - 4 })
+  await page.keyboard.up('ArrowLeft')
+  await assertStopped()
+
+  const [beforeTap] = await position()
+  await page.keyboard.press('d')
+  assert((await position())[0] > beforeTap, 'Um toque rápido ainda desloca o herói')
+
+  await page.keyboard.down('ArrowRight')
+  await page.keyboard.down('ArrowLeft')
+  await hero.locator('.plaza-walk').waitFor({ state: 'hidden' })
+  await assertStopped()
+  await page.keyboard.up('ArrowRight')
+  await page.keyboard.up('ArrowLeft')
+
+  await page.keyboard.down('d')
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  await assertStopped()
+  await page.keyboard.up('d')
+
+  await page.keyboard.down('d')
+  await selectGround(.68, .72)
+  await waitForPosition(page, 68, 72, 'right')
+  await page.keyboard.up('d')
+  await assertStopped()
+}
+
 async function testLobby(width, mobile) {
   const context = await browser.newContext({
     viewport: { width, height: 900 }, isMobile: mobile, hasTouch: mobile, reducedMotion: mobile ? 'reduce' : 'no-preference',
@@ -73,17 +138,12 @@ async function testLobby(width, mobile) {
     }
     if (mobile) {
       assert.equal(await board.locator('.lobby-portal-glow').evaluate((node) => getComputedStyle(node).animationName), 'none')
+      await selectGround(.68, .72)
     } else {
-      await ground.focus()
-      await page.keyboard.press('ArrowRight')
-      await waitForPosition(page, 35, 64, 'right')
-      await page.keyboard.press('a')
-      await waitForPosition(page, 30, 64, 'left')
-      await page.keyboard.press('w')
-      await waitForPosition(page, 30, 59, 'left')
-    }
-    await selectGround(.68, .72)
-    if (!mobile) {
+      await checkKeyboard(page, hero, ground, selectGround)
+      await selectGround(.34, .66)
+      await waitForPosition(page, 34, 66, 'left')
+      await selectGround(.68, .72)
       await hero.locator('.plaza-walk').waitFor({ state: 'visible' })
       assert.equal(await hero.locator('img').isVisible(), false)
     }
@@ -102,7 +162,7 @@ async function testLobby(width, mobile) {
     await enter.click()
     await waitForPosition(page, 30, 64, 'right')
     assert.deepEqual(errors, [])
-    console.log(`Santuário em ${width} px: cenário, quatro selos, movimento, limites, portal selado e retorno verificados.`)
+    console.log(`Santuário em ${width} px: ${mobile ? 'toque e movimento reduzido' : 'WASD contínuo, diagonais, setas, troca de direção e perda de foco'}, limites e retorno verificados.`)
   } finally {
     await context.close()
   }
