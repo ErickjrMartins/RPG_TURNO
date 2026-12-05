@@ -218,7 +218,10 @@ try {
   await Promise.all(room.slice(1).map((page) => page.getByRole('button', { name: /Atacar/ }).click()))
   for (const round of [2, 3, 4]) {
     await Promise.all(room.map((page) => page.locator('[data-lobby-boss-round]').getByText(new RegExp(`Rodada ${round} ·`)).waitFor()))
-    await Promise.all(room.map((page) => page.getByRole('button', { name: /Atacar/ }).click()))
+    await Promise.all(room.map(async (page) => {
+      const attack = page.getByRole('button', { name: /Atacar/ })
+      if (await attack.isVisible()) await attack.click()
+    }))
   }
   await Promise.all(room.map(async (page) => {
     await page.getByText(/Vitória\. O grupo derrotou/).waitFor()

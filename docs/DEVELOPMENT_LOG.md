@@ -4,7 +4,7 @@
 
 - Base no PR #59 mesclado. A sala ganhou um encontro por turnos para 2–4 jogadores, com Normal e Difícil, usando o mesmo portal, preparação, chat e sessão. O HUD mostra a vida compartilhada, a fase, a ameaça da rodada e a vida dos participantes. [Interface](../src/ui/lobby-boss.ts) · [Catálogo](../src/game/lobby-activity.ts)
 - O servidor resolve simultaneamente Atacar, Defender e Amparar após receber as decisões do grupo ou vencer o prazo de 15 segundos. A defesa automática cobre ações ausentes. Uma revisão por sala e um identificador de rodada impedem ações duplicadas. O combate usa atributos próprios de classe e registra o resultado na sessão de treino. [Resolução](../src/server/lobby-boss.ts) · [Atividade](../src/server/lobby-activity.ts)
-- Passaram lint, 216 testes e build para Sites. Os testes do servidor cobrem escalamento, ações concorrentes, defesa automática, cura, derrota e reconexão com a vida preservada. [Testes de API](../tests/lobby-api.test.mjs)
+- Passaram lint, 216 testes e build para Sites. Os testes do servidor cobrem escalamento, ações concorrentes, defesa automática, cura, derrota e reconexão com a vida preservada. No Chromium, quatro sessões concluíram o mesmo combate, inclusive em 390 px. [Testes de API](../tests/lobby-api.test.mjs) · [Fluxo multiplayer](../tests/lobby-online-browser.mjs)
 
 ## Comunicação, portal e polimento do Santuário · Fases D, E e F · 0.34.0
 
