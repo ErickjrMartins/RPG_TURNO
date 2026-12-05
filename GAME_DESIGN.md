@@ -254,6 +254,10 @@ Mouse, teclado e toque devem permitir concluir o fluxo principal. A interface ma
 
 A praça comum fica dentro da Central. O jogador pode visitar e se movimentar localmente ou entrar na sessão online da instância. O avatar caminha até o destino escolhido no piso com clique ou toque e também responde a WASD e às setas. Quando online, o servidor registra nome, classe, aparência, nível e posição do avatar para os demais visitantes, que acompanham o movimento com a animação de caminhada. O servidor valida posições e encerra sessões inativas. Compra, campanha e salvamento do personagem continuam locais. A sessão da praça depende de um servidor ativo e guarda presença apenas enquanto os jogadores estão conectados.
 
+## Santuário de Selamento
+
+A Central dá acesso ao santuário de preparação. Uma câmera fixa enquadra a plataforma de pedra, os quatro selos de chegada e o Portal Ritual. Na Fase A a visita é local. O herói aparece no primeiro selo e caminha livremente pelo piso com clique, toque, WASD e setas. Os quatro selos são pontos de chegada, e o Portal Ritual permanece selado. A futura abertura dependerá da confirmação do grupo e do servidor.
+
 ## Progressão
 
 Batalhas e missões concedem XP, créditos e itens. O XP sobe o nível do herói e desbloqueia habilidades. Equipamentos alteram atributos, melhorias da Sala de Comando liberam avanços na cidade e requisitos de missão ou nível controlam a abertura de novas regiões. A dificuldade cresce com padrões de ataque, composição inimiga e efeitos de combate.

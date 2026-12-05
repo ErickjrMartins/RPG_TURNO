@@ -1,5 +1,5 @@
 import { encounters, troops, type TroopId } from '../content/adventure'
-import { baseName, buildingIds, buildings, goldLimits, maxBuildingLevel, plazaName, type BuildingId } from '../content/city'
+import { baseName, buildingIds, buildings, goldLimits, lobbyName, maxBuildingLevel, plazaName, type BuildingId } from '../content/city'
 import { className } from '../content/classes'
 import { farmRate, goldLimit, upgradeBlocked, updateCity } from '../domain/city'
 import { relicSpec } from '../content/relics'
@@ -143,6 +143,7 @@ export function campView(saved: Profile, error: string, selected: BuildingId, no
         <button class="button secondary" data-action="events">Eventos</button>
         <button class="button secondary" data-action="plaza">${plazaName}</button>
         <button class="button secondary" data-action="sky">Reino dos Céus</button>
+        <button class="button secondary" data-action="lobby">${lobbyName}</button>
       </section>
     </div>
     <button class="back" data-action="title">← &nbsp; Voltar ao título</button>

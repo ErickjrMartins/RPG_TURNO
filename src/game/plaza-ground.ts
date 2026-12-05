@@ -16,3 +16,14 @@ export function plazaGround(x: number, y: number): Position {
 export function skyGround(x: number, y: number): Position {
   return walkableGround(x, y, 0.28, 0.13)
 }
+
+export function lobbyGround(x: number, y: number): Position {
+  return walkableGround(x, y, 0.19, 0.09)
+}
+
+export const lobbySpawns = [
+  { x: 0.30, y: 0.64 },
+  { x: 0.43, y: 0.59 },
+  { x: 0.57, y: 0.59 },
+  { x: 0.70, y: 0.64 },
+] as const satisfies readonly Position[]

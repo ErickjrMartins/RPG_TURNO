@@ -6,10 +6,11 @@ import { relicSpec } from './content/relics'
 import { Plaza } from './game/plaza'
 import { isBoundCurse } from './content/bindings'
 import { bindCurse } from './domain/bindings'
-import { plazaGround, skyGround } from './game/plaza-ground'
+import { lobbyGround, lobbySpawns, plazaGround, skyGround, type Position } from './game/plaza-ground'
 import { MapWalk } from './game/map-walk'
 import { paintSky, skyPortal, skyPortalNear, skySpawn, skyView, type SkyState } from './ui/sky'
 import { paintPlaza, plazaView } from './ui/plaza'
+import { lobbyView, paintLobby } from './ui/lobby'
 import { type MageNodeId } from './content/mage'
 import { isMageNode, resetMageTree, toggleMageSlot, trainMageNode } from './domain/mage'
 import { mageView } from './ui/mage'
@@ -19,6 +20,7 @@ import './style.css'
 import './ui/boss-hud.css'
 import './ui/player-hud.css'
 import './ui/forge.css'
+import './ui/lobby.css'
 import { skillsByClass, type EncounterId } from './content/adventure'
 import { classes, classIds, type ClassId, type Presentation } from './content/classes'
 import { styleSlotsIds, type StyleSlot } from './content/wardrobe'
@@ -82,7 +84,7 @@ root.innerHTML = `
     <main id="view" aria-busy="true"><p class="loading">Carregando Reinos da Aurora…</p></main>
     <p class="visually-hidden" role="status" data-forge-status></p>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.30.0 · BALANCEAMENTO ${balance.revision}</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.31.0 · BALANCEAMENTO ${balance.revision}</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!
@@ -95,7 +97,8 @@ const stageHost = root.querySelector<HTMLElement>('#phaser-stage')!
 const audio = new GameAudio()
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 const draft = { name: '', classId: 'warrior' as ClassId, presentation: 'masculine' as Presentation }
-type GameScreen = 'title' | 'create' | 'camp' | 'battle' | 'result' | 'relicary' | 'missions' | 'wardrobe' | 'events' | 'mage' | 'plaza' | 'sky' | 'test-admin'
+type MapSurface = 'plaza' | 'sky' | 'lobby'
+type GameScreen = 'title' | 'create' | 'camp' | 'battle' | 'result' | 'relicary' | 'missions' | 'wardrobe' | 'events' | 'mage' | 'test-admin' | MapSurface
 let screen: GameScreen = 'title'
 let testAdminAllowed = false
 let testAdminChecking = false
@@ -134,7 +137,7 @@ let wardrobeSlot: StyleSlot = 'mantle'
 let receiptChecked = false
 let mageNode: MageNodeId = 'focus'
 const mapWalk = new MapWalk()
-let walkingMap: 'sky' | 'plaza' | undefined
+let walkingMap: MapSurface | undefined
 const plaza = new Plaza((state) => {
   if (screen === 'plaza' && profile && view.querySelector('.plaza-screen')) paintPlaza(view, profile, state, mapWalk.pose)
 })
@@ -146,22 +149,31 @@ const relicState = {
 }
 let relicFromSky = false
 let sky: SkyState = { position: skySpawn, step: false, showBindings: false }
+let lobbyPosition: Position = lobbySpawns[0]
+const groundByMap = { sky: skyGround, plaza: plazaGround, lobby: lobbyGround }
 
-function moveOnMap(surface: 'sky' | 'plaza', x: number, y: number): void {
+function mapPosition(surface: MapSurface): Position {
+  if (surface === 'sky') return sky.position
+  return surface === 'lobby' ? lobbyPosition : plaza.state.position
+}
+
+function moveOnMap(surface: MapSurface, x: number, y: number): void {
   const map = view.querySelector<HTMLElement>('.plaza-map')
   if (screen !== surface || !profile || !map || busy) return
-  const isSky = surface === 'sky'
-  const start = isSky ? sky.position : plaza.state.position
-  const destination = isSky ? skyGround(x, y) : plazaGround(x, y)
-  const fast = isSky && sky.step
+  const start = mapPosition(surface)
+  const destination = groundByMap[surface](x, y)
+  const fast = surface === 'sky' && sky.step
   let dashEffect = fast
   const hero = profile.hero
   walkingMap = surface
   mapWalk.move(start, destination, map.clientHeight / Math.max(1, map.clientWidth), fast, (position, finished) => {
-    if (isSky) {
+    if (surface === 'sky') {
       sky.position = position
       paintSky(view, sky, hero, mapWalk.pose, dashEffect && !finished)
       dashEffect = false
+    } else if (surface === 'lobby') {
+      lobbyPosition = position
+      paintLobby(view, hero, position, mapWalk.pose)
     } else plaza.move(position.x, position.y, finished)
   })
 }
@@ -277,6 +289,9 @@ function render(focusHeading = false, events: readonly BattleEvent[] = []): void
   } else if (screen === 'sky' && profile) {
     view.innerHTML = skyView(profile, sky, error)
     paintSky(view, sky, profile.hero, mapWalk.pose)
+  } else if (screen === 'lobby' && profile) {
+    view.innerHTML = lobbyView(profile.hero)
+    paintLobby(view, profile.hero, lobbyPosition, mapWalk.pose)
   } else if (screen === 'mage' && profile) {
     view.innerHTML = mageView(profile, mageNode, error)
   } else if (screen === 'wardrobe' && profile) {
@@ -907,11 +922,15 @@ root.addEventListener('click', (event) => {
       }
       break
     case 'sky-move':
-      if (screen === 'sky' && event.detail > 0) {
+    case 'plaza-move':
+    case 'lobby-move': {
+      if (event.detail > 0) {
         const box = button.getBoundingClientRect()
-        moveOnMap('sky', (event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height)
+        const surface = action === 'sky-move' ? 'sky' : action === 'plaza-move' ? 'plaza' : 'lobby'
+        moveOnMap(surface, (event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height)
       }
       return
+    }
     case 'sky-step':
       if (screen === 'sky' && profile) {
         sky.step = !sky.step
@@ -943,13 +962,13 @@ root.addEventListener('click', (event) => {
       }
       return
     case 'plaza-leave': mapWalk.stop(); plaza.leave(); return
-    case 'plaza-move': {
-      if (event.detail > 0) {
-        const box = button.getBoundingClientRect()
-        moveOnMap('plaza', (event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height)
+    case 'lobby':
+      if (profile) {
+        lobbyPosition = lobbySpawns[0]
+        mapWalk.pose.direction = 1
+        screen = 'lobby'
       }
-      return
-    }
+      break
     case 'mage-tree': if (profile?.hero.classId === 'mage') screen = 'mage'; break
     case 'mage-node': if (isMageNode(value)) mageNode = value; break
     case 'mage-train': void campaign((current) => trainMageNode(current, mageNode)); return
@@ -1068,7 +1087,7 @@ root.addEventListener('click', (event) => {
 })
 
 document.addEventListener('keydown', (event) => {
-  if ((screen === 'sky' || screen === 'plaza') && !busy && !event.altKey && !event.ctrlKey && !event.metaKey
+  if ((screen === 'sky' || screen === 'plaza' || screen === 'lobby') && !busy && !event.altKey && !event.ctrlKey && !event.metaKey
       && !document.activeElement?.matches('input, textarea, select, [contenteditable]')) {
     const directions: Record<string, readonly [number, number]> = {
       ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
@@ -1077,7 +1096,7 @@ document.addEventListener('keydown', (event) => {
     const delta = directions[event.key] ?? directions[event.key.toLowerCase()]
     if (delta) {
       event.preventDefault()
-      const position = screen === 'sky' ? sky.position : plaza.state.position
+      const position = mapPosition(screen)
       const stride = screen === 'sky' ? (sky.step ? 0.09 : 0.04) : 0.05
       moveOnMap(screen, position.x + delta[0] * stride, position.y + delta[1] * stride)
     }
