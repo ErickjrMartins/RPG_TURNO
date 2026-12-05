@@ -922,6 +922,13 @@ root.addEventListener('submit', (event) => {
     if (screen === 'lobby' && profile && typeof room === 'string') void lobby.open(lobbyHeroFor(profile), room)
     return
   }
+  if (event.target.id === 'lobby-chat') {
+    event.preventDefault()
+    const input = event.target.querySelector<HTMLInputElement>('#lobby-message')!
+    const text = input.value.trim()
+    if (screen === 'lobby' && text && lobby.command({ action: 'chat', text })) input.value = ''
+    return
+  }
   if (event.target.id !== 'create-hero') return
   event.preventDefault()
   void createHero().catch((cause: unknown) => {
@@ -1047,6 +1054,9 @@ root.addEventListener('click', (event) => {
       return
     case 'lobby-copy':
       if (screen === 'lobby') void copyLobbyCode(view, lobby.state.room)
+      return
+    case 'lobby-emote':
+      if (screen === 'lobby') lobby.command({ action: 'emote' })
       return
     case 'lobby-leave':
       lobby.leave()
@@ -1178,6 +1188,15 @@ document.addEventListener('keydown', (event) => {
     } else if (Object.hasOwn(mapDirections, key)) {
       event.preventDefault()
       if (!event.repeat) startLobbyKeyboard(key)
+    } else if (key === 'y' && !event.repeat) {
+      event.preventDefault()
+      lobby.command({ action: 'emote' })
+    } else if (key === 'enter' && lobby.state.phase === 'online') {
+      const focusedButton = document.activeElement?.closest('button')
+      if (!focusedButton || focusedButton.matches('[data-action="lobby-move"]')) {
+        event.preventDefault()
+        view.querySelector<HTMLInputElement>('#lobby-message')?.focus()
+      }
     }
     return
   }

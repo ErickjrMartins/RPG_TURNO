@@ -5,7 +5,7 @@ import type { Profile } from '../domain/profile'
 import type { WalkPose } from '../game/map-walk'
 import { lobbySpawns, type Position } from '../game/plaza-ground'
 import { lobbyAvailable, type LobbyState } from '../game/lobby'
-import { lobbyCapacity } from '../game/lobby-protocol'
+import { lobbyCapacity, lobbyChatLimit } from '../game/lobby-protocol'
 import { safe } from './html'
 import { mapAvatar, paintMapVisitor, poseMapHero, positionMapActor } from './map-avatar'
 
@@ -54,6 +54,16 @@ export function lobbyView(hero: Profile['hero']): string {
               <button class="small-button" data-action="lobby-leave">Sair da sala</button>
             </div>
             <ol class="lobby-roster" data-lobby-roster aria-label="Vagas do grupo"></ol>
+            <section class="lobby-social" aria-labelledby="lobby-chat-title">
+              <h2 id="lobby-chat-title">Chat da sala</h2>
+              <ol class="lobby-messages" data-lobby-messages role="log" aria-label="Mensagens da sala" tabindex="0"></ol>
+              <form id="lobby-chat">
+                <label class="visually-hidden" for="lobby-message">Mensagem para a sala</label>
+                <input id="lobby-message" name="message" maxlength="${lobbyChatLimit}" placeholder="Mensagem para a sala" autocomplete="off" required>
+                <button class="small-button" type="submit">Enviar</button>
+              </form>
+              <button class="small-button" data-action="lobby-emote" title="Saudação equipada, atalho Y">Saudar <kbd>Y</kbd></button>
+            </section>
           </div>
           <p data-lobby-notice role="status"></p>
         </section>` : ''}
@@ -66,9 +76,45 @@ export function paintLobby(view: HTMLElement, hero: Profile['hero'], position: P
   const actor = view.querySelector<HTMLElement>('[data-lobby-hero]')!
   positionMapActor(actor, position)
   poseMapHero(actor, hero, pose)
+  if (pose.frame !== null) delete actor.dataset.emote
 }
 
 const powerLabel = new Intl.NumberFormat('pt-BR')
+
+function paintEmote(actor: HTMLElement, emote?: number): void {
+  if (emote === undefined) delete actor.dataset.emote
+  else if (actor.dataset.emote !== String(emote)) actor.dataset.emote = String(emote)
+}
+
+function paintSocial(active: HTMLElement, state: LobbyState): void {
+  const log = active.querySelector<HTMLOListElement>('[data-lobby-messages]')!
+  if (log.dataset.room !== state.room) {
+    log.replaceChildren()
+    active.querySelector<HTMLInputElement>('#lobby-message')!.value = ''
+    log.dataset.room = state.room
+  }
+  const entries = new Map([...log.children].map((node) => [(node as HTMLElement).dataset.message, node]))
+  const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 8
+  let added = false
+  for (const message of state.messages) {
+    if (entries.delete(message.id)) continue
+    const row = document.createElement('li')
+    row.dataset.message = message.id
+    if (message.by) {
+      const name = document.createElement('strong')
+      name.textContent = message.by + ' '
+      row.append(name)
+    } else row.className = 'lobby-system-message'
+    row.append(document.createTextNode(message.text))
+    log.append(row)
+    added = true
+  }
+  for (const row of entries.values()) row.remove()
+  if (atBottom && added) log.scrollTop = log.scrollHeight
+  for (const button of active.querySelectorAll<HTMLButtonElement>('#lobby-chat button, [data-action="lobby-emote"]')) {
+    button.disabled = state.phase !== 'online' || state.pending
+  }
+}
 
 function paintRoster(active: HTMLElement, state: LobbyState): void {
   const list = active.querySelector<HTMLOListElement>('[data-lobby-roster]')!
@@ -141,6 +187,7 @@ export function paintLobbyRoom(view: HTMLElement, state: LobbyState): void {
   const own = state.players.find(({ id }) => id === state.self)
   if (own) self.dataset.lobbySlot = String(own.slot)
   else delete self.dataset.lobbySlot
+  paintEmote(self, self.classList.contains('map-walking') ? undefined : own?.emote)
   const existing = new Map([...board.querySelectorAll<HTMLElement>('[data-visitor]')].map((node) => [node.dataset.visitor, node]))
   const aspect = map.clientHeight / Math.max(1, map.clientWidth)
   for (const entry of state.players) {
@@ -155,6 +202,7 @@ export function paintLobbyRoom(view: HTMLElement, state: LobbyState): void {
     const text = entry.connected ? entry.name : `${entry.name} · ausente`
     if (label.textContent !== text) label.textContent = text
     paintMapVisitor(node, entry, aspect, entry.direction)
+    paintEmote(node, entry.emote)
   }
   for (const node of existing.values()) node.remove()
   const readyCount = view.querySelector<HTMLElement>('[data-lobby-ready-count]')!
@@ -181,5 +229,8 @@ export function paintLobbyRoom(view: HTMLElement, state: LobbyState): void {
   const notice = view.querySelector('[data-lobby-notice]')!
   const message = state.notice || (state.room ? 'Sala conectada.' : '')
   if (notice.textContent !== message) notice.textContent = message
-  if (state.room) paintRoster(active, state)
+  if (state.room) {
+    paintRoster(active, state)
+    paintSocial(active, state)
+  }
 }

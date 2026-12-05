@@ -1,0 +1,1 @@
+ALTER TABLE lobby_rooms ADD COLUMN state TEXT NOT NULL DEFAULT '{}';

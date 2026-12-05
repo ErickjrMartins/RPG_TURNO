@@ -167,3 +167,34 @@ it('elege um líder em salas da versão anterior sem precisar migrar o banco', a
   const response = await handleLobby(request({ action: 'sync', room, token: ticket }), 'player', db, () => now)
   expect(await response.json()).toMatchObject({ leader: id, players: [{ id, ready: false }] })
 })
+
+it('isola o chat, publica avisos e cancela a saudação quando o participante se move', async () => {
+  const { send, advance } = fixture()
+  const first = await (await send('create', 1)).json()
+  const room = first.room
+  await send('join', 2, { room })
+  const other = await (await send('create', 3)).json()
+  expect((await send('chat', 3, { room, text: 'fora' })).status).toBe(410)
+  expect((await send('chat', 1, { room, text: 'a'.repeat(161) })).status).toBe(400)
+  await send('ready', 1, { room, ready: true })
+  await send('chat', 1, { room, text: '  Vamos em grupo!  ' })
+  expect((await send('chat', 1, { room, text: 'cedo demais' })).status).toBe(429)
+  const messages = (await (await send('sync', 2, { room })).json()).messages
+  expect(messages.map(({ text }) => text)).toEqual(['Lina do Santuário abriu a sala.', 'Lina do Santuário entrou na sala.',
+    'Lina do Santuário está pronto.', 'Vamos em grupo!'])
+  expect(other.messages).toHaveLength(1)
+
+  await send('emote', 1, { room })
+  expect((await (await send('sync', 2, { room })).json()).players[0]).toMatchObject({ id: first.self, ready: true, emote: expect.any(Number) })
+  advance(300)
+  await send('sync', 1, { room, pose: { x: .37, y: .64, direction: 1 } })
+  expect((await (await send('sync', 2, { room })).json()).players[0]).not.toHaveProperty('emote')
+  for (let index = 0; index < 26; index++) {
+    advance(750)
+    await send('chat', 1, { room, text: `Mensagem ${index}` })
+    if (index % 4 === 0) await send('sync', 2, { room })
+  }
+  const retained = (await (await send('sync', 2, { room })).json()).messages
+  expect(retained).toHaveLength(24)
+  expect(retained.at(-1).text).toBe('Mensagem 25')
+})

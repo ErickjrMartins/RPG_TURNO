@@ -102,6 +102,21 @@
 .lobby-room-actions { margin-bottom: 9px; }
 .lobby-member-actions { grid-column: 1 / -1; }
 .lobby-member-actions .small-button { min-height: 32px; font-size: 12px; }
+.lobby-social { border-top: 1px solid #51475d; padding-top: 10px; }
+.lobby-social form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+.lobby-social form input { min-width: 0; text-transform: none; letter-spacing: 0; }
+.lobby-messages { max-height: 132px; overflow-y: auto; list-style: none; padding: 6px; margin: 8px 0 0; background: #151522; }
+.lobby-messages li { font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; padding: 3px 0; }
+.lobby-system-message { color: #b9a3cd; }
+.lobby-hero[data-emote]::after {
+  content: "✦";
+  position: absolute;
+  bottom: 52%;
+  left: 70%;
+  color: #ffe6a7;
+  font-size: clamp(18px, 4cqw, 30px);
+  text-shadow: 0 0 13px #d791d8;
+}
 
 @media (max-width: 705px) {
   .lobby-layout { grid-template-columns: minmax(0, 1fr); }
@@ -112,5 +127,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .lobby-portal-glow { animation: lobby-portal-breathe 7s ease-in-out infinite alternate; }
+  .lobby-hero[data-emote]::after { animation: lobby-salute .5s ease-out both; }
 }
 @keyframes lobby-portal-breathe { from { opacity: .42; } to { opacity: .78; } }
+@keyframes lobby-salute { from { opacity: 0; transform: translateY(10px) scale(.6); } to { opacity: 1; transform: none; } }

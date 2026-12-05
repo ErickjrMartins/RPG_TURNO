@@ -1,5 +1,5 @@
-import { lobbyCapacity, lobbyCodePattern, lobbyHero, lobbyPath, lobbyPlayerIdPattern, lobbyPollMs, lobbyPose, lobbyTokenPattern,
-  type LobbyCommand, type LobbyHero, type LobbyPlayer, type LobbyPose, type LobbySnapshot } from './lobby-protocol'
+import { lobbyCapacity, lobbyCodePattern, lobbyHero, lobbyHistoryLimit, lobbyPath, lobbyPlayerIdPattern, lobbyPollMs, lobbyPose, lobbyTokenPattern,
+  type LobbyCommand, type LobbyHero, type LobbyMessage, type LobbyPlayer, type LobbyPose, type LobbySnapshot } from './lobby-protocol'
 import type { PlazaHero } from './plaza'
 
 const sessionKey = 'aurora-lobby-session'
@@ -10,11 +10,12 @@ export interface LobbyState {
   self: string
   leader: string
   players: LobbyPlayer[]
+  messages: LobbyMessage[]
   notice: string
   pending: boolean
 }
 
-const local: LobbyState = { phase: 'local', room: '', self: '', leader: '', players: [], notice: '', pending: false }
+const local: LobbyState = { phase: 'local', room: '', self: '', leader: '', players: [], messages: [], notice: '', pending: false }
 export const lobbyAvailable = import.meta.env.MODE !== 'portable' && ['https:', 'http:'].includes(location.protocol)
 
 function storedTicket(): Ticket | undefined {
@@ -63,11 +64,14 @@ function decode(value: unknown): LobbySnapshot {
     if (!hero || !pose || typeof entry.id !== 'string' || !lobbyPlayerIdPattern.test(entry.id)
         || !Number.isInteger(entry.slot) || entry.slot < 0 || entry.slot >= lobbyCapacity
         || typeof entry.connected !== 'boolean') throw new Error('Não foi possível ler os participantes.')
-    return { ...hero, ...pose, id: entry.id, slot: entry.slot, connected: entry.connected, ready: entry.ready === true }
+    return { ...hero, ...pose, id: entry.id, slot: entry.slot, connected: entry.connected, ready: entry.ready === true,
+      emote: Number.isSafeInteger(entry.emote) ? entry.emote : undefined }
   })
   if (!players.some(({ id }) => id === data.self)) throw new Error('A sua sessão não está nesta sala.')
   const leader = players.some(({ id }) => id === data.leader) ? data.leader! : players[0]!.id
-  return { room: data.room, self: data.self, leader, players }
+  const messages = Array.isArray(data.messages) ? data.messages.slice(-lobbyHistoryLimit).filter((entry) => entry
+    && typeof entry.id === 'string' && typeof entry.text === 'string' && (entry.by === undefined || typeof entry.by === 'string')) : []
+  return { room: data.room, self: data.self, leader, players, messages }
 }
 
 export class Lobby {
@@ -138,14 +142,15 @@ export class Lobby {
     void this.sync(++this.generation)
   }
 
-  command(command: LobbyCommand): void {
-    if (!this.ticket || this.state.phase !== 'online' || this.state.pending) return
+  command(command: LobbyCommand): boolean {
+    if (!this.ticket || this.state.phase !== 'online' || this.state.pending) return false
     this.queued = command
     this.show({ ...this.state, pending: true, notice: '' })
     if (!this.inFlight) {
       window.clearTimeout(this.timer)
       void this.sync(this.generation)
     }
+    return true
   }
 
   private async sync(generation: number): Promise<void> {

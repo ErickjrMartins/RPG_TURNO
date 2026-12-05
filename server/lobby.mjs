@@ -3,7 +3,9 @@ import { DatabaseSync } from 'node:sqlite'
 
 export function lobbyStorage() {
   const sqlite = new DatabaseSync(':memory:')
-  sqlite.exec(readFileSync(new URL('../drizzle/0002_lobby_rooms.sql', import.meta.url), 'utf8'))
+  for (const migration of ['0002_lobby_rooms.sql', '0003_lobby_state.sql']) {
+    sqlite.exec(readFileSync(new URL(`../drizzle/${migration}`, import.meta.url), 'utf8'))
+  }
   return {
     prepare(sql) {
       const statement = sqlite.prepare(sql)
