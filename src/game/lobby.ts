@@ -1,0 +1,168 @@
+import { lobbyCapacity, lobbyCodePattern, lobbyHero, lobbyPath, lobbyPollMs, lobbyPose, lobbyTokenPattern,
+  type LobbyPlayer, type LobbyPose, type LobbySnapshot } from './lobby-protocol'
+import type { PlazaHero } from './plaza'
+
+const sessionKey = 'aurora-lobby-session'
+interface Ticket { room: string; token: string; hero: string }
+export interface LobbyState {
+  phase: 'local' | 'connecting' | 'online' | 'reconnecting'
+  room: string
+  self: string
+  players: LobbyPlayer[]
+  notice: string
+}
+
+const local: LobbyState = { phase: 'local', room: '', self: '', players: [], notice: '' }
+export const lobbyAvailable = import.meta.env.MODE !== 'portable' && ['https:', 'http:'].includes(location.protocol)
+
+function storedTicket(): Ticket | undefined {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(sessionKey) ?? 'null') as Partial<Ticket> | null
+    if (typeof saved?.room === 'string' && lobbyCodePattern.test(saved.room) && typeof saved.token === 'string'
+        && lobbyTokenPattern.test(saved.token) && typeof saved.hero === 'string') {
+      return { room: saved.room, token: saved.token, hero: saved.hero }
+    }
+  } catch { /* The current visit can continue without storage. */ }
+}
+
+function heroKey(hero: PlazaHero): string {
+  return JSON.stringify([hero.name.trim(), hero.classId, hero.presentation])
+}
+
+function saveTicket(ticket?: Ticket): void {
+  try {
+    if (ticket) sessionStorage.setItem(sessionKey, JSON.stringify(ticket))
+    else sessionStorage.removeItem(sessionKey)
+  } catch { /* Reload recovery requires session storage. */ }
+}
+
+class RequestError extends Error {
+  constructor(message: string, readonly status: number) { super(message) }
+}
+
+async function send(body: object, keepalive = false): Promise<unknown> {
+  const response = await fetch(new URL(lobbyPath.slice(1), document.baseURI), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    cache: 'no-store', keepalive, signal: keepalive ? undefined : AbortSignal.timeout(4000),
+  })
+  if (!response.headers.get('content-type')?.includes('application/json')) throw new Error('Servidor das salas indisponível.')
+  const data = await response.json()
+  if (!response.ok) throw new RequestError(typeof data?.error === 'string' ? data.error : 'Servidor das salas indisponível.', response.status)
+  return data
+}
+
+function decode(value: unknown): LobbySnapshot {
+  const data = value as Partial<LobbySnapshot> | null
+  if (!data || typeof data.room !== 'string' || !lobbyCodePattern.test(data.room) || typeof data.self !== 'string'
+      || !Array.isArray(data.players) || data.players.length > lobbyCapacity) throw new Error('Não foi possível ler a sala.')
+  const players = data.players.map((entry): LobbyPlayer => {
+    const hero = lobbyHero(entry)
+    const pose = lobbyPose(entry)
+    if (!hero || !pose || typeof entry.id !== 'string' || !/^[0-9a-f-]{36}$/.test(entry.id)
+        || !Number.isInteger(entry.slot) || entry.slot < 0 || entry.slot >= lobbyCapacity
+        || typeof entry.connected !== 'boolean') throw new Error('Não foi possível ler os participantes.')
+    return { ...hero, ...pose, id: entry.id, slot: entry.slot, connected: entry.connected }
+  })
+  if (!players.some(({ id }) => id === data.self)) throw new Error('A sua sessão não está nesta sala.')
+  return { room: data.room, self: data.self, players }
+}
+
+export class Lobby {
+  state = local
+  private generation = 0
+  private ticket: Ticket | undefined
+  private timer: number | undefined
+
+  constructor(private readonly position: () => LobbyPose,
+    private readonly changed: (state: LobbyState, place?: LobbyPose) => void) {}
+
+  private show(state: LobbyState, place?: LobbyPose): void {
+    this.state = state
+    this.changed(state, place)
+  }
+
+  private connected(snapshot: LobbySnapshot, sent?: LobbyPose): void {
+    const own = snapshot.players.find(({ id }) => id === snapshot.self)!
+    // Compare with the pose sent, since the local avatar may already have moved by the time the reply arrives.
+    const correct = !sent || Math.hypot(own.x - sent.x, (own.y - sent.y) * 2 / 3) > .04
+    this.show({ ...snapshot, phase: 'online', notice: '' }, correct ? own : undefined)
+  }
+
+  private schedule(generation: number, delay = lobbyPollMs): void {
+    this.timer = window.setTimeout(() => { void this.sync(generation) }, delay)
+  }
+
+  async open(hero: PlazaHero, code?: string): Promise<void> {
+    if (!lobbyAvailable || this.state.phase !== 'local') return
+    const room = code?.trim().toUpperCase()
+    if (room !== undefined && !lobbyCodePattern.test(room)) {
+      this.show({ ...local, notice: 'Digite um código de sala válido com oito caracteres.' })
+      return
+    }
+    const token = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')
+    const generation = ++this.generation
+    this.show({ ...local, phase: 'connecting', notice: 'Conectando à sala…' })
+    try {
+      const snapshot = decode(await send({ action: room ? 'join' : 'create', room, token, hero }))
+      const ticket = { room: snapshot.room, token, hero: heroKey(hero) }
+      if (generation !== this.generation) {
+        void send({ room: ticket.room, token, action: 'leave' }, true).catch(() => {})
+        return
+      }
+      this.ticket = ticket
+      saveTicket(ticket)
+      this.connected(snapshot)
+      this.schedule(generation)
+    } catch (cause) {
+      if (generation === this.generation) this.show({ ...local,
+        notice: cause instanceof RequestError ? cause.message : 'Não foi possível abrir a sala. Tente novamente.' })
+    }
+  }
+
+  resume(hero: PlazaHero): void {
+    if (!lobbyAvailable || this.state.phase !== 'local') return
+    const saved = storedTicket()
+    if (!saved) return
+    if (saved.hero !== heroKey(hero)) {
+      saveTicket()
+      void send({ room: saved.room, token: saved.token, action: 'leave' }, true).catch(() => {})
+      return
+    }
+    this.ticket = saved
+    this.show({ ...local, phase: 'reconnecting', room: saved.room, notice: 'Reconectando à sala…' })
+    void this.sync(++this.generation)
+  }
+
+  private async sync(generation: number): Promise<void> {
+    if (generation !== this.generation || !this.ticket) return
+    const { room, token } = this.ticket
+    const pose = this.state.phase === 'online' ? this.position() : undefined
+    try {
+      const snapshot = decode(await send({ room, token, action: 'sync', pose }))
+      if (generation !== this.generation) return
+      this.connected(snapshot, pose)
+      this.schedule(generation)
+    } catch (cause) {
+      if (generation !== this.generation) return
+      if (cause instanceof RequestError && (cause.status === 410 || cause.status === 403 || cause.status === 409)) {
+        this.ticket = undefined
+        saveTicket()
+        this.show({ ...local, notice: cause.message })
+        return
+      }
+      this.show({ ...this.state, phase: 'reconnecting', notice: 'Reconectando à sala…' })
+      this.schedule(generation, 1100)
+    }
+  }
+
+  leave(): void {
+    if (this.state.phase === 'local' && !this.state.notice) return
+    this.generation++
+    window.clearTimeout(this.timer)
+    const ticket = this.ticket
+    this.ticket = undefined
+    saveTicket()
+    this.show(local)
+    if (ticket) void send({ room: ticket.room, token: ticket.token, action: 'leave' }, true).catch(() => {})
+  }
+}

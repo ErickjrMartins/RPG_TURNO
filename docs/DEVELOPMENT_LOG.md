@@ -1,5 +1,12 @@
 # Registro de desenvolvimento
 
+## Salas do Santuário · Fase B · 0.32.0
+
+- Base no PR #56 mesclado. Salas isoladas recebem até quatro jogadores e usam um código de oito caracteres. A visita local da Fase A continua acessível. A praça e o santuário reaproveitam os mesmos sprites e a interpolação de caminhada. [Interface](../src/ui/lobby.ts) · [Rede](../src/game/lobby.ts) · [Avatares](../src/ui/map-avatar.ts)
+- O servidor valida as vagas, a presença e o deslocamento. O armazenamento usa revisão da sala e comparação na gravação para resolver entradas e saídas concorrentes. O Sites autentica pela conta conectada e armazena apenas a sessão da sala em uma nova tabela D1. O servidor Node usa o mesmo contrato em SQLite temporário. [API](../src/server/lobby-api.ts) · [Migração](../drizzle/0002_lobby_rooms.sql)
+- Passaram lint, 205 testes e a build de Sites. O Chromium verificou quatro sessões na mesma sala, o bloqueio de uma quinta entrada, a separação de salas, caminhada com direção sincronizada, saída e reconexão. Passaram o fluxo local do Santuário e a praça. [Testes de servidor](../tests/lobby-api.test.mjs) · [Testes no navegador](../tests/lobby-online-browser.mjs)
+- Preparação, liderança e início de atividades seguem nas fases seguintes do lobby.
+
 ## Caminhada por teclado no Santuário · 0.31.1
 
 - Base no PR #55 mesclado. Segurar WASD ou as setas move o herói continuamente. A velocidade deriva do tempo entre quadros e é a mesma em diagonais. Soltar as teclas, perder o foco ou trocar para um destino clicado encerra o controle por teclado. Os limites do piso e a animação de caminhada usam os sistemas existentes. [Movimento](../src/game/map-walk.ts) · [Controles na interface](../src/main.ts)

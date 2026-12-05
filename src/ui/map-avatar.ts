@@ -1,5 +1,6 @@
 import { heroRestFacesLeft, walkArt, walkAtlas } from '../game/hero-walk'
-import type { WalkPose } from '../game/map-walk'
+import { heroArt } from '../content/classes'
+import { MapWalk, type WalkPose } from '../game/map-walk'
 import type { Position } from '../game/plaza-ground'
 import type { PlazaHero } from '../game/plaza'
 
@@ -7,6 +8,48 @@ type Look = Pick<PlazaHero, 'classId' | 'presentation'>
 interface WalkLayer { layer: HTMLElement; ready: boolean }
 
 const layers = new WeakMap<HTMLElement, WalkLayer>()
+const visitorsWalking = new WeakMap<HTMLElement, { walk: MapWalk; position: Position; target: Position; direction?: 1 | -1 }>()
+
+export function mapAvatar(entry: Look & { id: string; name: string }): HTMLElement {
+  const node = document.createElement('span')
+  node.className = 'plaza-avatar'
+  node.dataset.visitor = entry.id
+  const image = document.createElement('img')
+  image.src = heroArt(entry.classId, entry.presentation)
+  image.alt = ''
+  const name = document.createElement('strong')
+  name.textContent = entry.name
+  node.append(name, image)
+  return node
+}
+
+export function paintMapVisitor(node: HTMLElement, entry: Look & Position, aspect: number, direction?: 1 | -1): void {
+  const visitor = visitorsWalking.get(node)
+  if (!visitor) {
+    const walk = new MapWalk()
+    if (direction) walk.pose.direction = direction
+    visitorsWalking.set(node, { walk, position: entry, target: entry, direction })
+    positionMapActor(node, entry)
+    poseMapHero(node, entry, walk.pose)
+    return
+  }
+  visitor.direction = direction
+  if (entry.x === visitor.target.x && entry.y === visitor.target.y) {
+    if (direction && visitor.walk.pose.direction !== direction) {
+      visitor.walk.pose.direction = direction
+      poseMapHero(node, entry, visitor.walk.pose)
+    }
+    return
+  }
+  visitor.target = entry
+  visitor.walk.move(visitor.position, entry, aspect, false, (position, finished) => {
+    if (!node.isConnected) { visitor.walk.stop(); return }
+    visitor.position = position
+    if (finished && visitor.direction) visitor.walk.pose.direction = visitor.direction
+    positionMapActor(node, position)
+    poseMapHero(node, entry, visitor.walk.pose)
+  })
+}
 
 function walkingLayer(actor: HTMLElement, look: Look): WalkLayer {
   const existing = layers.get(actor)

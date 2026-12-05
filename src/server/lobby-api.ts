@@ -1,0 +1,139 @@
+import { lobbyBodyLimit, lobbyCapacity, lobbyCodePattern, lobbyHero, lobbyPose, lobbyTokenPattern,
+  type LobbyPlayer, type LobbyPose, type LobbySnapshot } from '../game/lobby-protocol'
+import { lobbyGround, lobbySpawns } from '../game/plaza-ground'
+
+const awayMs = 8000
+const reserveMs = 60_000
+const heartbeatMs = 3000
+const roomAlphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
+
+interface Member extends Omit<LobbyPlayer, 'connected'> {
+  account: string
+  token: string
+  seenAt: number
+  movedAt: number
+}
+interface StoredRoom { revision: number; members: string }
+interface Statement {
+  bind(...args: Array<number | string>): Statement
+  first<T>(): Promise<T | null>
+  run(): Promise<unknown>
+}
+export interface LobbyDatabase { prepare(sql: string): Statement }
+
+function response(result: object, status = 200): Response {
+  return Response.json(result, { status, headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } })
+}
+
+function snapshot(room: string, self: string, members: Member[], now: number): Response {
+  const players = members.map(({ id, slot, name, classId, presentation, level, x, y, direction, seenAt }): LobbyPlayer => ({
+    id, slot, name, classId, presentation, level, x, y, direction, connected: now - seenAt < awayMs,
+  })).sort((a, b) => a.slot - b.slot)
+  return response({ room, self, players } satisfies LobbySnapshot)
+}
+
+async function readBody(request: Request): Promise<Record<string, unknown> | undefined> {
+  const reader = request.body?.getReader()
+  if (!reader) return
+  const decoder = new TextDecoder('utf-8', { fatal: true })
+  let size = 0
+  let text = ''
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      size += value.byteLength
+      if (size > lobbyBodyLimit) { await reader.cancel(); return }
+      text += decoder.decode(value, { stream: true })
+    }
+    const value: unknown = JSON.parse(text + decoder.decode())
+    if (value && typeof value === 'object' && !Array.isArray(value)) return value as Record<string, unknown>
+  } catch { /* A malformed message cannot change the room. */ }
+}
+
+function movedMember(member: Member, pose: LobbyPose | undefined, now: number): Member {
+  const elapsed = now - member.movedAt
+  const canMove = pose && elapsed >= 140
+  if (!canMove && now - member.seenAt < heartbeatMs) return member
+  if (!canMove) return { ...member, seenAt: now }
+  const target = lobbyGround(pose.x, pose.y)
+  const distance = Math.hypot(target.x - member.x, (target.y - member.y) * 2 / 3)
+  if (distance < .0001 && member.direction === pose.direction && now - member.seenAt < heartbeatMs) return member
+  const limit = .46 * Math.min(elapsed, 1000) / 1000 + .025
+  const fraction = distance > limit ? limit / distance : 1
+  const x = member.x + (target.x - member.x) * fraction
+  const y = member.y + (target.y - member.y) * fraction
+  return { ...member, x, y, direction: pose.direction, seenAt: now, movedAt: now }
+}
+
+// undefined enables the standalone server's token-based identity. null is an unauthenticated Sites request.
+export async function handleLobby(request: Request, identity: string | null | undefined, db?: LobbyDatabase, clock = Date.now): Promise<Response> {
+  if (identity === null || identity === '') return response({ error: 'Entre na sua conta para usar as salas.' }, 403)
+  if (!db) return response({ error: 'Salas indisponíveis.' }, 503)
+  if (request.method !== 'POST') return response({ error: 'Método indisponível.' }, 405)
+  if (request.headers.get('origin') !== new URL(request.url).origin
+      || !/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type') ?? '')) return response({ error: 'Origem inválida.' }, 403)
+  const body = await readBody(request)
+  const action = body?.action
+  const token = body?.token
+  const code = body?.room
+  if (typeof token !== 'string' || !lobbyTokenPattern.test(token)
+      || (action !== 'create' && action !== 'join' && action !== 'sync' && action !== 'leave')
+      || (action !== 'create' && (typeof code !== 'string' || !lobbyCodePattern.test(code)))) {
+    return response({ error: 'Dados da sala inválidos.' }, 400)
+  }
+  const hero = lobbyHero(body?.hero)
+  const pose = lobbyPose(body?.pose)
+  if (((action === 'create' || action === 'join') && !hero) || (body?.pose !== undefined && !pose)) {
+    return response({ error: 'Personagem ou posição inválida.' }, 400)
+  }
+  const account = identity ?? token
+  const memberAt = (slot: number, now: number): Member => ({
+    ...hero!, ...lobbySpawns[slot]!, slot, account, token, id: crypto.randomUUID(), direction: 1, seenAt: now, movedAt: now,
+  })
+  try {
+    if (action === 'create') {
+      const now = clock()
+      await db.prepare('DELETE FROM lobby_rooms WHERE code IN (SELECT code FROM lobby_rooms WHERE expires_at <= ? LIMIT 32)').bind(now).run()
+      const member = memberAt(0, now)
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const room = Array.from(crypto.getRandomValues(new Uint8Array(8)), (byte) => roomAlphabet[byte % roomAlphabet.length]).join('')
+        const created = await db.prepare(`INSERT INTO lobby_rooms (code, revision, expires_at, members) VALUES (?, 1, ?, ?)
+          ON CONFLICT DO NOTHING RETURNING revision`).bind(room, now + reserveMs, JSON.stringify([member])).first()
+        if (created) return snapshot(room, member.id, [member], now)
+      }
+      return response({ error: 'Não foi possível criar a sala. Tente novamente.' }, 503)
+    }
+
+    const room = code as string
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const stored = await db.prepare('SELECT revision, members FROM lobby_rooms WHERE code = ?').bind(room).first<StoredRoom>()
+      const now = clock()
+      const previous = stored ? JSON.parse(stored.members) as Member[] : []
+      const members = previous.filter(({ seenAt }) => now - seenAt < reserveMs)
+      if (!stored || members.length === 0) return response({ error: 'A sala expirou ou não existe.' }, 410)
+      let own = members.find((entry) => entry.account === account)
+      if (own && own.token !== token) return response({ error: 'Esta conta já tem uma sessão nesta sala.' }, 409)
+      if (action === 'join' && !own) {
+        const slot = lobbySpawns.findIndex((_, index) => !members.some((entry) => entry.slot === index))
+        if (slot === -1 || members.length >= lobbyCapacity) return response({ error: 'A sala está cheia.' }, 409)
+        own = memberAt(slot, now)
+        members.push(own)
+      }
+      if (!own) return response({ error: 'A sessão da sala expirou. Entre com o código novamente.' }, 410)
+      const index = members.indexOf(own)
+      if (action === 'leave') members.splice(index, 1)
+      else if (action === 'sync') members[index] = movedMember(own, pose, now)
+      if (previous.length === members.length && members.every((entry, i) => entry === previous[i])) return snapshot(room, own.id, members, now)
+      const saved = members.length
+        ? await db.prepare(`UPDATE lobby_rooms SET revision = revision + 1, expires_at = ?, members = ?
+          WHERE code = ? AND revision = ? RETURNING revision`).bind(Math.max(...members.map(({ seenAt }) => seenAt)) + reserveMs,
+          JSON.stringify(members), room, stored.revision).first()
+        : await db.prepare('DELETE FROM lobby_rooms WHERE code = ? AND revision = ? RETURNING revision').bind(room, stored.revision).first()
+      if (saved) return action === 'leave' ? response({ left: true }) : snapshot(room, own.id, members, now)
+    }
+    return response({ error: 'A sala está ocupada. Tente novamente.' }, 503)
+  } catch {
+    return response({ error: 'Salas indisponíveis no momento.' }, 503)
+  }
+}
