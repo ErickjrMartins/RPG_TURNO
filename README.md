@@ -93,7 +93,7 @@ A build em `dist/` pode ser servida por um host estático em HTTPS. A abertura c
 - **Eventos** inclui login, recompensas de expedição, roleta e recargas simuladas.
 - **Árvore de Habilidades** fica na Central de Contenção do Canalizador após a missão na Estação Aurora. Aprenda com pontos, depois equipe a habilidade na preparação. A Centelha sempre fica no primeiro espaço. Seis ativas, três passivas e o Círculo do Vazio podem entrar em combate. As Galerias Subterrâneas e as Coberturas de Alvor aparecem nas Expedições depois de liberar o distrito.
 - **Pátio de Alvor** exibe os avatares de quem entrar no mesmo servidor. Clique numa posição da praça ou use as setas com o mapa focado.
-- **Santuário de Selamento** permite criar uma sala de até quatro pessoas, copiar o código, usar chat e confirmar a preparação. O líder escolhe a atividade e inicia o portal após as confirmações. Dentro do ritual, use E ou o botão de canalizar ao lado de um selo. Na prévia do Sites, cada participante entra com a própria conta com acesso ao jogo. Para reconectar após recarregar, continue a campanha e volte ao santuário na mesma aba.
+- **Santuário de Selamento** permite criar uma sala de até quatro pessoas, copiar o código, usar chat e confirmar a preparação. O líder escolhe a atividade e inicia o portal após as confirmações. Dentro do ritual, use E ou o botão de canalizar ao lado de um selo. Contra o Eco do Custódio, escolha Atacar, Defender ou Amparar em cada rodada. Na prévia do Sites, cada participante entra com a própria conta com acesso ao jogo. Para reconectar após recarregar, continue a campanha e volte ao santuário na mesma aba.
 
 ## Jogar na mesma praça
 

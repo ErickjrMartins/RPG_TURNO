@@ -7,6 +7,7 @@ import { lobbySpawns, type Position } from '../game/plaza-ground'
 import { lobbyAvailable, type LobbyState } from '../game/lobby'
 import { lobbyCapacity, lobbyChatLimit } from '../game/lobby-protocol'
 import { lobbyMissions, lobbyModes, lobbySealPositions } from '../game/lobby-activity'
+import { lobbyBossField, lobbyBossPanel, paintLobbyBoss } from './lobby-boss'
 import { safe } from './html'
 import { mapAvatar, paintMapVisitor, poseMapHero, positionMapActor } from './map-avatar'
 
@@ -22,6 +23,7 @@ export function lobbyView(hero: Profile['hero']): string {
         <button class="plaza-ground" data-action="lobby-move" aria-label="Mover no santuário" aria-describedby="lobby-controls"></button>
         <div class="lobby-portal-glow" aria-hidden="true"></div>
         <div data-lobby-ritual-markers aria-hidden="true"></div>
+        ${lobbyBossField()}
         ${lobbySpawns.map(({ x, y }, index) => `<span class="lobby-spawn" data-lobby-spawn="${index + 1}" aria-hidden="true"
           style="left:${x * 100}%;top:${y * 100}%"></span>`).join('')}
         <span class="plaza-avatar lobby-hero self" data-lobby-hero aria-hidden="true">
@@ -73,6 +75,7 @@ export function lobbyView(hero: Profile['hero']): string {
                 <button class="button primary" data-action="lobby-seal" hidden>Canalizar selo <kbd>E</kbd></button>
                 <button class="small-button" data-action="lobby-reset" hidden>Voltar à preparação</button>
               </div>
+              ${lobbyBossPanel()}
             </section>
             <ol class="lobby-roster" data-lobby-roster aria-label="Vagas do grupo"></ol>
             <section class="lobby-social" aria-labelledby="lobby-chat-title">
@@ -156,7 +159,7 @@ function paintActivity(view: HTMLElement, active: HTMLElement, map: HTMLElement,
   const board = map.querySelector<HTMLElement>('[data-lobby-ritual-markers]')!
   const positions = lobbySealPositions(state.activity)
   const sealCount = run?.sealed.length ?? 0
-  const staged = phase === 'active' || phase === 'complete'
+  const staged = !run?.boss && (phase === 'active' || phase === 'complete')
   const markerKey = staged && run ? JSON.stringify([run.id, run.sealed.map(({ node }) => node)]) : ''
   if (board.dataset.ritual !== markerKey) {
     board.dataset.ritual = markerKey
@@ -178,10 +181,10 @@ function paintActivity(view: HTMLElement, active: HTMLElement, map: HTMLElement,
   launch.hidden = !waiting || !manages
   launch.disabled = disabled || !enough || !everyoneReady
   const seal = active.querySelector<HTMLButtonElement>('[data-action="lobby-seal"]')!
-  seal.hidden = phase !== 'active' || !participating
+  seal.hidden = phase !== 'active' || !participating || !!run?.boss
   seal.disabled = disabled
   const reset = active.querySelector<HTMLButtonElement>('[data-action="lobby-reset"]')!
-  reset.hidden = !manages || (phase !== 'complete' && phase !== 'expired')
+  reset.hidden = !manages || (phase !== 'complete' && phase !== 'expired' && phase !== 'defeated')
   reset.disabled = disabled
   active.querySelector<HTMLButtonElement>('[data-action="lobby-ready"]')!.hidden = !waiting
   setLobbyText(active.querySelector('[data-lobby-selection]')!, `${lobbyMissions[mission].name} · ${lobbyModes[difficulty].name}`)
@@ -189,8 +192,9 @@ function paintActivity(view: HTMLElement, active: HTMLElement, map: HTMLElement,
     waiting: !enough ? `Mínimo de ${minimum} jogadores conectados.` : everyoneReady
       ? 'O grupo está pronto para atravessar o portal.' : 'Aguardando a confirmação do grupo.',
     opening: 'O grupo está atravessando o portal.',
-    active: participating ? `Selos: ${sealCount}/${positions.length}. Aproxime-se e canalize.` : 'Você está observando esta tentativa.',
-    complete: 'Atividade concluída. O grupo estabilizou os selos.',
+    active: participating ? run?.boss ? 'Escolha uma ação a cada rodada.' : `Selos: ${sealCount}/${positions.length}. Aproxime-se e canalize.` : 'Você está observando esta tentativa.',
+    complete: run?.boss ? 'Vitória. O grupo derrotou o Eco do Custódio.' : 'Atividade concluída. O grupo estabilizou os selos.',
+    defeated: 'Derrota. O Custódio abateu todo o grupo.',
     expired: 'O tempo acabou. O grupo pode tentar novamente.',
   }
   setLobbyText(active.querySelector('[data-lobby-activity-status]')!, help[phase])
@@ -292,6 +296,7 @@ export function paintLobbyRoom(view: HTMLElement, state: LobbyState): void {
   readyCount.hidden = online === 0
   const summary = `Prontos: ${ready}/${online}`
   if (readyCount.textContent !== summary) readyCount.textContent = summary
+  paintLobbyBoss(view, state)
   if (!lobbyAvailable) return
   const entry = view.querySelector<HTMLElement>('[data-lobby-entry]')!
   const active = view.querySelector<HTMLElement>('[data-lobby-active]')!

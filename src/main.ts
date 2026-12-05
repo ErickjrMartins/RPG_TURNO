@@ -6,6 +6,7 @@ import { relicSpec } from './content/relics'
 import { Plaza } from './game/plaza'
 import { Lobby } from './game/lobby'
 import { lobbySealDistance, lobbySealPositions, readLobbySelection } from './game/lobby-activity'
+import { isLobbyBossMove, lobbyBossMoves, type LobbyBossMove } from './game/lobby-boss'
 import { isBoundCurse } from './content/bindings'
 import { bindCurse } from './domain/bindings'
 import { lobbyGround, lobbySpawns, plazaGround, skyGround, type Position } from './game/plaza-ground'
@@ -86,7 +87,7 @@ root.innerHTML = `
     <main id="view" aria-busy="true"><p class="loading">Carregando Reinos da Aurora…</p></main>
     <p class="visually-hidden" role="status" data-forge-status></p>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.34.0 · BALANCEAMENTO ${balance.revision}</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.35.0 · BALANCEAMENTO ${balance.revision}</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!
@@ -156,6 +157,7 @@ let relicFromSky = false
 let sky: SkyState = { position: skySpawn, step: false, showBindings: false }
 let lobbyPosition: Position = lobbySpawns[0]
 let announcedLobbyRun: string | undefined
+let playedLobbyRound = ''
 const lobby = new Lobby(() => ({ ...lobbyPosition, direction: mapWalk.pose.direction }), (state, place) => {
   if (screen !== 'lobby' || !profile || !view.querySelector('.lobby-screen')) return
   if (place) {
@@ -168,6 +170,14 @@ const lobby = new Lobby(() => ({ ...lobbyPosition, direction: mapWalk.pose.direc
   if (state.activity.phase === 'opening' && state.activity.run?.id !== announcedLobbyRun) {
     announcedLobbyRun = state.activity.run?.id
     audio.play('arcane-void')
+  }
+  const boss = state.activity.run?.boss
+  if (boss?.last) {
+    const roundKey = `${state.activity.run?.id}:${boss.last.number}`
+    if (playedLobbyRound !== roundKey) {
+      playedLobbyRound = roundKey
+      audio.play(state.activity.phase === 'complete' ? 'victory' : state.activity.phase === 'defeated' ? 'defeat' : 'hit')
+    }
   }
   paintLobbyRoom(view, state)
 })
@@ -187,6 +197,15 @@ function channelLobbySeal(): void {
     if (!closest || distance < closest.distance) closest = { node, distance }
   }
   if (closest) lobby.command({ action: 'seal', run: run.id, node: closest.node })
+}
+
+function chooseLobbyBossMove(move: LobbyBossMove): void {
+  const { run, phase } = lobby.state.activity
+  const boss = run?.boss
+  const fighter = boss?.party.find(({ id }) => id === lobby.state.self)
+  if (phase === 'active' && run && boss && fighter?.hp && !fighter.move) {
+    lobby.command({ action: 'fight', run: run.id, round: boss.round, move })
+  }
 }
 const groundByMap = { sky: skyGround, plaza: plazaGround, lobby: lobbyGround }
 const mapDirections: Record<string, readonly [number, number]> = {
@@ -1090,6 +1109,9 @@ root.addEventListener('click', (event) => {
     case 'lobby-seal':
       if (screen === 'lobby') channelLobbySeal()
       return
+    case 'lobby-fight':
+      if (screen === 'lobby' && isLobbyBossMove(value)) chooseLobbyBossMove(value)
+      return
     case 'lobby-reset':
       if (screen === 'lobby' && lobby.state.activity.run) lobby.command({ action: 'reset', run: lobby.state.activity.run.id })
       return
@@ -1229,6 +1251,10 @@ document.addEventListener('keydown', (event) => {
     } else if (key === 'e' && !event.repeat && lobby.state.activity.phase === 'active') {
       event.preventDefault()
       channelLobbySeal()
+    } else if (!event.repeat && lobby.state.activity.run?.boss && /^[1-3]$/.test(key)) {
+      event.preventDefault()
+      const move = (Object.keys(lobbyBossMoves) as LobbyBossMove[]).find((id) => lobbyBossMoves[id].shortcut === key)
+      if (move) chooseLobbyBossMove(move)
     } else if (key === 'enter' && lobby.state.phase === 'online') {
       const focusedButton = document.activeElement?.closest('button')
       if (!focusedButton || focusedButton.matches('[data-action="lobby-move"]')) {

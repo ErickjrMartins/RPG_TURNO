@@ -3,7 +3,9 @@ import worker from '../server/sites-worker.mjs'
 import { lobbyStorage } from '../server/lobby.mjs'
 import { handleLobby } from '../src/server/lobby-api.ts'
 import { lobbySpawns } from '../src/game/plaza-ground.ts'
-import { lobbySealPositions } from '../src/game/lobby-activity.ts'
+import { lobbyActivityView, lobbySealPositions } from '../src/game/lobby-activity.ts'
+import { lobbyBossIntent } from '../src/game/lobby-boss.ts'
+import { advanceLobbyBoss, startLobbyBoss } from '../src/server/lobby-boss.ts'
 
 const origin = 'https://jogo.example.test'
 const hero = { name: 'Lina do Santuário', classId: 'warrior', presentation: 'feminine', level: 18 }
@@ -279,4 +281,67 @@ it('permite o Ritual com um jogador e devolve o grupo à preparação após o pr
   expect((await (await send('sync', 1, { room })).json()).activity.phase).toBe('expired')
   expect((await send('join', 2, { room })).status).toBe(200)
   expect((await (await send('reset', 1, { room, run: run.id })).json()).activity.phase).toBe('waiting')
+})
+
+it('resolve o Eco do Custódio no servidor com ataque, defesa, cura e vitória compartilhada', async () => {
+  const { send, advance } = fixture()
+  const { room } = await (await send('create', 1, { hero: { ...hero, power: 999_999 } })).json()
+  await send('select', 1, { room, selection: { mission: 'warden', difficulty: 'normal' } })
+  await send('ready', 1, { room, ready: true, version: 1 })
+  expect((await send('launch', 1, { room, version: 1 })).status).toBe(409)
+  await send('join', 2, { room, hero: { ...hero, name: 'Lua', classId: 'mage' } })
+  await send('ready', 2, { room, ready: true, version: 1 })
+  const { activity: { run } } = await (await send('launch', 1, { room, version: 1 })).json()
+  const fight = (player, round, move) => send('fight', player, { room, run: run.id, round, move })
+  expect(run.boss).toMatchObject({ hp: 242, round: 1 })
+  expect(run.boss.party.map(({ hp }) => hp)).toEqual([112, 96])
+  expect((await fight(1, 1, 'guard')).status).toBe(409)
+  advance(2401)
+  expect((await fight(3, 1, 'attack')).status).toBe(410)
+  expect((await fight(1, 1, 'manipular')).status).toBe(400)
+  expect((await fight(1, 1, 'guard')).status).toBe(200)
+  expect((await fight(1, 1, 'attack')).status).toBe(409)
+  const one = await (await fight(2, 1, 'attack')).json()
+  expect(one.activity.run.boss).toMatchObject({ hp: 204, round: 2,
+    last: { damage: 38, incoming: 14, healing: 0 }, party: [{ hp: 98 }, { hp: 96 }] })
+  expect((await fight(2, 1, 'attack')).status).toBe(409)
+  const simultaneous = await Promise.all([fight(1, 2, 'attack'), fight(2, 2, 'support')])
+  expect(simultaneous.map(({ status }) => status)).toEqual([200, 200])
+  const two = (await (await send('sync', 2, { room })).json()).activity.run.boss
+  expect(two).toMatchObject({ hp: 168, round: 3, last: { healing: 14, incoming: 35 } })
+  for (const round of [3, 4, 5]) {
+    expect((await Promise.all([1, 2].map((player) => fight(player, round, 'attack')))).map(({ status }) => status)).toEqual([200, 200])
+  }
+  const shared = await Promise.all([1, 2].map(async (player) => (await (await send('sync', player, { room })).json()).activity))
+  expect(shared[0]).toEqual(shared[1])
+  expect(shared[0]).toMatchObject({ phase: 'complete', run: { id: run.id, boss: { hp: 0, round: 6 } } })
+  expect((await fight(1, 6, 'attack')).status).toBe(409)
+})
+
+it('aplica defesa automática uma única vez no prazo e mantém a vida de quem reconecta', async () => {
+  const { send, advance } = fixture()
+  const { room } = await (await send('create', 1)).json()
+  await send('join', 2, { room })
+  await send('select', 1, { room, selection: { mission: 'warden', difficulty: 'hard' } })
+  for (const player of [1, 2]) await send('ready', player, { room, ready: true, version: 1 })
+  const { activity: { run } } = await (await send('launch', 1, { room, version: 1 })).json()
+  expect(run.boss.maxHp).toBe(331)
+  advance(17_400)
+  const snapshots = await Promise.all([1, 2].map(async (player) => (await (await send('sync', player, { room })).json()).activity))
+  expect(snapshots[0]).toEqual(snapshots[1])
+  expect(snapshots[0].run.boss).toMatchObject({ hp: 331, round: 2, last: { incoming: 18 }, party: [{ hp: 94 }, { hp: 112 }] })
+  expect(lobbyBossIntent(snapshots[0].run.boss).target.id).toBe(run.participants[0])
+  expect((await send('fight', 1, { room, run: run.id, round: 1, move: 'attack' })).status).toBe(409)
+  expect((await send('reset', 1, { room, run: run.id })).status).toBe(409)
+})
+
+it('registra derrota compartilhada quando a última defesa não impede o abatimento', () => {
+  const roster = [{ id: 'um', name: 'Lina', classId: 'warrior' }, { id: 'dois', name: 'Lua', classId: 'mage' }]
+  const start = startLobbyBoss('hard', roster, 1000)
+  const boss = { ...start, party: start.party.map((fighter, slot) => ({ ...fighter, hp: slot === 0 ? 2 : 0 })) }
+  const defeated = advanceLobbyBoss(boss, 'hard', 16_000)
+  expect(defeated.last).toMatchObject({ incoming: 2, fallen: ['Lina'] })
+  const activity = lobbyActivityView({ mission: 'warden', difficulty: 'hard', version: 1,
+    run: { id: 'luta', startsAt: 1000, endsAt: 181_000, participants: roster.map(({ id }) => id), sealed: [], boss: defeated } }, 16_000)
+  expect(activity.phase).toBe('defeated')
 })
