@@ -1,10 +1,15 @@
 import { testAccessPath, testAccessResponse } from './test-admin.mjs'
 import { activeBalancePath, adminBalancePath, handleBalanceRequest } from '../src/studio/api.ts'
 import { handleProgression, progressionPath } from '../src/server/progression-api.ts'
+import { lobbyPath } from '../src/game/lobby-protocol.ts'
+import { handleLobby } from '../src/server/lobby-api.ts'
 
 export default {
   fetch(request, env) {
     const path = new URL(request.url).pathname
+    if (path === lobbyPath) {
+      return handleLobby(request, request.headers.get('oai-authenticated-user-id'), env.DB)
+    }
     if (path === progressionPath) {
       return handleProgression(request, request.headers.get('oai-authenticated-user-id'), env.DB)
     }

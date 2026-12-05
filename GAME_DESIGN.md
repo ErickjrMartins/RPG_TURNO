@@ -256,7 +256,11 @@ A praça comum fica dentro da Central. O jogador pode visitar e se movimentar lo
 
 ## Santuário de Selamento
 
-A Central dá acesso ao santuário de preparação. Uma câmera fixa enquadra a plataforma de pedra, os quatro selos de chegada e o Portal Ritual. Na Fase A a visita é local. O herói aparece no primeiro selo e caminha livremente pelo piso com clique, toque, WASD e setas. Segurar uma tecla mantém a caminhada, duas direções podem ser combinadas sem alterar a velocidade, e soltar a última tecla ou perder o foco encerra a caminhada de teclado. Os quatro selos são pontos de chegada, e o Portal Ritual permanece selado. A futura abertura dependerá da confirmação do grupo e do servidor.
+A Central dá acesso ao santuário de preparação. Uma câmera fixa enquadra a plataforma de pedra, os quatro selos de chegada e o Portal Ritual. Na visita local o herói aparece no primeiro selo e caminha livremente pelo piso com clique, toque, WASD e setas. Segurar uma tecla mantém a caminhada, duas direções podem ser combinadas sem alterar a velocidade, e soltar a última tecla ou perder o foco encerra a caminhada de teclado. Os quatro selos são pontos de chegada, e o Portal Ritual permanece selado. A futura abertura dependerá da confirmação do grupo e do servidor.
+
+Na Fase B, qualquer visitante pode criar uma sala online e compartilhar o código de oito caracteres. Cada sala admite quatro jogadores. O servidor reserva um selo por vaga, valida posições no piso e envia a posição e a direção dos demais avatares. A interface interpola a caminhada entre as posições recebidas. Cada navegador usa o herói da campanha atual com nome, classe, apresentação e nível, e o Sites associa a vaga à conta autenticada.
+
+Sair da sala libera a vaga imediatamente. Após oito segundos sem atualização, o avatar aparece ausente e o jogador pode reconectar na mesma vaga por até um minuto desde o último contato. Depois da expiração, o jogador volta a entrar com o código se ainda houver vaga. A sessão pode ser retomada na mesma aba ao voltar ao santuário depois de recarregar a página.
 
 ## Progressão
 

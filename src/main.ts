@@ -4,13 +4,14 @@ import { equipmentTier, tierChallengeZone } from './content/equipment-tiers'
 import { familyMaterial } from './content/materials'
 import { relicSpec } from './content/relics'
 import { Plaza } from './game/plaza'
+import { Lobby } from './game/lobby'
 import { isBoundCurse } from './content/bindings'
 import { bindCurse } from './domain/bindings'
 import { lobbyGround, lobbySpawns, plazaGround, skyGround, type Position } from './game/plaza-ground'
 import { MapWalk } from './game/map-walk'
 import { paintSky, skyPortal, skyPortalNear, skySpawn, skyView, type SkyState } from './ui/sky'
 import { paintPlaza, plazaView } from './ui/plaza'
-import { lobbyView, paintLobby } from './ui/lobby'
+import { lobbyView, paintLobby, paintLobbyRoom } from './ui/lobby'
 import { type MageNodeId } from './content/mage'
 import { isMageNode, resetMageTree, toggleMageSlot, trainMageNode } from './domain/mage'
 import { mageView } from './ui/mage'
@@ -84,7 +85,7 @@ root.innerHTML = `
     <main id="view" aria-busy="true"><p class="loading">Carregando Reinos da Aurora…</p></main>
     <p class="visually-hidden" role="status" data-forge-status></p>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.31.1 · BALANCEAMENTO ${balance.revision}</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.32.0 · BALANCEAMENTO ${balance.revision}</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!
@@ -153,6 +154,17 @@ const relicState = {
 let relicFromSky = false
 let sky: SkyState = { position: skySpawn, step: false, showBindings: false }
 let lobbyPosition: Position = lobbySpawns[0]
+const lobby = new Lobby(() => ({ ...lobbyPosition, direction: mapWalk.pose.direction }), (state, place) => {
+  if (screen !== 'lobby' || !profile || !view.querySelector('.lobby-screen')) return
+  if (place) {
+    stopLobbyKeyboard()
+    mapWalk.stop()
+    lobbyPosition = place
+    mapWalk.pose.direction = place.direction
+    paintLobby(view, profile.hero, lobbyPosition, mapWalk.pose)
+  }
+  paintLobbyRoom(view, state)
+})
 const groundByMap = { sky: skyGround, plaza: plazaGround, lobby: lobbyGround }
 const mapDirections: Record<string, readonly [number, number]> = {
   arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1],
@@ -284,6 +296,7 @@ function render(focusHeading = false, events: readonly BattleEvent[] = []): void
     walkingMap = undefined
   }
   if (screen !== 'plaza') plaza.leave()
+  if (screen !== 'lobby') lobby.leave()
   stopPortrait?.()
   stopPortrait = undefined
   const active = document.activeElement instanceof HTMLElement && view.contains(document.activeElement) ? document.activeElement : null
@@ -332,6 +345,7 @@ function render(focusHeading = false, events: readonly BattleEvent[] = []): void
   } else if (screen === 'lobby' && profile) {
     view.innerHTML = lobbyView(profile.hero)
     paintLobby(view, profile.hero, lobbyPosition, mapWalk.pose)
+    paintLobbyRoom(view, lobby.state)
   } else if (screen === 'mage' && profile) {
     view.innerHTML = mageView(profile, mageNode, error)
   } else if (screen === 'wardrobe' && profile) {
@@ -898,6 +912,12 @@ root.addEventListener('submit', (event) => {
     void saveTestChanges(event.target)
     return
   }
+  if (event.target.id === 'lobby-join') {
+    event.preventDefault()
+    const room = new FormData(event.target).get('room')
+    if (screen === 'lobby' && profile && typeof room === 'string') void lobby.open({ ...profile.hero, level: levelFor(profile.hero.xp) }, room)
+    return
+  }
   if (event.target.id !== 'create-hero') return
   event.preventDefault()
   void createHero().catch((cause: unknown) => {
@@ -1009,6 +1029,12 @@ root.addEventListener('click', (event) => {
         screen = 'lobby'
       }
       break
+    case 'lobby-create':
+      if (screen === 'lobby' && profile) void lobby.open({ ...profile.hero, level: levelFor(profile.hero.xp) })
+      return
+    case 'lobby-leave':
+      lobby.leave()
+      return
     case 'mage-tree': if (profile?.hero.classId === 'mage') screen = 'mage'; break
     case 'mage-node': if (isMageNode(value)) mageNode = value; break
     case 'mage-train': void campaign((current) => trainMageNode(current, mageNode)); return
@@ -1112,6 +1138,7 @@ root.addEventListener('click', (event) => {
   audio.play('select')
   const sameView = ['class', 'presentation', 'speed', 'skip', 'pause', 'building', 'jura', 'challenge', 'nest-size', 'dungeon-mode', 'style-slot', 'mage-node', 'sky-bonds'].includes(action)
   render(!sameView)
+  if (action === 'lobby' && screen === 'lobby' && profile) lobby.resume({ ...profile.hero, level: levelFor(profile.hero.xp) })
   if (action === 'dungeon-commissions') document.getElementById(`dungeon-tier-${commissionTier}`)?.scrollIntoView({ block: 'start' })
   if (action === 'tier-missions') {
     const heading = document.getElementById('tier-challenge-title')

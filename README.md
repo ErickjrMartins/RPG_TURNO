@@ -93,6 +93,7 @@ A build em `dist/` pode ser servida por um host estático em HTTPS. A abertura c
 - **Eventos** inclui login, recompensas de expedição, roleta e recargas simuladas.
 - **Árvore de Habilidades** fica na Central de Contenção do Canalizador após a missão na Estação Aurora. Aprenda com pontos, depois equipe a habilidade na preparação. A Centelha sempre fica no primeiro espaço. Seis ativas, três passivas e o Círculo do Vazio podem entrar em combate. As Galerias Subterrâneas e as Coberturas de Alvor aparecem nas Expedições depois de liberar o distrito.
 - **Pátio de Alvor** exibe os avatares de quem entrar no mesmo servidor. Clique numa posição da praça ou use as setas com o mapa focado.
+- **Santuário de Selamento** permite criar uma sala de até quatro pessoas e compartilhar o código. Na prévia do Sites, cada participante entra com a própria conta com acesso ao jogo. Para reconectar após recarregar, continue a campanha e volte ao santuário na mesma aba.
 
 ## Jogar na mesma praça
 
@@ -104,6 +105,8 @@ npm start
 A aplicação e a API da praça são servidas na porta 8080 por padrão. O ambiente de hospedagem pode fornecer `PORT`. Para jogadores em lugares diferentes, sirva essa instância Node em um endereço acessível aos dois. A build estática e o HTML portátil funcionam para a campanha local. A sessão compartilhada requer a API Node.
 
 Para repetir a verificação com dois navegadores, rode `PORT=4183 npm start` e, em outro terminal, `npm run test:world`. É possível ajustar `AURORA_URL` e `AURORA_CHROMIUM_PATH` como na suíte principal.
+
+No mesmo servidor local, `npm run test:lobby-online` verifica o santuário com cinco sessões independentes do navegador. As salas locais ficam na memória do servidor para a sessão de teste.
 
 ## Gerar um arquivo para abrir sem servidor
 

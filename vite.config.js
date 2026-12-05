@@ -1,4 +1,5 @@
 import { createPlazaMiddleware } from './server/plaza.mjs'
+import { createLobbyMiddleware } from './server/lobby.mjs'
 import { createLocalTestAdminMiddleware } from './server/test-admin.mjs'
 import { defineConfig } from 'vite'
 
@@ -8,6 +9,10 @@ export default defineConfig(({ mode }) => ({
     name: 'aurora-plaza',
     configureServer(server) {
       server.middlewares.use(createPlazaMiddleware())
+      server.middlewares.use(createLobbyMiddleware({
+        lobbyPath: '/api/lobby', lobbyBodyLimit: 1024,
+        handleLobby: async (...args) => (await server.ssrLoadModule('/src/server/lobby-api.ts')).handleLobby(...args),
+      }))
       server.middlewares.use(createLocalTestAdminMiddleware(false))
     },
     configurePreviewServer(server) {

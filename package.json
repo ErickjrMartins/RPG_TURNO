@@ -1,6 +1,6 @@
 {
   "name": "reinos-da-aurora",
-  "version": "0.31.1",
+  "version": "0.32.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -26,7 +26,8 @@
     "start": "node server/start.mjs",
     "test:world": "node tests/world-browser.mjs",
     "test:sky": "node tests/sky-browser.mjs",
-    "test:lobby": "node tests/lobby-browser.mjs"
+    "test:lobby": "node tests/lobby-browser.mjs",
+    "test:lobby-online": "node tests/lobby-online-browser.mjs"
   },
   "dependencies": {
     "@fontsource-variable/cinzel": "5.3.0",
