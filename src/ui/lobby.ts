@@ -27,7 +27,7 @@ export function lobbyView(hero: Profile['hero']): string {
           <i aria-hidden="true"></i>
           <div><h2 id="lobby-portal-title">Portal Ritual</h2><p>Selado</p></div>
         </div>
-        <p id="lobby-controls">Clique ou toque no piso. No teclado, use WASD ou as setas.</p>
+        <p id="lobby-controls">Clique ou toque no piso. No teclado, mantenha WASD ou as setas pressionadas para caminhar.</p>
       </aside>
     </div>
   </section>`

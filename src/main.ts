@@ -84,7 +84,7 @@ root.innerHTML = `
     <main id="view" aria-busy="true"><p class="loading">Carregando Reinos da Aurora…</p></main>
     <p class="visually-hidden" role="status" data-forge-status></p>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.31.0 · BALANCEAMENTO ${balance.revision}</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.31.1 · BALANCEAMENTO ${balance.revision}</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!
@@ -141,7 +141,10 @@ let walkingMap: MapSurface | undefined
 const plaza = new Plaza((state) => {
   if (screen === 'plaza' && profile && view.querySelector('.plaza-screen')) paintPlaza(view, profile, state, mapWalk.pose)
 })
-window.addEventListener('pagehide', () => plaza.leave())
+window.addEventListener('pagehide', () => {
+  plaza.leave()
+  stopLobbyKeyboard()
+})
 const relicState = {
   filter: 'Tudo' as RelicFilter, chosen: '', bulk: false, family: 1, crafted: undefined as CraftAchievement | undefined,
   workshop: { tier: 1, selected: '', message: '' },
@@ -151,6 +154,41 @@ let relicFromSky = false
 let sky: SkyState = { position: skySpawn, step: false, showBindings: false }
 let lobbyPosition: Position = lobbySpawns[0]
 const groundByMap = { sky: skyGround, plaza: plazaGround, lobby: lobbyGround }
+const mapDirections: Record<string, readonly [number, number]> = {
+  arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1],
+  a: [-1, 0], d: [1, 0], w: [0, -1], s: [0, 1],
+}
+const lobbyKeys = new Set<string>()
+const textControl = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])'
+
+function lobbyDirection(): Position {
+  const right = lobbyKeys.has('d') || lobbyKeys.has('arrowright')
+  const left = lobbyKeys.has('a') || lobbyKeys.has('arrowleft')
+  const up = lobbyKeys.has('w') || lobbyKeys.has('arrowup')
+  const down = lobbyKeys.has('s') || lobbyKeys.has('arrowdown')
+  return { x: Number(right) - Number(left), y: Number(down) - Number(up) }
+}
+
+function startLobbyKeyboard(key: string): void {
+  const map = view.querySelector<HTMLElement>('.lobby-map')
+  if (!profile || !map) return
+  const alreadyWalking = lobbyKeys.size > 0
+  lobbyKeys.add(key)
+  if (alreadyWalking) return
+  const hero = profile.hero
+  walkingMap = 'lobby'
+  mapWalk.steer(lobbyPosition, map.clientHeight / Math.max(1, map.clientWidth), lobbyDirection, lobbyGround, (position) => {
+    lobbyPosition = position
+    paintLobby(view, hero, position, mapWalk.pose)
+  })
+}
+
+function stopLobbyKeyboard(): void {
+  if (!lobbyKeys.size) return
+  lobbyKeys.clear()
+  mapWalk.stop()
+  if (screen === 'lobby' && profile) paintLobby(view, profile.hero, lobbyPosition, mapWalk.pose)
+}
 
 function mapPosition(surface: MapSurface): Position {
   if (surface === 'sky') return sky.position
@@ -160,6 +198,7 @@ function mapPosition(surface: MapSurface): Position {
 function moveOnMap(surface: MapSurface, x: number, y: number): void {
   const map = view.querySelector<HTMLElement>('.plaza-map')
   if (screen !== surface || !profile || !map || busy) return
+  if (surface === 'lobby') stopLobbyKeyboard()
   const start = mapPosition(surface)
   const destination = groundByMap[surface](x, y)
   const fast = surface === 'sky' && sky.step
@@ -240,6 +279,7 @@ function render(focusHeading = false, events: readonly BattleEvent[] = []): void
   inventoryPreview.hide()
   syncBattleMusic()
   if (walkingMap && screen !== walkingMap) {
+    if (walkingMap === 'lobby') stopLobbyKeyboard()
     mapWalk.stop()
     walkingMap = undefined
   }
@@ -1087,13 +1127,20 @@ root.addEventListener('click', (event) => {
 })
 
 document.addEventListener('keydown', (event) => {
-  if ((screen === 'sky' || screen === 'plaza' || screen === 'lobby') && !busy && !event.altKey && !event.ctrlKey && !event.metaKey
-      && !document.activeElement?.matches('input, textarea, select, [contenteditable]')) {
-    const directions: Record<string, readonly [number, number]> = {
-      ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
-      a: [-1, 0], d: [1, 0], w: [0, -1], s: [0, 1],
+  const key = event.key.toLowerCase()
+  const modified = event.altKey || event.ctrlKey || event.metaKey
+  if (screen === 'lobby') {
+    if (busy || modified || document.activeElement?.closest(textControl)) {
+      stopLobbyKeyboard()
+    } else if (Object.hasOwn(mapDirections, key)) {
+      event.preventDefault()
+      if (!event.repeat) startLobbyKeyboard(key)
     }
-    const delta = directions[event.key] ?? directions[event.key.toLowerCase()]
+    return
+  }
+  if ((screen === 'sky' || screen === 'plaza') && !busy && !modified
+      && !document.activeElement?.matches('input, textarea, select, [contenteditable]')) {
+    const delta = Object.hasOwn(mapDirections, key) ? mapDirections[key] : undefined
     if (delta) {
       event.preventDefault()
       const position = mapPosition(screen)
@@ -1110,6 +1157,20 @@ document.addEventListener('keydown', (event) => {
     selectSkill(skill.id)
   }
 })
+
+document.addEventListener('keyup', (event) => {
+  const key = event.key.toLowerCase()
+  if (!lobbyKeys.has(key)) return
+  if (lobbyKeys.size === 1) stopLobbyKeyboard()
+  else lobbyKeys.delete(key)
+})
+document.addEventListener('focusin', (event) => {
+  if (event.target instanceof Element && event.target.closest(textControl)) stopLobbyKeyboard()
+})
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopLobbyKeyboard()
+})
+window.addEventListener('blur', stopLobbyKeyboard)
 
 function mountStage(): void {
   if (arena || stageLoading || stageFailed) return

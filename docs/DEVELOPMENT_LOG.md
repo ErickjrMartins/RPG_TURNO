@@ -1,5 +1,11 @@
 # Registro de desenvolvimento
 
+## Caminhada por teclado no Santuário · 0.31.1
+
+- Base no PR #55 mesclado. Segurar WASD ou as setas move o herói continuamente. A velocidade deriva do tempo entre quadros e é a mesma em diagonais. Soltar as teclas, perder o foco ou trocar para um destino clicado encerra o controle por teclado. Os limites do piso e a animação de caminhada usam os sistemas existentes. [Movimento](../src/game/map-walk.ts) · [Controles na interface](../src/main.ts)
+- O teste de navegador reproduziu a pausa da versão 0.31.0 com D segurado. Os testes de movimento comparam 30, 60 e 120 quadros por segundo e verificam diagonal, inversão, limite do piso e interrupção. [Testes de movimento](../tests/map-walk.test.ts) · [Teste no navegador](../tests/lobby-browser.mjs)
+- Passaram lint, 201 testes e a build de Sites. No Chromium passaram os fluxos do Santuário em desktop e 390 px, do Pátio de Alvor com dois navegadores e do Reino dos Céus.
+
 ## Santuário de Selamento · Fase A · 0.31.0
 
 - Base no PR #54 mesclado. A Central abre o Santuário de Selamento, com câmera fixa, cenário próprio em WebP, quatro selos de chegada e Portal Ritual selado. Os limites acompanham as bordas do piso pintado. A visita local usa o herói atual e reaproveita o controle, os sprites de caminhada e a ancoragem dos mapas existentes. [Interface](../src/ui/lobby.ts) · [Área andável](../src/game/plaza-ground.ts)
