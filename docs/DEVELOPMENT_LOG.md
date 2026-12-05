@@ -1,5 +1,12 @@
 # Registro de desenvolvimento
 
+## Preparação do Santuário · Fase C · 0.33.0
+
+- Base no PR #57 mesclado. O painel do grupo exibe código copiável, quatro vagas, retrato, classe, nível, Poder Total da ficha e estados dos participantes. O indicador superior conta os confirmados entre os conectados. [Painel](../src/ui/lobby.ts)
+- Cada participante controla apenas a própria preparação. O servidor valida transferência e remoção de participantes, escolhe um sucessor quando o líder sai ou desconecta e conserva o cargo atual após a reconexão do líder anterior. As mudanças reaproveitam a revisão da sala e o formato em lista da versão 0.32.0. [Servidor](../src/server/lobby-api.ts) · [Cliente](../src/game/lobby.ts)
+- Passaram lint, 209 testes e build para Sites. A suíte multiplayer no Chromium verificou o painel em desktop e 390 px, as confirmações durante a caminhada, a troca de líder, remoção, saída e reconexão. [API](../tests/lobby-api.test.mjs) · [Fluxo multiplayer](../tests/lobby-online-browser.mjs)
+- O Portal Ritual permanece selado até a fase de atividades. A Fase D trata de comunicação social e emotes.
+
 ## Salas do Santuário · Fase B · 0.32.0
 
 - Base no PR #56 mesclado. Salas isoladas recebem até quatro jogadores e usam um código de oito caracteres. A visita local da Fase A continua acessível. A praça e o santuário reaproveitam os mesmos sprites e a interpolação de caminhada. [Interface](../src/ui/lobby.ts) · [Rede](../src/game/lobby.ts) · [Avatares](../src/ui/map-avatar.ts)

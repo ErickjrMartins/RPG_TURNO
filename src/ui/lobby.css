@@ -2,7 +2,7 @@
 
 .lobby-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(185px, 220px);
+  grid-template-columns: minmax(0, 1fr) minmax(250px, 286px);
   align-items: start;
   gap: 12px;
 }
@@ -75,6 +75,33 @@
 .lobby-room .button { min-height: 36px; }
 .lobby-room [data-lobby-count] { margin-bottom: 7px; }
 .lobby-room [data-lobby-notice]:empty { display: none; }
+.lobby-ready-summary { color: #e7cef8; border-color: #765f93; }
+.lobby-ready-summary[hidden] { display: none; }
+.lobby-share { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+.lobby-share input { min-width: 0; }
+.lobby-roster { display: grid; gap: 6px; padding: 0; margin: 0 0 10px; list-style: none; }
+.lobby-member {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  gap: 8px;
+  padding: 7px;
+  border: 1px solid #524362;
+  background: #1b1b28;
+}
+.lobby-member img { width: 42px; height: 52px; object-fit: contain; }
+.lobby-member-details { display: grid; gap: 2px; align-content: center; }
+.lobby-member-details > strong { color: #f5e7db; font-size: 14px; overflow-wrap: anywhere; }
+.lobby-member-details > span { color: #c7bdcf; font-size: 12px; }
+.lobby-member-details small { font-weight: normal; }
+.lobby-member-tags { display: flex; flex-wrap: wrap; gap: 5px; font-size: 12px; }
+.lobby-leader-tag { color: #f2d299; }
+.lobby-member-status { color: #c7bdcf; }
+.lobby-member-status[data-ready="true"] { color: #a7e5b4; }
+.lobby-member-empty { display: block; border-style: dashed; color: var(--muted); font-size: 13px; }
+.lobby-member-actions, .lobby-room-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+.lobby-room-actions { margin-bottom: 9px; }
+.lobby-member-actions { grid-column: 1 / -1; }
+.lobby-member-actions .small-button { min-height: 32px; font-size: 12px; }
 
 @media (max-width: 705px) {
   .lobby-layout { grid-template-columns: minmax(0, 1fr); }

@@ -8,18 +8,24 @@ export const lobbyCapacity = lobbySpawns.length
 export const lobbyPollMs = 550
 export const lobbyCodePattern = /^[0-9A-HJKMNP-TV-Z]{8}$/
 export const lobbyTokenPattern = /^[0-9a-f]{32}$/
+export const lobbyPlayerIdPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
 
 export interface LobbyPose extends Position { direction: 1 | -1 }
-export interface LobbyPlayer extends PlazaHero, LobbyPose { id: string; slot: number; connected: boolean }
-export interface LobbySnapshot { room: string; self: string; players: LobbyPlayer[] }
+export interface LobbyHero extends PlazaHero { power?: number }
+export interface LobbyPlayer extends LobbyHero, LobbyPose { id: string; slot: number; connected: boolean; ready: boolean }
+export interface LobbySnapshot { room: string; self: string; leader: string; players: LobbyPlayer[] }
+export type LobbyCommand =
+  | { action: 'ready'; ready: boolean }
+  | { action: 'transfer' | 'remove'; target: string }
 
-export function lobbyHero(value: unknown): PlazaHero | undefined {
+export function lobbyHero(value: unknown): LobbyHero | undefined {
   if (typeof value !== 'object' || value === null) return
-  const { name, classId, presentation, level } = value as Partial<PlazaHero>
+  const { name, classId, presentation, level, power } = value as Partial<LobbyHero>
   if (typeof name !== 'string' || name.trim().length < 2 || name.length > 24 || /[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(name)
       || !classId || !classIds.includes(classId) || (presentation !== 'masculine' && presentation !== 'feminine')
-      || typeof level !== 'number' || !Number.isSafeInteger(level) || level < 1 || level > 9999) return
-  return { name: name.trim(), classId, presentation, level }
+      || typeof level !== 'number' || !Number.isSafeInteger(level) || level < 1 || level > 9999
+      || (power !== undefined && (!Number.isSafeInteger(power) || power < 0))) return
+  return { name: name.trim(), classId, presentation, level, power }
 }
 
 export function lobbyPose(value: unknown): LobbyPose | undefined {

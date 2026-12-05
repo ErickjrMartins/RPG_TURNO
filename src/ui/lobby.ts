@@ -13,7 +13,9 @@ export function lobbyView(hero: Profile['hero']): string {
   const background = new URL(assetUrl('santuario-de-selamento.webp'), document.baseURI).href
   return `<section class="view-width base-screen lobby-screen" aria-labelledby="lobby-title">
     <button class="back" data-action="camp">← &nbsp; ${baseName}</button>
-    <header class="base-head"><h1 id="lobby-title">${lobbyName}</h1></header>
+    <header class="base-head"><h1 id="lobby-title">${lobbyName}</h1>
+      <span class="resource-chip lobby-ready-summary" data-lobby-ready-count aria-live="polite" hidden></span>
+    </header>
     <div class="lobby-layout">
       <div class="plaza-map lobby-map panel" style="--lobby-art:url('${background}')">
         <button class="plaza-ground" data-action="lobby-move" aria-label="Mover no santuário" aria-describedby="lobby-controls"></button>
@@ -43,9 +45,15 @@ export function lobbyView(hero: Profile['hero']): string {
           </div>
           <div data-lobby-active hidden>
             <label for="lobby-share">Código para compartilhar</label>
-            <input id="lobby-share" readonly>
+            <div class="lobby-share"><input id="lobby-share" readonly>
+              <button class="small-button" data-action="lobby-copy">Copiar</button></div>
+            <p data-lobby-copy-notice role="status"></p>
             <p data-lobby-count></p>
-            <button class="small-button" data-action="lobby-leave">Sair da sala</button>
+            <div class="lobby-room-actions">
+              <button class="button primary" data-action="lobby-ready">Ficar pronto</button>
+              <button class="small-button" data-action="lobby-leave">Sair da sala</button>
+            </div>
+            <ol class="lobby-roster" data-lobby-roster aria-label="Vagas do grupo"></ol>
           </div>
           <p data-lobby-notice role="status"></p>
         </section>` : ''}
@@ -58,6 +66,72 @@ export function paintLobby(view: HTMLElement, hero: Profile['hero'], position: P
   const actor = view.querySelector<HTMLElement>('[data-lobby-hero]')!
   positionMapActor(actor, position)
   poseMapHero(actor, hero, pose)
+}
+
+const powerLabel = new Intl.NumberFormat('pt-BR')
+
+function paintRoster(active: HTMLElement, state: LobbyState): void {
+  const list = active.querySelector<HTMLOListElement>('[data-lobby-roster]')!
+  const readyButton = active.querySelector<HTMLButtonElement>('[data-action="lobby-ready"]')!
+  const own = state.players.find(({ id }) => id === state.self)
+  const canManage = state.leader === state.self && !!own
+  const key = JSON.stringify([state.room, state.leader, state.self, state.players.map(({
+    id, slot, name, classId, presentation, level, power, connected, ready,
+  }) => [id, slot, name, classId, presentation, level, power, connected, ready])])
+  if (key !== list.dataset.signature) {
+    const focus = document.activeElement
+    const restore = focus instanceof HTMLButtonElement && list.contains(focus) ? focus.dataset : undefined
+    list.innerHTML = lobbySpawns.map((_, slot) => {
+      const player = state.players.find((entry) => entry.slot === slot)
+      if (!player) return `<li class="lobby-member lobby-member-empty">Vaga disponível</li>`
+      const { id, name, classId, presentation, level, power, connected, ready } = player
+      const leader = state.leader === id
+      const isSelf = state.self === id
+      const status = !connected ? 'Desconectado' : ready ? 'Pronto' : 'Aguardando'
+      return `<li class="lobby-member" data-member="${safe(id)}">
+        <img src="${safe(heroArt(classId, presentation))}" alt="">
+        <div class="lobby-member-details">
+          <strong>${safe(name)}${isSelf ? ' <small>(você)</small>' : ''}</strong>
+          <span>${className(classId, presentation)} · Nv. ${level}</span>
+          ${power === undefined ? '' : `<span>Poder ${powerLabel.format(power)}</span>`}
+          <div class="lobby-member-tags">
+            ${leader ? '<span class="lobby-leader-tag">Líder</span>' : ''}
+            <span class="lobby-member-status" data-ready="${ready && connected}">${status}</span>
+          </div>
+        </div>
+        ${canManage && !isSelf ? `<div class="lobby-member-actions">
+          ${connected ? `<button class="small-button" data-action="lobby-transfer" data-value="${safe(id)}" aria-label="Transferir liderança para ${safe(name)}">Passar liderança</button>` : ''}
+          <button class="small-button" data-action="lobby-remove" data-value="${safe(id)}" aria-label="Remover ${safe(name)} da sala">Remover</button>
+        </div>` : ''}
+      </li>`
+    }).join('')
+    list.dataset.signature = key
+    if (restore) {
+      const match = [...list.querySelectorAll('button')].find(({ dataset }) => dataset.action === restore.action && dataset.value === restore.value)
+      const target = match ?? readyButton
+      target.focus({ preventScroll: true })
+    }
+  }
+  const disabled = state.phase !== 'online' || state.pending
+  readyButton.disabled = disabled || !own?.connected
+  const label = own?.ready ? 'Cancelar preparação' : 'Ficar pronto'
+  if (readyButton.textContent !== label) readyButton.textContent = label
+  for (const button of list.querySelectorAll('button')) button.disabled = disabled
+}
+
+export async function copyLobbyCode(view: HTMLElement, room: string): Promise<void> {
+  const input = view.querySelector<HTMLInputElement>('#lobby-share')
+  const notice = view.querySelector<HTMLElement>('[data-lobby-copy-notice]')
+  if (!room || !input || !notice) return
+  try {
+    await navigator.clipboard.writeText(room)
+    if (input.value === room) notice.textContent = 'Código copiado.'
+  } catch {
+    if (input.value !== room || !input.isConnected) return
+    input.focus()
+    input.select()
+    notice.textContent = 'Código selecionado para copiar.'
+  }
 }
 
 export function paintLobbyRoom(view: HTMLElement, state: LobbyState): void {
@@ -83,6 +157,12 @@ export function paintLobbyRoom(view: HTMLElement, state: LobbyState): void {
     paintMapVisitor(node, entry, aspect, entry.direction)
   }
   for (const node of existing.values()) node.remove()
+  const readyCount = view.querySelector<HTMLElement>('[data-lobby-ready-count]')!
+  const online = state.players.filter(({ connected }) => connected).length
+  const ready = state.players.filter(({ ready, connected }) => ready && connected).length
+  readyCount.hidden = online === 0
+  const summary = `Prontos: ${ready}/${online}`
+  if (readyCount.textContent !== summary) readyCount.textContent = summary
   if (!lobbyAvailable) return
   const entry = view.querySelector<HTMLElement>('[data-lobby-entry]')!
   const active = view.querySelector<HTMLElement>('[data-lobby-active]')!
@@ -90,13 +170,16 @@ export function paintLobbyRoom(view: HTMLElement, state: LobbyState): void {
   active.hidden = !state.room
   for (const field of entry.querySelectorAll('button, input')) (field as HTMLButtonElement | HTMLInputElement).disabled = state.phase === 'connecting'
   const code = active.querySelector('input')!
-  if (code.value !== state.room) code.value = state.room
+  if (code.value !== state.room) {
+    code.value = state.room
+    active.querySelector('[data-lobby-copy-notice]')!.textContent = ''
+  }
   const count = active.querySelector('[data-lobby-count]')!
-  const online = state.players.filter(({ connected }) => connected).length
   const reserved = state.players.length - online
   const players = state.players.length ? `${online}/${lobbyCapacity} online${reserved ? ` · ${reserved} em reconexão` : ''}` : ''
   if (count.textContent !== players) count.textContent = players
   const notice = view.querySelector('[data-lobby-notice]')!
   const message = state.notice || (state.room ? 'Sala conectada.' : '')
   if (notice.textContent !== message) notice.textContent = message
+  if (state.room) paintRoster(active, state)
 }

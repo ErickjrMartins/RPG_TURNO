@@ -96,3 +96,74 @@ it('usa a rota autenticada do Sites, valida a origem e mantém os estados privad
   expect((await worker.fetch(request(sync, 'outra-conta'), env)).status).toBe(410)
   expect((await worker.fetch(request(sync, 'alguém'), env)).status).toBe(200)
 })
+
+it('sincroniza o poder da ficha e cada confirmação sem cancelar a preparação durante a caminhada', async () => {
+  const { send, advance } = fixture()
+  const { room, self } = await (await send('create', 1, { hero: { ...hero, power: 1250 } })).json()
+  expect((await send('join', 2, { room, hero: { ...hero, power: -1 } })).status).toBe(400)
+  const guest = await (await send('join', 2, { room })).json()
+  const status = async () => (await (await send('sync', 2, { room })).json()).players
+  expect(guest.leader).toBe(self)
+  expect(guest.players[0]).toMatchObject({ id: self, ready: false, power: 1250 })
+  expect((await send('ready', 1, { room, ready: 'true' })).status).toBe(400)
+  await send('ready', 1, { room, ready: true })
+  await send('ready', 1, { room, ready: true })
+  advance(500)
+  await send('sync', 1, { room, pose: { x: .39, y: .64, direction: 1 } })
+  expect(await status()).toMatchObject([{ id: self, ready: true, x: .39 }, { id: guest.self, ready: false }])
+  await send('ready', 1, { room, ready: false })
+  expect((await status())[0].ready).toBe(false)
+})
+
+it('restringe a gestão ao líder, arbitra transferências concorrentes e libera a vaga removida', async () => {
+  const { send } = fixture()
+  const { room, self } = await (await send('create', 1)).json()
+  const second = await (await send('join', 2, { room })).json()
+  const third = await (await send('join', 3, { room })).json()
+  expect((await send('transfer', 2, { room, target: second.self })).status).toBe(403)
+  expect((await send('remove', 2, { room, target: self })).status).toBe(403)
+  const transfers = await Promise.all([second, third].map(({ self: target }) => send('transfer', 1, { room, target })))
+  expect(transfers.map(({ status }) => status).sort()).toEqual([200, 403])
+  const selection = await transfers.find(({ ok }) => ok).json()
+  const leader = selection.leader === second.self ? 2 : 3
+  expect((await send('remove', 1, { room, target: selection.leader })).status).toBe(403)
+  const removal = await (await send('remove', leader, { room, target: self })).json()
+  expect(removal.players.some(({ id }) => id === self)).toBe(false)
+  expect((await send('sync', 1, { room })).status).toBe(410)
+  const replacement = await (await send('join', 4, { room })).json()
+  expect(replacement.players.find(({ id }) => id === replacement.self).slot).toBe(0)
+  expect(replacement.leader).toBe(selection.leader)
+})
+
+it('troca o líder ausente sem devolver o cargo na reconexão e repassa na saída', async () => {
+  const { send, advance } = fixture()
+  const { room } = await (await send('create', 1)).json()
+  const second = await (await send('join', 2, { room })).json()
+  const third = await (await send('join', 3, { room })).json()
+  await send('ready', 1, { room, ready: true })
+  advance(4000)
+  await send('sync', 2, { room })
+  await send('sync', 3, { room })
+  advance(4100)
+  const view = await (await send('sync', 2, { room })).json()
+  expect(view.leader).toBe(second.self)
+  expect(view.players[0]).toMatchObject({ connected: false, ready: false })
+  const resumed = await (await send('sync', 1, { room })).json()
+  expect(resumed.leader).toBe(second.self)
+  expect(resumed.players[0]).toMatchObject({ connected: true, ready: false })
+  expect((await send('transfer', 3, { room, target: third.self })).status).toBe(403)
+  expect((await send('leave', 2, { room })).status).toBe(200)
+  expect((await (await send('sync', 3, { room })).json()).leader).toBe(resumed.self)
+})
+
+it('elege um líder em salas da versão anterior sem precisar migrar o banco', async () => {
+  const db = lobbyStorage()
+  const now = 30_000
+  const id = 'd567f32e-0efc-4e91-a947-e8fb44cc06c0'
+  const room = 'W42R7ES2'
+  const ticket = token(2)
+  const members = [{ ...hero, ...lobbySpawns[2], account: 'player', token: ticket, id, slot: 2, seenAt: now, movedAt: now, direction: 1 }]
+  await db.prepare('INSERT INTO lobby_rooms (code, revision, expires_at, members) VALUES (?, ?, ?, ?)').bind(room, 1, now + 60_000, JSON.stringify(members)).run()
+  const response = await handleLobby(request({ action: 'sync', room, token: ticket }), 'player', db, () => now)
+  expect(await response.json()).toMatchObject({ leader: id, players: [{ id, ready: false }] })
+})
