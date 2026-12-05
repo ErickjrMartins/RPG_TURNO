@@ -43,14 +43,16 @@ function electLeader(members: Member[], now: number): Member | undefined {
   return ordered.find((entry) => present(entry, now)) ?? current ?? ordered[0]
 }
 
-function snapshot(room: string, self: string, leader: string, members: Member[], state: RoomState, now: number): Response {
+function snapshot(room: string, self: string, leader: string, members: Member[], state: RoomState, now: number, cursor?: unknown): Response {
   const players = members.map((member): LobbyPlayer => {
     const { id, slot, name, classId, presentation, level, power, x, y, direction, emote } = member
     const connected = present(member, now)
     return { id, slot, name, classId, presentation, level, power, x, y, direction, connected, ready: connected && member.ready === true,
       emote: connected && emote && emote + lobbyEmoteMs > now ? emote : undefined }
   }).sort((a, b) => a.slot - b.slot)
-  return response({ room, self, leader, players, messages: state.messages ?? [],
+  const history = state.messages ?? []
+  const offset = typeof cursor === 'string' ? history.findIndex(({ id }) => id === cursor) : -1
+  return response({ room, self, leader, players, messages: history.slice(offset + 1), messageDelta: offset >= 0,
     activity: lobbyActivityView(state.activity ?? initialLobbyActivity, now) } satisfies LobbySnapshot)
 }
 
@@ -216,14 +218,14 @@ export async function handleLobby(request: Request, identity: string | null | un
         return selected === (entry.leader === true) ? entry : { ...entry, leader: selected }
       })
       if (state === previousState && previous.length === members.length && members.every((entry, i) => entry === previous[i])) {
-        return snapshot(room, own.id, leader, members, state, now)
+        return snapshot(room, own.id, leader, members, state, now, body?.cursor)
       }
       const saved = members.length
         ? await db.prepare(`UPDATE lobby_rooms SET revision = revision + 1, expires_at = ?, members = ?, state = ?
           WHERE code = ? AND revision = ? RETURNING revision`).bind(Math.max(...members.map(({ seenAt }) => seenAt)) + reserveMs,
           JSON.stringify(members), JSON.stringify(state), room, stored.revision).first()
         : await db.prepare('DELETE FROM lobby_rooms WHERE code = ? AND revision = ? RETURNING revision').bind(room, stored.revision).first()
-      if (saved) return action === 'leave' ? response({ left: true }) : snapshot(room, own.id, leader, members, state, now)
+      if (saved) return action === 'leave' ? response({ left: true }) : snapshot(room, own.id, leader, members, state, now, body?.cursor)
     }
     return response({ error: 'A sala está ocupada. Tente novamente.' }, 503)
   } catch (cause) {

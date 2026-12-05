@@ -112,25 +112,28 @@ function paintSocial(active: HTMLElement, state: LobbyState): void {
     log.replaceChildren()
     active.querySelector<HTMLInputElement>('#lobby-message')!.value = ''
     log.dataset.room = state.room
+    delete log.dataset.lastMessage
   }
-  const entries = new Map([...log.children].map((node) => [(node as HTMLElement).dataset.message, node]))
-  const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 8
-  let added = false
-  for (const message of state.messages) {
-    if (entries.delete(message.id)) continue
-    const row = document.createElement('li')
-    row.dataset.message = message.id
-    if (message.by) {
-      const name = document.createElement('strong')
-      name.textContent = message.by + ' '
-      row.append(name)
-    } else row.className = 'lobby-system-message'
-    row.append(document.createTextNode(message.text))
-    log.append(row)
-    added = true
+  const tail = state.messages.at(-1)?.id ?? ''
+  if (log.dataset.lastMessage !== tail) {
+    const entries = new Map([...log.children].map((node) => [(node as HTMLElement).dataset.message, node]))
+    const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 8
+    for (const message of state.messages) {
+      if (entries.delete(message.id)) continue
+      const row = document.createElement('li')
+      row.dataset.message = message.id
+      if (message.by) {
+        const name = document.createElement('strong')
+        name.textContent = message.by + ' '
+        row.append(name)
+      } else row.className = 'lobby-system-message'
+      row.append(document.createTextNode(message.text))
+      log.append(row)
+    }
+    for (const row of entries.values()) row.remove()
+    log.dataset.lastMessage = tail
+    if (atBottom) log.scrollTop = log.scrollHeight
   }
-  for (const row of entries.values()) row.remove()
-  if (atBottom && added) log.scrollTop = log.scrollHeight
   for (const button of active.querySelectorAll<HTMLButtonElement>('#lobby-chat button, [data-action="lobby-emote"]')) {
     button.disabled = state.phase !== 'online' || state.pending
   }
@@ -183,7 +186,8 @@ function paintActivity(view: HTMLElement, active: HTMLElement, map: HTMLElement,
   active.querySelector<HTMLButtonElement>('[data-action="lobby-ready"]')!.hidden = !waiting
   setLobbyText(active.querySelector('[data-lobby-selection]')!, `${lobbyMissions[mission].name} · ${lobbyModes[difficulty].name}`)
   const help = {
-    waiting: enough ? 'Aguardando a confirmação do grupo.' : `Mínimo de ${minimum} jogadores conectados.`,
+    waiting: !enough ? `Mínimo de ${minimum} jogadores conectados.` : everyoneReady
+      ? 'O grupo está pronto para atravessar o portal.' : 'Aguardando a confirmação do grupo.',
     opening: 'O grupo está atravessando o portal.',
     active: participating ? `Selos: ${sealCount}/${positions.length}. Aproxime-se e canalize.` : 'Você está observando esta tentativa.',
     complete: 'Atividade concluída. O grupo estabilizou os selos.',

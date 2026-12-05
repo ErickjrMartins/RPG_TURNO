@@ -75,7 +75,7 @@ function decode(value: unknown): LobbySnapshot {
   const messages = Array.isArray(data.messages) ? data.messages.slice(-lobbyHistoryLimit).filter((entry) => entry
     && typeof entry.id === 'string' && typeof entry.text === 'string' && (entry.by === undefined || typeof entry.by === 'string')) : []
   const activity = data.activity && readLobbySelection(data.activity) ? data.activity : initialLobbyActivityView
-  return { room: data.room, self: data.self, leader, players, messages, activity }
+  return { room: data.room, self: data.self, leader, players, messages, messageDelta: data.messageDelta === true, activity }
 }
 
 export class Lobby {
@@ -95,10 +95,13 @@ export class Lobby {
   }
 
   private connected(snapshot: LobbySnapshot, sent?: LobbyPose, notice = ''): void {
-    const own = snapshot.players.find(({ id }) => id === snapshot.self)!
+    const { messageDelta, messages, ...room } = snapshot
+    const history = messageDelta && room.room === this.state.room
+      ? [...this.state.messages, ...messages].slice(-lobbyHistoryLimit) : messages
+    const own = room.players.find(({ id }) => id === room.self)!
     // Compare with the pose sent, since the local avatar may already have moved by the time the reply arrives.
     const correct = !sent || Math.hypot(own.x - sent.x, (own.y - sent.y) * 2 / 3) > .04
-    this.show({ ...snapshot, phase: 'online', notice, pending: !!this.queued }, correct ? own : undefined)
+    this.show({ ...room, messages: history, phase: 'online', notice, pending: !!this.queued }, correct ? own : undefined)
   }
 
   private schedule(generation: number, delay = lobbyPollMs): void {
@@ -166,7 +169,8 @@ export class Lobby {
     const pose = this.state.phase === 'online' ? this.position() : undefined
     let delay = lobbyPollMs
     try {
-      const snapshot = decode(await send({ room, token, pose, ...(command ?? { action: 'sync' }) }))
+      const cursor = this.state.messages.at(-1)?.id
+      const snapshot = decode(await send({ room, token, pose, cursor, ...(command ?? { action: 'sync' }) }))
       if (generation !== this.generation) return
       this.connected(snapshot, pose, !command && this.state.phase === 'online' ? this.state.notice : '')
     } catch (cause) {

@@ -198,6 +198,14 @@ it('isola o chat, publica avisos e cancela a saudação quando o participante se
   const retained = (await (await send('sync', 2, { room })).json()).messages
   expect(retained).toHaveLength(24)
   expect(retained.at(-1).text).toBe('Mensagem 25')
+  const cursor = retained.at(-1).id
+  expect(await (await send('sync', 2, { room, cursor })).json()).toMatchObject({ messageDelta: true, messages: [] })
+  advance(750)
+  await send('chat', 1, { room, text: 'A próxima' })
+  expect(await (await send('sync', 2, { room, cursor })).json()).toMatchObject({
+    messageDelta: true, messages: [{ text: 'A próxima' }],
+  })
+  expect(await (await send('sync', 2, { room, cursor: messages[0].id })).json()).toMatchObject({ messageDelta: false })
 })
 
 it('valida a escolha, reseta confirmações antigas e arbitra dois inícios concorrentes', async () => {

@@ -170,15 +170,16 @@ try {
   await count(observer).getByText('3/4 online').waitFor()
   assert.equal(await observer.getByText('Líder', { exact: true }).count(), 1)
   await visitors(observer).filter({ hasText: names[0] }).waitFor({ state: 'detached' })
+  const successor = await observer.locator('[data-member]').filter({ has: observer.getByText('Líder', { exact: true }) }).locator('strong').innerText()
   await join(host, code)
   await count(host).getByText('4/4 online').waitFor()
   assert.equal(await hero(host).evaluate((node) => node.style.left), '30%')
   assert.equal(await leaderTag(host, names[0]).count(), 0)
 
-  const leaderVisibility = await Promise.all(room.map((page) => page.getByRole('button', { name: 'Confirmar atividade' }).isVisible()))
-  const leader = room[leaderVisibility.findIndex(Boolean)]
+  const leader = room[names.findIndex((name) => successor.startsWith(name))]
   assert(leader)
   const confirm = leader.getByRole('button', { name: 'Confirmar atividade' })
+  await confirm.waitFor()
   const launch = leader.getByRole('button', { name: 'Iniciar atividade' })
   const readyAll = async () => {
     await Promise.all(room.map((page) => page.getByRole('button', { name: 'Ficar pronto', exact: true }).click()))
@@ -198,6 +199,7 @@ try {
   await launch.click()
   await Promise.all(room.map((page) => page.locator('.lobby-map[data-ritual-phase="opening"]').waitFor()))
   await Promise.all(room.map((page) => page.locator('.lobby-map[data-ritual-phase="active"]').waitFor()))
+  if (process.env.AURORA_SCREENSHOTS) await fourth.locator('.lobby-map').screenshot({ path: 'work/ritual-santuario-390.png' })
   await Promise.all(room.map((page) => page.getByRole('button', { name: /Canalizar selo/ }).click()))
   await Promise.all(room.map((page) => page.getByText(/Atividade concluída/).waitFor()))
   assert.equal(await other.locator('.lobby-map[data-ritual-phase="waiting"]').count(), 1)

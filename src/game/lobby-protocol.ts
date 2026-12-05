@@ -19,7 +19,7 @@ export interface LobbyHero extends PlazaHero { power?: number }
 export interface LobbyPlayer extends LobbyHero, LobbyPose { id: string; slot: number; connected: boolean; ready: boolean; emote?: number }
 export interface LobbyMessage { id: string; by?: string; text: string }
 export interface LobbySnapshot {
-  room: string; self: string; leader: string; players: LobbyPlayer[]; messages: LobbyMessage[]; activity: LobbyActivityView
+  room: string; self: string; leader: string; players: LobbyPlayer[]; messages: LobbyMessage[]; messageDelta: boolean; activity: LobbyActivityView
 }
 export type LobbyCommand =
   | { action: 'ready'; ready: boolean; version: number }

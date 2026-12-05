@@ -114,6 +114,14 @@
   opacity: .95;
 }
 .lobby-map[data-ritual-phase="active"] .lobby-spawn { opacity: .30; }
+.lobby-map[data-ritual-phase="opening"]::after {
+  content: "";
+  position: absolute;
+  z-index: 100;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 40%, #d9bbf75e 0%, #7333bf32 44%, transparent 73%);
+}
 .lobby-ritual-marker {
   position: absolute;
   z-index: 2;
@@ -157,8 +165,10 @@
 @media (prefers-reduced-motion: no-preference) {
   .lobby-portal-glow { animation: lobby-portal-breathe 7s ease-in-out infinite alternate; }
   .lobby-map[data-ritual-phase="opening"] .lobby-portal-glow { animation: lobby-portal-open 2.4s ease-out both; }
+  .lobby-map[data-ritual-phase="opening"]::after { animation: lobby-ritual-light 2.4s ease-out both; }
   .lobby-hero[data-emote]::after { animation: lobby-salute .5s ease-out both; }
 }
 @keyframes lobby-portal-breathe { from { opacity: .42; } to { opacity: .78; } }
 @keyframes lobby-portal-open { from { opacity: .50; scale: .82; } 60% { opacity: 1; scale: 1.22; } to { opacity: .95; scale: 1; } }
+@keyframes lobby-ritual-light { from, to { opacity: 0; } 55% { opacity: .88; } }
 @keyframes lobby-salute { from { opacity: 0; transform: translateY(10px) scale(.6); } to { opacity: 1; transform: none; } }
