@@ -1,4 +1,4 @@
-import { lobbyBodyLimit, lobbyCapacity, lobbyCodePattern, lobbyHero, lobbyPose, lobbyTokenPattern,
+import { lobbyBodyLimit, lobbyCapacity, lobbyCodePattern, lobbyHero, lobbyPlayerIdPattern, lobbyPose, lobbyTokenPattern,
   type LobbyPlayer, type LobbyPose, type LobbySnapshot } from '../game/lobby-protocol'
 import { lobbyGround, lobbySpawns } from '../game/plaza-ground'
 
@@ -7,11 +7,13 @@ const reserveMs = 60_000
 const heartbeatMs = 3000
 const roomAlphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
 
-interface Member extends Omit<LobbyPlayer, 'connected'> {
+interface Member extends Omit<LobbyPlayer, 'connected' | 'ready'> {
   account: string
   token: string
   seenAt: number
   movedAt: number
+  ready?: boolean
+  leader?: boolean
 }
 interface StoredRoom { revision: number; members: string }
 interface Statement {
@@ -25,11 +27,24 @@ function response(result: object, status = 200): Response {
   return Response.json(result, { status, headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } })
 }
 
-function snapshot(room: string, self: string, members: Member[], now: number): Response {
-  const players = members.map(({ id, slot, name, classId, presentation, level, x, y, direction, seenAt }): LobbyPlayer => ({
-    id, slot, name, classId, presentation, level, x, y, direction, connected: now - seenAt < awayMs,
-  })).sort((a, b) => a.slot - b.slot)
-  return response({ room, self, players } satisfies LobbySnapshot)
+function present(member: Member, now: number): boolean {
+  return now - member.seenAt < awayMs
+}
+
+function electLeader(members: Member[], now: number): Member | undefined {
+  const current = members.find(({ leader }) => leader)
+  if (current && present(current, now)) return current
+  const ordered = [...members].sort((a, b) => a.slot - b.slot)
+  return ordered.find((entry) => present(entry, now)) ?? current ?? ordered[0]
+}
+
+function snapshot(room: string, self: string, leader: string, members: Member[], now: number): Response {
+  const players = members.map((member): LobbyPlayer => {
+    const { id, slot, name, classId, presentation, level, power, x, y, direction } = member
+    const connected = present(member, now)
+    return { id, slot, name, classId, presentation, level, power, x, y, direction, connected, ready: connected && member.ready === true }
+  }).sort((a, b) => a.slot - b.slot)
+  return response({ room, self, leader, players } satisfies LobbySnapshot)
 }
 
 async function readBody(request: Request): Promise<Record<string, unknown> | undefined> {
@@ -77,8 +92,13 @@ export async function handleLobby(request: Request, identity: string | null | un
   const action = body?.action
   const token = body?.token
   const code = body?.room
+  const ready = body?.ready
+  const target = body?.target
+  const managing = action === 'transfer' || action === 'remove'
   if (typeof token !== 'string' || !lobbyTokenPattern.test(token)
-      || (action !== 'create' && action !== 'join' && action !== 'sync' && action !== 'leave')
+      || (action !== 'create' && action !== 'join' && action !== 'sync' && action !== 'leave' && action !== 'ready' && !managing)
+      || (action === 'ready' && typeof ready !== 'boolean')
+      || (managing && (typeof target !== 'string' || !lobbyPlayerIdPattern.test(target)))
       || (action !== 'create' && (typeof code !== 'string' || !lobbyCodePattern.test(code)))) {
     return response({ error: 'Dados da sala inválidos.' }, 400)
   }
@@ -95,12 +115,12 @@ export async function handleLobby(request: Request, identity: string | null | un
     if (action === 'create') {
       const now = clock()
       await db.prepare('DELETE FROM lobby_rooms WHERE code IN (SELECT code FROM lobby_rooms WHERE expires_at <= ? LIMIT 32)').bind(now).run()
-      const member = memberAt(0, now)
+      const member = { ...memberAt(0, now), leader: true }
       for (let attempt = 0; attempt < 4; attempt++) {
         const room = Array.from(crypto.getRandomValues(new Uint8Array(8)), (byte) => roomAlphabet[byte % roomAlphabet.length]).join('')
         const created = await db.prepare(`INSERT INTO lobby_rooms (code, revision, expires_at, members) VALUES (?, 1, ?, ?)
           ON CONFLICT DO NOTHING RETURNING revision`).bind(room, now + reserveMs, JSON.stringify([member])).first()
-        if (created) return snapshot(room, member.id, [member], now)
+        if (created) return snapshot(room, member.id, member.id, [member], now)
       }
       return response({ error: 'Não foi possível criar a sala. Tente novamente.' }, 503)
     }
@@ -110,8 +130,9 @@ export async function handleLobby(request: Request, identity: string | null | un
       const stored = await db.prepare('SELECT revision, members FROM lobby_rooms WHERE code = ?').bind(room).first<StoredRoom>()
       const now = clock()
       const previous = stored ? JSON.parse(stored.members) as Member[] : []
-      const members = previous.filter(({ seenAt }) => now - seenAt < reserveMs)
+      let members = previous.filter(({ seenAt }) => now - seenAt < reserveMs)
       if (!stored || members.length === 0) return response({ error: 'A sala expirou ou não existe.' }, 410)
+      const leaderBefore = electLeader(members, now)?.id
       let own = members.find((entry) => entry.account === account)
       if (own && own.token !== token) return response({ error: 'Esta conta já tem uma sessão nesta sala.' }, 409)
       if (action === 'join' && !own) {
@@ -120,17 +141,37 @@ export async function handleLobby(request: Request, identity: string | null | un
         own = memberAt(slot, now)
         members.push(own)
       }
-      if (!own) return response({ error: 'A sessão da sala expirou. Entre com o código novamente.' }, 410)
+      if (!own) return response({ error: 'Você não está mais nesta sala. Para voltar, entre com o código.' }, 410)
       const index = members.indexOf(own)
-      if (action === 'leave') members.splice(index, 1)
-      else if (action === 'sync') members[index] = movedMember(own, pose, now)
-      if (previous.length === members.length && members.every((entry, i) => entry === previous[i])) return snapshot(room, own.id, members, now)
+      let transfer: string | undefined
+      if (action === 'leave') {
+        members.splice(index, 1)
+      } else if (action === 'sync' || action === 'ready' || managing) {
+        if (action === 'ready' && !present(own, now)) return response({ error: 'Reconecte antes de confirmar sua preparação.' }, 409)
+        if (managing) {
+          if (leaderBefore !== own.id || !present(own, now)) return response({ error: 'Apenas o líder pode gerenciar o grupo.' }, 403)
+          const guest = members.find(({ id }) => id === target && id !== own.id)
+          if (!guest || (action === 'transfer' && !present(guest, now))) return response({ error: 'Este participante não está disponível.' }, 409)
+          if (action === 'transfer') transfer = guest.id
+          else members.splice(members.indexOf(guest), 1)
+        }
+        const current = movedMember(own, pose, now)
+        const isReady = action === 'ready' ? ready === true : present(own, now) && own.ready === true
+        members[members.indexOf(own)] = isReady === (own.ready === true) ? current : { ...current, ready: isReady }
+      }
+      const retained = members.find((entry) => entry.id === leaderBefore && present(entry, now))
+      const leader = transfer ?? retained?.id ?? electLeader(members, now)?.id ?? ''
+      members = members.map((entry) => {
+        const selected = entry.id === leader
+        return selected === (entry.leader === true) ? entry : { ...entry, leader: selected }
+      })
+      if (previous.length === members.length && members.every((entry, i) => entry === previous[i])) return snapshot(room, own.id, leader, members, now)
       const saved = members.length
         ? await db.prepare(`UPDATE lobby_rooms SET revision = revision + 1, expires_at = ?, members = ?
           WHERE code = ? AND revision = ? RETURNING revision`).bind(Math.max(...members.map(({ seenAt }) => seenAt)) + reserveMs,
           JSON.stringify(members), room, stored.revision).first()
         : await db.prepare('DELETE FROM lobby_rooms WHERE code = ? AND revision = ? RETURNING revision').bind(room, stored.revision).first()
-      if (saved) return action === 'leave' ? response({ left: true }) : snapshot(room, own.id, members, now)
+      if (saved) return action === 'leave' ? response({ left: true }) : snapshot(room, own.id, leader, members, now)
     }
     return response({ error: 'A sala está ocupada. Tente novamente.' }, 503)
   } catch {

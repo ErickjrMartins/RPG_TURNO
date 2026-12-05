@@ -1,5 +1,5 @@
-import { lobbyCapacity, lobbyCodePattern, lobbyHero, lobbyPath, lobbyPollMs, lobbyPose, lobbyTokenPattern,
-  type LobbyPlayer, type LobbyPose, type LobbySnapshot } from './lobby-protocol'
+import { lobbyCapacity, lobbyCodePattern, lobbyHero, lobbyPath, lobbyPlayerIdPattern, lobbyPollMs, lobbyPose, lobbyTokenPattern,
+  type LobbyCommand, type LobbyHero, type LobbyPlayer, type LobbyPose, type LobbySnapshot } from './lobby-protocol'
 import type { PlazaHero } from './plaza'
 
 const sessionKey = 'aurora-lobby-session'
@@ -8,11 +8,13 @@ export interface LobbyState {
   phase: 'local' | 'connecting' | 'online' | 'reconnecting'
   room: string
   self: string
+  leader: string
   players: LobbyPlayer[]
   notice: string
+  pending: boolean
 }
 
-const local: LobbyState = { phase: 'local', room: '', self: '', players: [], notice: '' }
+const local: LobbyState = { phase: 'local', room: '', self: '', leader: '', players: [], notice: '', pending: false }
 export const lobbyAvailable = import.meta.env.MODE !== 'portable' && ['https:', 'http:'].includes(location.protocol)
 
 function storedTicket(): Ticket | undefined {
@@ -58,13 +60,14 @@ function decode(value: unknown): LobbySnapshot {
   const players = data.players.map((entry): LobbyPlayer => {
     const hero = lobbyHero(entry)
     const pose = lobbyPose(entry)
-    if (!hero || !pose || typeof entry.id !== 'string' || !/^[0-9a-f-]{36}$/.test(entry.id)
+    if (!hero || !pose || typeof entry.id !== 'string' || !lobbyPlayerIdPattern.test(entry.id)
         || !Number.isInteger(entry.slot) || entry.slot < 0 || entry.slot >= lobbyCapacity
         || typeof entry.connected !== 'boolean') throw new Error('Não foi possível ler os participantes.')
-    return { ...hero, ...pose, id: entry.id, slot: entry.slot, connected: entry.connected }
+    return { ...hero, ...pose, id: entry.id, slot: entry.slot, connected: entry.connected, ready: entry.ready === true }
   })
   if (!players.some(({ id }) => id === data.self)) throw new Error('A sua sessão não está nesta sala.')
-  return { room: data.room, self: data.self, players }
+  const leader = players.some(({ id }) => id === data.leader) ? data.leader! : players[0]!.id
+  return { room: data.room, self: data.self, leader, players }
 }
 
 export class Lobby {
@@ -72,6 +75,8 @@ export class Lobby {
   private generation = 0
   private ticket: Ticket | undefined
   private timer: number | undefined
+  private queued: LobbyCommand | undefined
+  private inFlight = false
 
   constructor(private readonly position: () => LobbyPose,
     private readonly changed: (state: LobbyState, place?: LobbyPose) => void) {}
@@ -81,18 +86,18 @@ export class Lobby {
     this.changed(state, place)
   }
 
-  private connected(snapshot: LobbySnapshot, sent?: LobbyPose): void {
+  private connected(snapshot: LobbySnapshot, sent?: LobbyPose, notice = ''): void {
     const own = snapshot.players.find(({ id }) => id === snapshot.self)!
     // Compare with the pose sent, since the local avatar may already have moved by the time the reply arrives.
     const correct = !sent || Math.hypot(own.x - sent.x, (own.y - sent.y) * 2 / 3) > .04
-    this.show({ ...snapshot, phase: 'online', notice: '' }, correct ? own : undefined)
+    this.show({ ...snapshot, phase: 'online', notice, pending: !!this.queued }, correct ? own : undefined)
   }
 
   private schedule(generation: number, delay = lobbyPollMs): void {
     this.timer = window.setTimeout(() => { void this.sync(generation) }, delay)
   }
 
-  async open(hero: PlazaHero, code?: string): Promise<void> {
+  async open(hero: LobbyHero, code?: string): Promise<void> {
     if (!lobbyAvailable || this.state.phase !== 'local') return
     const room = code?.trim().toUpperCase()
     if (room !== undefined && !lobbyCodePattern.test(room)) {
@@ -133,25 +138,47 @@ export class Lobby {
     void this.sync(++this.generation)
   }
 
+  command(command: LobbyCommand): void {
+    if (!this.ticket || this.state.phase !== 'online' || this.state.pending) return
+    this.queued = command
+    this.show({ ...this.state, pending: true, notice: '' })
+    if (!this.inFlight) {
+      window.clearTimeout(this.timer)
+      void this.sync(this.generation)
+    }
+  }
+
   private async sync(generation: number): Promise<void> {
-    if (generation !== this.generation || !this.ticket) return
+    if (generation !== this.generation || !this.ticket || this.inFlight) return
     const { room, token } = this.ticket
+    const command = this.queued
+    this.queued = undefined
+    this.inFlight = true
     const pose = this.state.phase === 'online' ? this.position() : undefined
+    let delay = lobbyPollMs
     try {
-      const snapshot = decode(await send({ room, token, action: 'sync', pose }))
+      const snapshot = decode(await send({ room, token, pose, ...(command ?? { action: 'sync' }) }))
       if (generation !== this.generation) return
-      this.connected(snapshot, pose)
-      this.schedule(generation)
+      this.connected(snapshot, pose, !command && this.state.phase === 'online' ? this.state.notice : '')
     } catch (cause) {
       if (generation !== this.generation) return
-      if (cause instanceof RequestError && (cause.status === 410 || cause.status === 403 || cause.status === 409)) {
+      if (cause instanceof RequestError && (cause.status === 410 || (!command && (cause.status === 403 || cause.status === 409)))) {
         this.ticket = undefined
+        this.queued = undefined
         saveTicket()
         this.show({ ...local, notice: cause.message })
-        return
+      } else if (command && cause instanceof RequestError && cause.status < 500) {
+        this.show({ ...this.state, pending: false, notice: cause.message })
+      } else {
+        this.queued = undefined
+        this.show({ ...this.state, phase: 'reconnecting', pending: false, notice: 'Reconectando à sala…' })
+        delay = 1100
       }
-      this.show({ ...this.state, phase: 'reconnecting', notice: 'Reconectando à sala…' })
-      this.schedule(generation, 1100)
+    } finally {
+      if (generation === this.generation) {
+        this.inFlight = false
+        if (this.ticket) this.schedule(generation, this.queued ? 0 : delay)
+      }
     }
   }
 
@@ -159,6 +186,8 @@ export class Lobby {
     if (this.state.phase === 'local' && !this.state.notice) return
     this.generation++
     window.clearTimeout(this.timer)
+    this.inFlight = false
+    this.queued = undefined
     const ticket = this.ticket
     this.ticket = undefined
     saveTicket()

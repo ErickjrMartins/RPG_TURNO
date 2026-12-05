@@ -42,6 +42,9 @@ const hero = (page) => page.locator('[data-lobby-hero]')
 const notice = (page) => page.locator('[data-lobby-notice]')
 const count = (page) => page.locator('[data-lobby-count]')
 const codeFor = (page) => page.getByLabel('Código para compartilhar')
+const readyCount = (page) => page.locator('[data-lobby-ready-count]')
+const member = (page, name) => page.locator('[data-member]').filter({ hasText: name })
+const leaderTag = (page, name) => member(page, name).getByText('Líder', { exact: true })
 
 function waitX(actor, threshold, direction) {
   return actor.evaluate((node, { threshold, direction }) => new Promise((resolve, reject) => {
@@ -63,11 +66,15 @@ try {
   await count(host).getByText('1/4 online').waitFor()
   const code = await codeFor(host).inputValue()
   assert.match(code, /^[0-9A-HJKMNP-TV-Z]{8}$/)
+  assert.equal(await host.getByText('Vaga disponível', { exact: true }).count(), 3)
+  await host.getByRole('button', { name: 'Copiar', exact: true }).click()
+  await host.locator('[data-lobby-copy-notice]').getByText(/Código (copiado|selecionado)/).waitFor()
   const room = [host, observer, third, fourth]
   await Promise.all(room.slice(1).map((page) => join(page, code)))
   await Promise.all(room.map(async (page) => {
     await count(page).getByText('4/4 online').waitFor()
     assert.equal(await visitors(page).count(), 3)
+    await leaderTag(page, names[0]).waitFor()
   }))
   assert.deepEqual((await Promise.all(room.map((page) => hero(page).evaluate((node) => Math.round(parseFloat(node.style.left)))))).sort(),
     [30, 43, 57, 70])
@@ -89,6 +96,14 @@ try {
   assert.notEqual(await codeFor(other).inputValue(), code)
   assert.equal(await visitors(other).count(), 0)
 
+  await member(observer, names[0]).locator('img').evaluate((image) => image.decode())
+  await member(observer, names[0]).getByText(/Vanguarda · Nv\./).waitFor()
+  await member(observer, names[0]).getByText(/^Poder \d/).waitFor()
+  assert.equal(await observer.getByRole('button', { name: /Transferir liderança/ }).count(), 0)
+  await Promise.all([host, observer].map((page) => page.getByRole('button', { name: 'Ficar pronto', exact: true }).click()))
+  await readyCount(fourth).getByText('Prontos: 2/4').waitFor()
+  await member(fourth, names[0]).getByText('Pronto', { exact: true }).waitFor()
+
   const remote = visitors(observer).filter({ hasText: names[0] })
   assert.match(await remote.locator('img').getAttribute('src'), /warrior-masculine/)
   await host.getByRole('button', { name: 'Mover no santuário' }).focus()
@@ -101,12 +116,22 @@ try {
   await host.keyboard.up('a')
   await waitX(remote, 40, 'left')
   assert.equal(await visitors(other).count(), 0)
+  assert.equal(await readyCount(fourth).textContent(), 'Prontos: 2/4')
+  await host.getByRole('button', { name: 'Cancelar preparação' }).click()
+  await readyCount(fourth).getByText('Prontos: 1/4').waitFor()
+
+  await host.getByRole('button', { name: `Transferir liderança para ${names[1]}` }).click()
+  await leaderTag(fourth, names[1]).waitFor()
+  await leaderTag(host, names[1]).waitFor()
+  assert.equal(await host.getByRole('button', { name: /Transferir liderança/ }).count(), 0)
 
   const guest = visitors(host).filter({ hasText: names[1] })
   const guestId = await guest.getAttribute('data-visitor')
   await recruits[1].context.route('**/api/lobby', (route) => route.abort())
   await notice(observer).getByText('Reconectando à sala…').waitFor()
   await count(host).getByText(/3\/4 online · 1 em reconexão/).waitFor({ timeout: 18_000 })
+  await member(host, names[1]).getByText('Desconectado', { exact: true }).waitFor()
+  await leaderTag(fourth, names[0]).waitFor()
   await recruits[1].context.unroute('**/api/lobby')
   await observer.reload()
   await observer.getByRole('button', { name: 'Continuar' }).click()
@@ -114,15 +139,26 @@ try {
   await count(observer).getByText('4/4 online').waitFor()
   await count(host).getByText('4/4 online').waitFor()
   assert.equal(await guest.getAttribute('data-visitor'), guestId)
+  await member(host, names[1]).getByText('Aguardando', { exact: true }).waitFor()
+  await readyCount(fourth).getByText('Prontos: 0/4').waitFor()
+
+  await host.getByRole('button', { name: `Remover ${names[3]} da sala` }).click()
+  await notice(fourth).getByText(/Você não está mais nesta sala/).waitFor()
+  await count(observer).getByText('3/4 online').waitFor()
+  await join(fourth, code)
+  await count(fourth).getByText('4/4 online').waitFor()
+  await count(observer).getByText('4/4 online').waitFor()
 
   await host.getByRole('button', { name: 'Sair da sala' }).click()
   await count(observer).getByText('3/4 online').waitFor()
-  assert.equal(await visitors(observer).filter({ hasText: names[0] }).count(), 0)
+  assert.equal(await observer.getByText('Líder', { exact: true }).count(), 1)
+  await visitors(observer).filter({ hasText: names[0] }).waitFor({ state: 'detached' })
   await join(host, code)
   await count(host).getByText('4/4 online').waitFor()
   assert.equal(await hero(host).evaluate((node) => node.style.left), '30%')
+  assert.equal(await leaderTag(host, names[0]).count(), 0)
   for (const { errors } of recruits) assert.deepEqual(errors, [])
-  console.log('Quatro jogadores reais, quinta entrada recusada, movimento e direção, salas isoladas, saída e reconexão verificadas.')
+  console.log('Quatro sessões, controle de vagas, painel, estado Pronto, caminhada, gestão do líder, saída e reconexão verificados.')
 } finally {
   await browser.close()
 }

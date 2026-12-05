@@ -262,6 +262,10 @@ Na Fase B, qualquer visitante pode criar uma sala online e compartilhar o códig
 
 Sair da sala libera a vaga imediatamente. Após oito segundos sem atualização, o avatar aparece ausente e o jogador pode reconectar na mesma vaga por até um minuto desde o último contato. Depois da expiração, o jogador volta a entrar com o código se ainda houver vaga. A sessão pode ser retomada na mesma aba ao voltar ao santuário depois de recarregar a página.
 
+Na Fase C, o painel do grupo mostra o código da sala, as quatro vagas, os retratos, nomes, classes, níveis e o Poder Total informado pela ficha de cada jogador. Qualquer participante pode copiar o código. Quem cria a sala é o primeiro líder. O líder pode transferir o cargo a um participante conectado ou remover um participante. Ao sair ou ficar ausente, o cargo passa ao primeiro participante conectado na ordem das vagas. Voltar à sala mantém a própria vaga quando reservada e respeita a liderança atual.
+
+Cada participante pode confirmar ou cancelar a própria preparação. O topo mostra quantos estão prontos entre os conectados. A caminhada preserva o estado. Um jogador marcado como desconectado deve confirmar de novo após voltar. A seleção de atividades, os requisitos de início e a abertura do portal pertencem à Fase E.
+
 ## Progressão
 
 Batalhas e missões concedem XP, créditos e itens. O XP sobe o nível do herói e desbloqueia habilidades. Equipamentos alteram atributos, melhorias da Sala de Comando liberam avanços na cidade e requisitos de missão ou nível controlam a abertura de novas regiões. A dificuldade cresce com padrões de ataque, composição inimiga e efeitos de combate.
