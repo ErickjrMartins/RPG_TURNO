@@ -1,0 +1,83 @@
+import { combatantArt } from '../assets'
+import type { LobbyState } from '../game/lobby'
+import { lobbyBoss, lobbyBossIntent, lobbyBossMoves } from '../game/lobby-boss'
+import { safe } from './html'
+
+export function lobbyBossField(): string {
+  return `<div data-lobby-boss-field hidden>
+    <img class="lobby-boss-actor" alt="">
+    <section class="lobby-boss-hud" aria-label="Chefe cooperativo">
+      <img class="lobby-boss-portrait" alt="">
+      <div><strong>${lobbyBoss.name}</strong>
+        <meter data-lobby-boss-hp aria-label="Vida do Eco do Custódio" min="0"></meter>
+        <span data-lobby-boss-health></span></div>
+    </section>
+  </div>`
+}
+
+export function lobbyBossPanel(): string {
+  return `<section class="lobby-boss-panel" data-lobby-boss-panel hidden aria-label="Combate do grupo">
+    <p data-lobby-boss-round></p>
+    <p data-lobby-boss-intent role="status"></p>
+    <div class="lobby-boss-actions">
+      ${Object.entries(lobbyBossMoves).map(([id, { name, shortcut, description }]) => `<button type="button" class="small-button"
+        data-action="lobby-fight" data-value="${id}" title="${description}">${name} <kbd>${shortcut}</kbd></button>`).join('')}
+    </div>
+    <p data-lobby-boss-choice></p>
+    <ul class="lobby-boss-party" data-lobby-boss-party aria-label="Vida do grupo na atividade"></ul>
+    <p data-lobby-boss-last></p>
+  </section>`
+}
+
+function showText(node: Element, text: string): void {
+  if (node.textContent !== text) node.textContent = text
+}
+
+export function paintLobbyBoss(view: HTMLElement, state: LobbyState): void {
+  const field = view.querySelector<HTMLElement>('[data-lobby-boss-field]')!
+  const panel = view.querySelector<HTMLElement>('[data-lobby-boss-panel]')
+  const { phase, roundSeconds, run } = state.activity
+  const boss = state.room ? run?.boss : undefined
+  field.hidden = !boss
+  if (panel) panel.hidden = !boss
+  if (!boss || !panel) return
+  const both = [
+    ['.lobby-boss-actor', 'warden'],
+    ['.lobby-boss-portrait', 'portrait-warden'],
+  ] as const
+  for (const [selector, art] of both) {
+    const image = field.querySelector<HTMLImageElement>(selector)!
+    if (!image.hasAttribute('src')) image.src = combatantArt(art)
+  }
+  const { enraged, all, target } = lobbyBossIntent(boss)
+  field.dataset.enraged = String(enraged)
+  field.dataset.outcome = phase
+  const health = field.querySelector<HTMLMeterElement>('[data-lobby-boss-hp]')!
+  if (health.max !== boss.maxHp) health.max = boss.maxHp
+  if (health.value !== boss.hp) health.value = boss.hp
+  showText(field.querySelector('[data-lobby-boss-health]')!, `${boss.hp}/${boss.maxHp} · ${enraged ? 'Fase II' : 'Fase I'}`)
+
+  const fighter = boss.party.find(({ id }) => id === state.self)
+  const active = phase === 'active'
+  panel.querySelector<HTMLElement>('.lobby-boss-actions')!.hidden = !active || !fighter?.hp
+  for (const button of panel.querySelectorAll('button')) button.disabled = state.pending || !active || !fighter?.hp || !!fighter.move || state.phase !== 'online'
+  showText(panel.querySelector('[data-lobby-boss-round]')!, active ? `Rodada ${boss.round} · ${roundSeconds ?? 0} s para escolher` : '')
+  showText(panel.querySelector('[data-lobby-boss-intent]')!, active ? all ? 'O Custódio prepara um pulso contra todo o grupo.'
+    : `O Custódio marcou ${target?.name ?? 'o grupo'} para o próximo golpe.` : '')
+  showText(panel.querySelector('[data-lobby-boss-choice]')!, active && fighter?.move ? `Ação confirmada: ${lobbyBossMoves[fighter.move].name}.`
+    : active && fighter?.hp === 0 ? 'Você foi abatido. Acompanhe a rodada do grupo.' : '')
+  const party = panel.querySelector<HTMLElement>('[data-lobby-boss-party]')!
+  const partyKey = JSON.stringify(boss.party)
+  if (party.dataset.party !== partyKey) {
+    party.dataset.party = partyKey
+    party.innerHTML = boss.party.map(({ id, name, hp, maxHp, move }) => `<li data-boss-fighter="${safe(id)}">
+      <strong>${safe(name)}</strong><span>${hp}/${maxHp} PV</span>
+      <meter aria-label="Vida de ${safe(name)} na atividade" value="${hp}" max="${maxHp}"></meter>
+      <small>${hp === 0 ? 'Abatido' : move ? lobbyBossMoves[move].name : 'Aguardando'}</small>
+    </li>`).join('')
+  }
+  const last = boss.last
+  const fallen = last?.fallen.length ? ` Abatidos: ${last.fallen.join(', ')}.` : ''
+  showText(panel.querySelector('[data-lobby-boss-last]')!, last
+    ? `Rodada ${last.number}: ${last.damage} de dano ao chefe, ${last.healing} de cura e ${last.incoming} de dano ao grupo.${fallen}` : '')
+}

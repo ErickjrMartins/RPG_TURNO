@@ -1,19 +1,29 @@
 import { lobbyActivityView, lobbyMissions, lobbyModes, lobbySealDistance, lobbySealPositions,
   lobbySealRadius, readLobbySelection, type LobbyActivity, type LobbyActivityAction } from '../game/lobby-activity'
 import type { Position } from '../game/plaza-ground'
+import type { ClassId } from '../content/classes'
+import { isLobbyBossMove, lobbyBoss } from '../game/lobby-boss'
+import { advanceLobbyBoss, startLobbyBoss, submitLobbyBossMove } from './lobby-boss'
 
-interface Participant extends Position { id: string; ready?: boolean }
+interface Participant extends Position { id: string; name: string; classId: ClassId; ready?: boolean }
 interface ActivityUpdate { activity: LobbyActivity; message?: string; resetReady?: boolean }
 
 export class LobbyActivityError extends Error {
   constructor(message: string, readonly status = 409) { super(message) }
 }
 
+export function advanceLobbyActivity(activity: LobbyActivity, now: number): LobbyActivity {
+  const { run } = activity
+  if (!run?.boss || lobbyActivityView(activity, now).phase !== 'active') return activity
+  const boss = advanceLobbyBoss(run.boss, activity.difficulty, now)
+  return boss === run.boss ? activity : { ...activity, run: { ...run, boss } }
+}
+
 export function updateLobbyActivity(activity: LobbyActivity, action: LobbyActivityAction, body: Record<string, unknown>,
   actor: Participant, online: Participant[], leader: boolean, now: number): ActivityUpdate {
   const { phase } = lobbyActivityView(activity, now)
   const { run } = activity
-  if (action !== 'seal' && !leader) throw new LobbyActivityError('Apenas o líder pode configurar a atividade.', 403)
+  if (action !== 'seal' && action !== 'fight' && !leader) throw new LobbyActivityError('Apenas o líder pode configurar a atividade.', 403)
   if (action === 'select') {
     const selection = readLobbySelection(body.selection)
     if (!selection) throw new LobbyActivityError('Escolha uma atividade e dificuldade válidas.', 400)
@@ -29,17 +39,30 @@ export function updateLobbyActivity(activity: LobbyActivity, action: LobbyActivi
     if (online.length < mission.minPlayers) throw new LobbyActivityError(`Esta atividade exige pelo menos ${mission.minPlayers} jogadores conectados.`)
     if (online.some(({ ready }) => !ready)) throw new LobbyActivityError('Todos os jogadores conectados precisam ficar prontos.')
     const startsAt = now + 2400
+    const boss = activity.mission === 'warden' ? startLobbyBoss(activity.difficulty, online, startsAt) : undefined
     return { activity: { ...activity, run: { id: crypto.randomUUID(), startsAt,
-      endsAt: startsAt + lobbyModes[activity.difficulty].seconds * 1000, participants: online.map(({ id }) => id), sealed: [] } },
+      endsAt: startsAt + (boss ? lobbyBoss.durationMs : lobbyModes[activity.difficulty].seconds * 1000),
+      participants: online.map(({ id }) => id), sealed: [], boss } },
       message: `O Portal Ritual está abrindo para ${mission.name}.` }
   }
   if (!run || body.run !== run.id) throw new LobbyActivityError('Esta atividade já mudou.')
   if (action === 'reset') {
-    if (phase !== 'complete' && phase !== 'expired') throw new LobbyActivityError('A atividade ainda está em andamento.')
+    if (phase !== 'complete' && phase !== 'expired' && phase !== 'defeated') throw new LobbyActivityError('A atividade ainda está em andamento.')
     return { activity: { ...activity, version: activity.version + 1, run: undefined }, resetReady: true,
       message: 'O grupo voltou à preparação.' }
   }
   if (phase !== 'active' || !run.participants.includes(actor.id)) throw new LobbyActivityError('Seu personagem não está nesta atividade ativa.')
+  if (action === 'fight') {
+    const { boss } = run
+    if (!boss || body.round !== boss.round) throw new LobbyActivityError('Esta rodada já mudou.')
+    if (!isLobbyBossMove(body.move)) throw new LobbyActivityError('Escolha uma ação de combate válida.', 400)
+    const fighter = boss.party.find(({ id }) => id === actor.id)
+    if (!fighter?.hp || fighter.move) throw new LobbyActivityError('Este personagem já agiu ou está fora de combate.')
+    const next = submitLobbyBossMove(boss, activity.difficulty, actor.id, body.move, now)
+    return { activity: { ...activity, run: { ...run, boss: next } },
+      message: next.hp === 0 ? `O grupo derrotou ${lobbyBoss.name}.` : undefined }
+  }
+  if (run.boss) throw new LobbyActivityError('Escolha uma ação de combate para enfrentar o Custódio.')
   const node = body.node
   const positions = lobbySealPositions(activity)
   if (typeof node !== 'number' || !Number.isInteger(node) || !positions[node]) throw new LobbyActivityError('Selo inválido.', 400)

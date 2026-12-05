@@ -270,6 +270,8 @@ O chat da sala mostra conversas, entradas, saídas, preparação e mudanças de 
 
 O líder escolhe a atividade e a dificuldade. Mudar a seleção reinicia as confirmações. O Ritual de Contenção aceita de uma a quatro pessoas. A Convergência das Fendas exige pelo menos duas, com a contribuição de pelo menos duas pessoas para concluir. Quando todos os presentes estiverem prontos, o líder pode abrir o Portal Ritual. O servidor define o instante de início, a lista de participantes e o prazo. Aproximar-se de um selo habilita a canalização por E ou pelo botão. O grupo compartilha o objetivo e o resultado. Depois da conclusão ou do fim do prazo, o líder pode voltar à preparação. Os rituais registram seu resultado na sala e usam as dificuldades Normal e Difícil.
 
+O Eco do Custódio é um encontro de treino cooperativo para duas a quatro pessoas em Normal ou Difícil. Cada personagem vivo escolhe Atacar, Defender ou Amparar a cada rodada de até 15 segundos. Amparar cura o aliado vivo com menos vida proporcional. Quem perde o prazo assume defesa. O chefe anuncia o alvo ou o pulso em grupo e usa pulsos com mais frequência abaixo de metade da vida. O servidor escala a vida do chefe pela quantidade de participantes, usa valores próprios por classe e registra vida, ações e resultado dentro da sessão. A tentativa dura até três minutos. Reconectar mantém a vida e a ação já confirmada na rodada.
+
 ## Progressão
 
 Batalhas e missões concedem XP, créditos e itens. O XP sobe o nível do herói e desbloqueia habilidades. Equipamentos alteram atributos, melhorias da Sala de Comando liberam avanços na cidade e requisitos de missão ou nível controlam a abertura de novas regiões. A dificuldade cresce com padrões de ataque, composição inimiga e efeitos de combate.

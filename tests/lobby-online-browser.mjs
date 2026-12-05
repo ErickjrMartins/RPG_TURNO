@@ -205,8 +205,30 @@ try {
   assert.equal(await other.locator('.lobby-map[data-ritual-phase="waiting"]').count(), 1)
   await leader.getByRole('button', { name: 'Voltar à preparação' }).click()
   await Promise.all(room.map((page) => readyCount(page).getByText('Prontos: 0/4').waitFor()))
+
+  await leader.getByLabel('Missão', { exact: true }).selectOption('warden')
+  await confirm.click()
+  await Promise.all(room.map((page) => page.locator('[data-lobby-selection]').getByText(/Eco do Custódio/).waitFor()))
+  await readyAll()
+  await launch.click()
+  await Promise.all(room.map((page) => page.locator('[data-lobby-boss-field][data-outcome="active"]').waitFor()))
+  if (process.env.AURORA_SCREENSHOTS) await fourth.locator('.lobby-screen').screenshot({ path: 'work/eco-custodio-390.png' })
+  await host.getByRole('button', { name: /Defender/ }).click()
+  await host.getByText('Ação confirmada: Defender.').waitFor()
+  await Promise.all(room.slice(1).map((page) => page.getByRole('button', { name: /Atacar/ }).click()))
+  for (const round of [2, 3, 4]) {
+    await Promise.all(room.map((page) => page.locator('[data-lobby-boss-round]').getByText(new RegExp(`Rodada ${round} ·`)).waitFor()))
+    await Promise.all(room.map((page) => page.getByRole('button', { name: /Atacar/ }).click()))
+  }
+  await Promise.all(room.map(async (page) => {
+    await page.getByText(/Vitória\. O grupo derrotou/).waitFor()
+    assert.equal(await page.locator('[data-lobby-boss-hp]').getAttribute('value'), '0')
+  }))
+  assert.equal(await other.locator('[data-lobby-boss-field]:visible').count(), 0)
+  await leader.getByRole('button', { name: 'Voltar à preparação' }).click()
+  await Promise.all(room.map((page) => readyCount(page).getByText('Prontos: 0/4').waitFor()))
   for (const { errors } of recruits) assert.deepEqual(errors, [])
-  console.log('Quatro sessões: vagas, prontidão, gestão, reconexão, chat, saudação, portal e conclusão cooperativa verificados.')
+  console.log('Quatro sessões: vagas, prontidão, gestão, chat, reconexão, ritual e vitória compartilhada contra o Eco do Custódio.')
 } finally {
   await browser.close()
 }

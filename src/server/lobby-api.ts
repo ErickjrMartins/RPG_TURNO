@@ -2,7 +2,7 @@ import { lobbyBodyLimit, lobbyCapacity, lobbyChatText, lobbyCodePattern, lobbyEm
   lobbyPlayerIdPattern, lobbyPose, lobbyTokenPattern, type LobbyMessage, type LobbyPlayer, type LobbyPose, type LobbySnapshot } from '../game/lobby-protocol'
 import { lobbyGround, lobbySpawns } from '../game/plaza-ground'
 import { initialLobbyActivity, isLobbyActivityAction, lobbyActivityView, type LobbyActivity } from '../game/lobby-activity'
-import { LobbyActivityError, updateLobbyActivity } from './lobby-activity'
+import { advanceLobbyActivity, LobbyActivityError, updateLobbyActivity } from './lobby-activity'
 
 const awayMs = 8000
 const reserveMs = 60_000
@@ -152,7 +152,9 @@ export async function handleLobby(request: Request, identity: string | null | un
       if (!stored || members.length === 0) return response({ error: 'A sala expirou ou não existe.' }, 410)
       const previousState: RoomState = JSON.parse(stored.state)
       let state = previousState
-      const activity = state.activity ?? initialLobbyActivity
+      const storedActivity = state.activity ?? initialLobbyActivity
+      const activity = advanceLobbyActivity(storedActivity, now)
+      if (activity !== storedActivity) state = { ...state, activity }
       const activityPhase = lobbyActivityView(activity, now).phase
       for (const expired of previous.filter((entry) => !members.includes(entry))) state = appendMessage(state, `${expired.name} saiu por inatividade.`)
       const leaderBefore = electLeader(members, now)?.id
