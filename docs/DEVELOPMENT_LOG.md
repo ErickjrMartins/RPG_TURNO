@@ -1,5 +1,12 @@
 # Registro de desenvolvimento
 
+## Comunicação, portal e polimento do Santuário · Fases D, E e F · 0.34.0
+
+- Base no PR #58 mesclado. A Fase D acrescentou chat por sala, avisos e uma Saudação de Alvor equipada por padrão. Como o projeto ainda não tinha catálogo de emotes, a saudação reutiliza o avatar do mapa e um efeito leve. Enter foca o chat, Y executa a saudação e caminhar encerra seu efeito. [Interface](../src/ui/lobby.ts) · [Rede](../src/game/lobby.ts)
+- A Fase E acrescentou Ritual de Contenção e Convergência das Fendas em Normal ou Difícil. O servidor controla a versão da seleção, o mínimo de participantes, as confirmações, a abertura única do portal, o alcance de canalização e o resultado compartilhado. A Convergência exige duas pessoas contribuindo para os selos. [Atividades](../src/game/lobby-activity.ts) · [Regras no servidor](../src/server/lobby-activity.ts)
+- Na Fase F, a iluminação do portal respeita a opção de movimento reduzido. O cliente envia o identificador da última mensagem recebida para baixar apenas a diferença. A migração adiciona uma coluna de estado temporário à tabela das salas, com valor padrão para salas anteriores. [Estilos](../src/ui/lobby.css) · [Migração](../drizzle/0003_lobby_state.sql)
+- Passaram lint, 213 testes e build para Sites. O Chromium verificou quatro participantes, chat isolado, cancelamento de saudação ao caminhar, redefinição da prontidão, abertura do portal e conclusão cooperativa. Os testes do servidor cobrem inícios concorrentes, participação mínima, distância do selo e prazo. [API](../tests/lobby-api.test.mjs) · [Fluxo multiplayer](../tests/lobby-online-browser.mjs)
+
 ## Preparação do Santuário · Fase C · 0.33.0
 
 - Base no PR #57 mesclado. O painel do grupo exibe código copiável, quatro vagas, retrato, classe, nível, Poder Total da ficha e estados dos participantes. O indicador superior conta os confirmados entre os conectados. [Painel](../src/ui/lobby.ts)

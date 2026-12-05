@@ -1,6 +1,7 @@
-import { lobbyCapacity, lobbyCodePattern, lobbyHero, lobbyPath, lobbyPlayerIdPattern, lobbyPollMs, lobbyPose, lobbyTokenPattern,
-  type LobbyCommand, type LobbyHero, type LobbyPlayer, type LobbyPose, type LobbySnapshot } from './lobby-protocol'
+import { lobbyCapacity, lobbyCodePattern, lobbyHero, lobbyHistoryLimit, lobbyPath, lobbyPlayerIdPattern, lobbyPollMs, lobbyPose, lobbyTokenPattern,
+  type LobbyCommand, type LobbyHero, type LobbyMessage, type LobbyPlayer, type LobbyPose, type LobbySnapshot } from './lobby-protocol'
 import type { PlazaHero } from './plaza'
+import { initialLobbyActivityView, readLobbySelection, type LobbyActivityView } from './lobby-activity'
 
 const sessionKey = 'aurora-lobby-session'
 interface Ticket { room: string; token: string; hero: string }
@@ -10,11 +11,14 @@ export interface LobbyState {
   self: string
   leader: string
   players: LobbyPlayer[]
+  messages: LobbyMessage[]
+  activity: LobbyActivityView
   notice: string
   pending: boolean
 }
 
-const local: LobbyState = { phase: 'local', room: '', self: '', leader: '', players: [], notice: '', pending: false }
+const local: LobbyState = { phase: 'local', room: '', self: '', leader: '', players: [], messages: [],
+  activity: initialLobbyActivityView, notice: '', pending: false }
 export const lobbyAvailable = import.meta.env.MODE !== 'portable' && ['https:', 'http:'].includes(location.protocol)
 
 function storedTicket(): Ticket | undefined {
@@ -63,11 +67,15 @@ function decode(value: unknown): LobbySnapshot {
     if (!hero || !pose || typeof entry.id !== 'string' || !lobbyPlayerIdPattern.test(entry.id)
         || !Number.isInteger(entry.slot) || entry.slot < 0 || entry.slot >= lobbyCapacity
         || typeof entry.connected !== 'boolean') throw new Error('Não foi possível ler os participantes.')
-    return { ...hero, ...pose, id: entry.id, slot: entry.slot, connected: entry.connected, ready: entry.ready === true }
+    return { ...hero, ...pose, id: entry.id, slot: entry.slot, connected: entry.connected, ready: entry.ready === true,
+      emote: Number.isSafeInteger(entry.emote) ? entry.emote : undefined }
   })
   if (!players.some(({ id }) => id === data.self)) throw new Error('A sua sessão não está nesta sala.')
   const leader = players.some(({ id }) => id === data.leader) ? data.leader! : players[0]!.id
-  return { room: data.room, self: data.self, leader, players }
+  const messages = Array.isArray(data.messages) ? data.messages.slice(-lobbyHistoryLimit).filter((entry) => entry
+    && typeof entry.id === 'string' && typeof entry.text === 'string' && (entry.by === undefined || typeof entry.by === 'string')) : []
+  const activity = data.activity && readLobbySelection(data.activity) ? data.activity : initialLobbyActivityView
+  return { room: data.room, self: data.self, leader, players, messages, messageDelta: data.messageDelta === true, activity }
 }
 
 export class Lobby {
@@ -87,10 +95,13 @@ export class Lobby {
   }
 
   private connected(snapshot: LobbySnapshot, sent?: LobbyPose, notice = ''): void {
-    const own = snapshot.players.find(({ id }) => id === snapshot.self)!
+    const { messageDelta, messages, ...room } = snapshot
+    const history = messageDelta && room.room === this.state.room
+      ? [...this.state.messages, ...messages].slice(-lobbyHistoryLimit) : messages
+    const own = room.players.find(({ id }) => id === room.self)!
     // Compare with the pose sent, since the local avatar may already have moved by the time the reply arrives.
     const correct = !sent || Math.hypot(own.x - sent.x, (own.y - sent.y) * 2 / 3) > .04
-    this.show({ ...snapshot, phase: 'online', notice, pending: !!this.queued }, correct ? own : undefined)
+    this.show({ ...room, messages: history, phase: 'online', notice, pending: !!this.queued }, correct ? own : undefined)
   }
 
   private schedule(generation: number, delay = lobbyPollMs): void {
@@ -138,14 +149,15 @@ export class Lobby {
     void this.sync(++this.generation)
   }
 
-  command(command: LobbyCommand): void {
-    if (!this.ticket || this.state.phase !== 'online' || this.state.pending) return
+  command(command: LobbyCommand): boolean {
+    if (!this.ticket || this.state.phase !== 'online' || this.state.pending) return false
     this.queued = command
     this.show({ ...this.state, pending: true, notice: '' })
     if (!this.inFlight) {
       window.clearTimeout(this.timer)
       void this.sync(this.generation)
     }
+    return true
   }
 
   private async sync(generation: number): Promise<void> {
@@ -157,7 +169,8 @@ export class Lobby {
     const pose = this.state.phase === 'online' ? this.position() : undefined
     let delay = lobbyPollMs
     try {
-      const snapshot = decode(await send({ room, token, pose, ...(command ?? { action: 'sync' }) }))
+      const cursor = this.state.messages.at(-1)?.id
+      const snapshot = decode(await send({ room, token, pose, cursor, ...(command ?? { action: 'sync' }) }))
       if (generation !== this.generation) return
       this.connected(snapshot, pose, !command && this.state.phase === 'online' ? this.state.notice : '')
     } catch (cause) {

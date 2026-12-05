@@ -256,7 +256,7 @@ A praça comum fica dentro da Central. O jogador pode visitar e se movimentar lo
 
 ## Santuário de Selamento
 
-A Central dá acesso ao santuário de preparação. Uma câmera fixa enquadra a plataforma de pedra, os quatro selos de chegada e o Portal Ritual. Na visita local o herói aparece no primeiro selo e caminha livremente pelo piso com clique, toque, WASD e setas. Segurar uma tecla mantém a caminhada, duas direções podem ser combinadas sem alterar a velocidade, e soltar a última tecla ou perder o foco encerra a caminhada de teclado. Os quatro selos são pontos de chegada, e o Portal Ritual permanece selado. A futura abertura dependerá da confirmação do grupo e do servidor.
+A Central dá acesso ao santuário de preparação. Uma câmera fixa enquadra a plataforma de pedra, os quatro selos de chegada e o Portal Ritual. Na visita local o herói aparece no primeiro selo e caminha livremente pelo piso com clique, toque, WASD e setas. Segurar uma tecla mantém a caminhada, duas direções podem ser combinadas sem alterar a velocidade, e soltar a última tecla ou perder o foco encerra a caminhada de teclado. Na visita local, o portal permanece selado.
 
 Na Fase B, qualquer visitante pode criar uma sala online e compartilhar o código de oito caracteres. Cada sala admite quatro jogadores. O servidor reserva um selo por vaga, valida posições no piso e envia a posição e a direção dos demais avatares. A interface interpola a caminhada entre as posições recebidas. Cada navegador usa o herói da campanha atual com nome, classe, apresentação e nível, e o Sites associa a vaga à conta autenticada.
 
@@ -264,7 +264,11 @@ Sair da sala libera a vaga imediatamente. Após oito segundos sem atualização,
 
 Na Fase C, o painel do grupo mostra o código da sala, as quatro vagas, os retratos, nomes, classes, níveis e o Poder Total informado pela ficha de cada jogador. Qualquer participante pode copiar o código. Quem cria a sala é o primeiro líder. O líder pode transferir o cargo a um participante conectado ou remover um participante. Ao sair ou ficar ausente, o cargo passa ao primeiro participante conectado na ordem das vagas. Voltar à sala mantém a própria vaga quando reservada e respeita a liderança atual.
 
-Cada participante pode confirmar ou cancelar a própria preparação. O topo mostra quantos estão prontos entre os conectados. A caminhada preserva o estado. Um jogador marcado como desconectado deve confirmar de novo após voltar. A seleção de atividades, os requisitos de início e a abertura do portal pertencem à Fase E.
+Cada participante pode confirmar ou cancelar a própria preparação. O topo mostra quantos estão prontos entre os conectados. A caminhada preserva o estado. Um jogador marcado como desconectado deve confirmar de novo após voltar.
+
+O chat da sala mostra conversas, entradas, saídas, preparação e mudanças de atividade. Enter abre o campo quando o jogador está no mapa. Digitar suspende as teclas de movimento e de saudação. Y ou o botão **Saudar** executa a Saudação de Alvor equipada. O efeito é visível aos participantes e se encerra ao caminhar. A sala conserva as últimas 24 mensagens durante sua sessão e cada atualização envia ao navegador as mensagens que ele ainda não recebeu.
+
+O líder escolhe a atividade e a dificuldade. Mudar a seleção reinicia as confirmações. O Ritual de Contenção aceita de uma a quatro pessoas. A Convergência das Fendas exige pelo menos duas, com a contribuição de pelo menos duas pessoas para concluir. Quando todos os presentes estiverem prontos, o líder pode abrir o Portal Ritual. O servidor define o instante de início, a lista de participantes e o prazo. Aproximar-se de um selo habilita a canalização por E ou pelo botão. O grupo compartilha o objetivo e o resultado. Depois da conclusão ou do fim do prazo, o líder pode voltar à preparação. Os rituais registram seu resultado na sala e usam as dificuldades Normal e Difícil.
 
 ## Progressão
 

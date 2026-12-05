@@ -3,6 +3,7 @@ import worker from '../server/sites-worker.mjs'
 import { lobbyStorage } from '../server/lobby.mjs'
 import { handleLobby } from '../src/server/lobby-api.ts'
 import { lobbySpawns } from '../src/game/plaza-ground.ts'
+import { lobbySealPositions } from '../src/game/lobby-activity.ts'
 
 const origin = 'https://jogo.example.test'
 const hero = { name: 'Lina do Santuário', classId: 'warrior', presentation: 'feminine', level: 18 }
@@ -166,4 +167,116 @@ it('elege um líder em salas da versão anterior sem precisar migrar o banco', a
   await db.prepare('INSERT INTO lobby_rooms (code, revision, expires_at, members) VALUES (?, ?, ?, ?)').bind(room, 1, now + 60_000, JSON.stringify(members)).run()
   const response = await handleLobby(request({ action: 'sync', room, token: ticket }), 'player', db, () => now)
   expect(await response.json()).toMatchObject({ leader: id, players: [{ id, ready: false }] })
+})
+
+it('isola o chat, publica avisos e cancela a saudação quando o participante se move', async () => {
+  const { send, advance } = fixture()
+  const first = await (await send('create', 1)).json()
+  const room = first.room
+  await send('join', 2, { room })
+  const other = await (await send('create', 3)).json()
+  expect((await send('chat', 3, { room, text: 'fora' })).status).toBe(410)
+  expect((await send('chat', 1, { room, text: 'a'.repeat(161) })).status).toBe(400)
+  await send('ready', 1, { room, ready: true })
+  await send('chat', 1, { room, text: '  Vamos em grupo!  ' })
+  expect((await send('chat', 1, { room, text: 'cedo demais' })).status).toBe(429)
+  const messages = (await (await send('sync', 2, { room })).json()).messages
+  expect(messages.map(({ text }) => text)).toEqual(['Lina do Santuário abriu a sala.', 'Lina do Santuário entrou na sala.',
+    'Lina do Santuário está pronto.', 'Vamos em grupo!'])
+  expect(other.messages).toHaveLength(1)
+
+  await send('emote', 1, { room })
+  expect((await (await send('sync', 2, { room })).json()).players[0]).toMatchObject({ id: first.self, ready: true, emote: expect.any(Number) })
+  advance(300)
+  await send('sync', 1, { room, pose: { x: .37, y: .64, direction: 1 } })
+  expect((await (await send('sync', 2, { room })).json()).players[0]).not.toHaveProperty('emote')
+  for (let index = 0; index < 26; index++) {
+    advance(750)
+    await send('chat', 1, { room, text: `Mensagem ${index}` })
+    if (index % 4 === 0) await send('sync', 2, { room })
+  }
+  const retained = (await (await send('sync', 2, { room })).json()).messages
+  expect(retained).toHaveLength(24)
+  expect(retained.at(-1).text).toBe('Mensagem 25')
+  const cursor = retained.at(-1).id
+  expect(await (await send('sync', 2, { room, cursor })).json()).toMatchObject({ messageDelta: true, messages: [] })
+  advance(750)
+  await send('chat', 1, { room, text: 'A próxima' })
+  expect(await (await send('sync', 2, { room, cursor })).json()).toMatchObject({
+    messageDelta: true, messages: [{ text: 'A próxima' }],
+  })
+  expect(await (await send('sync', 2, { room, cursor: messages[0].id })).json()).toMatchObject({ messageDelta: false })
+})
+
+it('valida a escolha, reseta confirmações antigas e arbitra dois inícios concorrentes', async () => {
+  const { send, advance } = fixture()
+  const { room } = await (await send('create', 1)).json()
+  const selection = { mission: 'convergence', difficulty: 'normal' }
+  await send('ready', 1, { room, ready: true })
+  const selected = await (await send('select', 1, { room, selection })).json()
+  expect(selected.activity.version).toBe(1)
+  expect(selected.players[0].ready).toBe(false)
+  expect(selected.messages.at(-1).text).toContain('Convergência')
+  expect((await send('ready', 1, { room, ready: true, version: 0 })).status).toBe(409)
+  await send('ready', 1, { room, ready: true, version: 1 })
+  expect((await send('launch', 1, { room, version: 1 })).status).toBe(409)
+  await send('join', 2, { room })
+  expect((await send('select', 2, { room, selection })).status).toBe(403)
+  expect((await send('launch', 1, { room, version: 1 })).status).toBe(409)
+  await send('ready', 2, { room, ready: true, version: 1 })
+  const launched = await Promise.all([1, 1].map((player) => send('launch', player, { room, version: 1 })))
+  expect(launched.map(({ status }) => status).sort()).toEqual([200, 409])
+  const { activity } = await launched.find(({ ok }) => ok).json()
+  expect(activity.phase).toBe('opening')
+  expect(activity.run.participants).toHaveLength(2)
+  expect((await send('join', 3, { room })).status).toBe(409)
+  expect((await send('seal', 2, { room, run: activity.run.id, node: 0 })).status).toBe(409)
+  advance(2400)
+  expect((await (await send('sync', 2, { room })).json()).activity).toMatchObject({ phase: 'active', run: { id: activity.run.id } })
+})
+
+it('comparte o resultado da atividade e exige duas contribuições na Convergência', async () => {
+  const { send, advance } = fixture()
+  const { room } = await (await send('create', 1)).json()
+  await send('join', 2, { room })
+  const selection = { mission: 'convergence', difficulty: 'hard' }
+  await send('select', 1, { room, selection })
+  for (const player of [1, 2]) await send('ready', player, { room, ready: true, version: 1 })
+  const { activity: { run } } = await (await send('launch', 1, { room, version: 1 })).json()
+  const seal = (player, node, pose) => send('seal', player, { room, run: run.id, node, pose: { ...pose, direction: 1 } })
+  const positions = lobbySealPositions(selection)
+  advance(2500)
+  expect((await seal(1, 3, lobbySpawns[0])).status).toBe(409)
+  for (const [index, position] of positions.slice(0, -1).entries()) {
+    advance(700)
+    expect((await seal(1, index, position)).status).toBe(200)
+    if (index % 3 === 0) await send('sync', 2, { room })
+  }
+  advance(900)
+  await send('sync', 1, { room, pose: { x: .56, y: .73, direction: 1 } })
+  advance(700)
+  const last = positions.length - 1
+  const lone = await seal(1, last, positions[last])
+  expect(lone.status).toBe(409)
+  expect((await lone.json()).error).toMatch(/Outro participante/)
+  expect((await seal(2, last, positions[last])).status).toBe(200)
+  expect((await (await send('sync', 1, { room })).json()).activity.phase).toBe('complete')
+  expect((await send('seal', 1, { room, run: run.id, node: last })).status).toBe(409)
+  const reset = await (await send('reset', 1, { room, run: run.id })).json()
+  expect(reset.activity).toMatchObject({ phase: 'waiting', version: 2 })
+  expect(reset.players.every(({ ready }) => !ready)).toBe(true)
+})
+
+it('permite o Ritual com um jogador e devolve o grupo à preparação após o prazo', async () => {
+  const { send, advance } = fixture()
+  const { room } = await (await send('create', 1)).json()
+  await send('ready', 1, { room, ready: true, version: 0 })
+  const { activity: { run } } = await (await send('launch', 1, { room, version: 0 })).json()
+  for (let step = 0; step < 10; step++) {
+    advance(10_000)
+    await send('sync', 1, { room })
+  }
+  expect((await (await send('sync', 1, { room })).json()).activity.phase).toBe('expired')
+  expect((await send('join', 2, { room })).status).toBe(200)
+  expect((await (await send('reset', 1, { room, run: run.id })).json()).activity.phase).toBe('waiting')
 })
