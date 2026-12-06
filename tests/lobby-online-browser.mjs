@@ -43,6 +43,7 @@ const notice = (page) => page.locator('[data-lobby-notice]')
 const count = (page) => page.locator('[data-lobby-count]')
 const codeFor = (page) => page.getByLabel('Código para compartilhar')
 const readyCount = (page) => page.locator('[data-lobby-ready-count]')
+const ownConfirmation = (page) => page.locator('[data-lobby-ready-confirmation]').getByText('Você está pronto', { exact: true })
 const member = (page, name) => page.locator('[data-member]').filter({ hasText: name })
 const leaderTag = (page, name) => member(page, name).getByText('Líder', { exact: true })
 
@@ -103,6 +104,19 @@ try {
   await Promise.all([host, observer].map((page) => page.getByRole('button', { name: 'Ficar pronto', exact: true }).click()))
   await readyCount(fourth).getByText('Prontos: 2/4').waitFor()
   await member(fourth, names[0]).getByText('Pronto', { exact: true }).waitFor()
+  await ownConfirmation(host).waitFor()
+  await hero(host).locator('xpath=self::*[@data-lobby-ready]').waitFor()
+  await visitors(fourth).filter({ hasText: names[0] }).locator('xpath=self::*[@data-lobby-ready]').waitFor()
+  await ownConfirmation(fourth).waitFor({ state: 'hidden' })
+  await fourth.getByRole('button', { name: 'Ficar pronto', exact: true }).click()
+  await ownConfirmation(fourth).waitFor()
+  await hero(fourth).locator('xpath=self::*[@data-lobby-ready]').waitFor()
+  if (process.env.AURORA_SCREENSHOTS) {
+    await fourth.locator('[data-lobby-active]').screenshot({ path: 'work/santuario-pronto-390.png' })
+  }
+  await fourth.getByRole('button', { name: 'Cancelar preparação' }).click()
+  await ownConfirmation(fourth).waitFor({ state: 'hidden' })
+  await readyCount(fourth).getByText('Prontos: 2/4').waitFor()
 
   const remote = visitors(observer).filter({ hasText: names[0] })
   assert.match(await remote.locator('img').getAttribute('src'), /warrior-masculine/)
@@ -136,6 +150,8 @@ try {
   assert.equal(await readyCount(fourth).textContent(), 'Prontos: 2/4')
   await host.getByRole('button', { name: 'Cancelar preparação' }).click()
   await readyCount(fourth).getByText('Prontos: 1/4').waitFor()
+  await ownConfirmation(host).waitFor({ state: 'hidden' })
+  await visitors(fourth).filter({ hasText: names[0] }).locator('xpath=self::*[@data-lobby-ready]').waitFor({ state: 'detached' })
 
   await host.getByRole('button', { name: `Transferir liderança para ${names[1]}` }).click()
   await leaderTag(fourth, names[1]).waitFor()
@@ -184,12 +200,14 @@ try {
   const readyAll = async () => {
     await Promise.all(room.map((page) => page.getByRole('button', { name: 'Ficar pronto', exact: true }).click()))
     await readyCount(leader).getByText('Prontos: 4/4').waitFor()
+    assert.equal(await readyCount(leader).getAttribute('data-all-ready'), '')
   }
   assert.equal(await launch.isDisabled(), true)
   await readyAll()
   await leader.getByLabel('Missão', { exact: true }).selectOption('convergence')
   await confirm.click()
   await readyCount(leader).getByText('Prontos: 0/4').waitFor()
+  await ownConfirmation(leader).waitFor({ state: 'hidden' })
   await observer.getByRole('log').getByText(/Atividade selecionada: Convergência/).waitFor()
   assert.equal(await launch.isDisabled(), true)
   await leader.getByLabel('Missão', { exact: true }).selectOption('containment')

@@ -58,6 +58,7 @@ export function lobbyView(hero: Profile['hero']): string {
               <button class="button primary" data-action="lobby-ready">Ficar pronto</button>
               <button class="small-button" data-action="lobby-leave">Sair da sala</button>
             </div>
+            <p class="lobby-ready-confirmation" data-lobby-ready-confirmation role="status"><strong></strong></p>
             <section class="lobby-activity" aria-labelledby="lobby-activity-title">
               <h2 id="lobby-activity-title">Atividade</h2>
               <p data-lobby-selection></p>
@@ -244,7 +245,11 @@ function paintRoster(active: HTMLElement, state: LobbyState): void {
     }
   }
   const disabled = state.phase !== 'online' || state.pending
+  const confirmed = state.phase === 'online' && !!own?.connected && own.ready
+  setLobbyText(active.querySelector('[data-lobby-ready-confirmation] strong')!,
+    confirmed && state.activity.phase === 'waiting' ? 'Você está pronto' : '')
   readyButton.disabled = disabled || !own?.connected
+  readyButton.dataset.confirmed = String(confirmed)
   const label = own?.ready ? 'Cancelar preparação' : 'Ficar pronto'
   if (readyButton.textContent !== label) readyButton.textContent = label
   for (const button of list.querySelectorAll('button')) button.disabled = disabled
@@ -270,8 +275,10 @@ export function paintLobbyRoom(view: HTMLElement, state: LobbyState): void {
   const map = board.parentElement!
   const self = map.querySelector<HTMLElement>('[data-lobby-hero]')!
   const own = state.players.find(({ id }) => id === state.self)
+  const showingReadiness = state.activity.phase === 'waiting' && state.phase === 'online'
   if (own) self.dataset.lobbySlot = String(own.slot)
   else delete self.dataset.lobbySlot
+  self.toggleAttribute('data-lobby-ready', showingReadiness && !!own?.connected && own.ready)
   paintEmote(self, self.classList.contains('map-walking') ? undefined : own?.emote)
   const existing = new Map([...board.querySelectorAll<HTMLElement>('[data-visitor]')].map((node) => [node.dataset.visitor, node]))
   const aspect = map.clientHeight / Math.max(1, map.clientWidth)
@@ -281,6 +288,7 @@ export function paintLobbyRoom(view: HTMLElement, state: LobbyState): void {
     existing.delete(entry.id)
     node.classList.add('lobby-hero')
     node.dataset.lobbySlot = String(entry.slot)
+    node.toggleAttribute('data-lobby-ready', showingReadiness && entry.connected && entry.ready)
     node.classList.toggle('lobby-away', !entry.connected)
     node.title = `${entry.name} · ${className(entry.classId, entry.presentation)} · Nv. ${entry.level}${entry.connected ? '' : ' · Desconectado'}`
     const label = node.querySelector('strong')!
@@ -294,6 +302,7 @@ export function paintLobbyRoom(view: HTMLElement, state: LobbyState): void {
   const online = state.players.filter(({ connected }) => connected).length
   const ready = state.players.filter(({ ready, connected }) => ready && connected).length
   readyCount.hidden = online === 0
+  readyCount.toggleAttribute('data-all-ready', showingReadiness && online > 0 && ready === online)
   const summary = `Prontos: ${ready}/${online}`
   if (readyCount.textContent !== summary) readyCount.textContent = summary
   paintLobbyBoss(view, state)

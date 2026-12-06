@@ -1,5 +1,10 @@
 # Registro de desenvolvimento
 
+## Confirmação de prontidão do Santuário · 0.35.1
+
+- Base no PR #60 mesclado. A confirmação aparece em destaque abaixo dos controles da sala, no nome do avatar e no selo de prontidão da lista. O contador ganha contraste quando todos os conectados confirmam. A interface acompanha a confirmação do servidor e remove os destaques ao cancelar ou reiniciar a preparação. [Interface](../src/ui/lobby.ts) · [Teste multiplayer](../tests/lobby-online-browser.mjs)
+- Passaram lint, 216 testes, build para Sites e o fluxo multiplayer no Chromium. A verificação cobre confirmação e cancelamento em desktop e 390 px, indicadores nos outros clientes e redefinição ao trocar de atividade.
+
 ## Eco do Custódio · Combate cooperativo do Santuário · 0.35.0
 
 - Base no PR #59 mesclado. A sala ganhou um encontro por turnos para 2–4 jogadores, com Normal e Difícil, usando o mesmo portal, preparação, chat e sessão. O HUD mostra a vida compartilhada, a fase, a ameaça da rodada e a vida dos participantes. [Interface](../src/ui/lobby-boss.ts) · [Catálogo](../src/game/lobby-activity.ts)

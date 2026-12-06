@@ -77,6 +77,37 @@
 .lobby-room [data-lobby-notice]:empty { display: none; }
 .lobby-ready-summary { color: #e7cef8; border-color: #765f93; }
 .lobby-ready-summary[hidden] { display: none; }
+.lobby-ready-summary[data-all-ready] { color: #d5ffdf; border-color: #81cc9c; background: #204333; }
+.lobby-room .lobby-ready-confirmation > strong {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 10px;
+  margin-bottom: 9px;
+  border: 1px solid #8cd4a3;
+  background: linear-gradient(115deg, #264b39, #192e29);
+  color: #e1ffeb;
+  font-size: 15px;
+}
+.lobby-room .lobby-ready-confirmation > strong:empty { display: none; }
+.lobby-ready-confirmation strong::before,
+.lobby-hero[data-lobby-ready] strong::before,
+.lobby-member-status[data-ready="true"]::before {
+  content: "";
+  display: inline-block;
+  width: .55em;
+  height: .30em;
+  border: solid currentColor;
+  border-width: 0 0 2px 2px;
+  transform: translateY(-.14em) rotate(-45deg);
+  margin-inline-end: .32em;
+}
+.lobby-room [data-action="lobby-ready"][data-confirmed="true"] {
+  border-color: #7c8b84;
+  background: #282e35;
+  color: #e1ebe6;
+}
+.lobby-hero[data-lobby-ready] strong { border-color: #8cd4a3; background: #17332aec; color: #daffe7; }
 .lobby-share { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: center; }
 .lobby-share input { min-width: 0; }
 .lobby-roster { display: grid; gap: 6px; padding: 0; margin: 0 0 10px; list-style: none; }
@@ -96,7 +127,14 @@
 .lobby-member-tags { display: flex; flex-wrap: wrap; gap: 5px; font-size: 12px; }
 .lobby-leader-tag { color: #f2d299; }
 .lobby-member-status { color: #c7bdcf; }
-.lobby-member-status[data-ready="true"] { color: #a7e5b4; }
+.lobby-member-status[data-ready="true"] {
+  padding: 1px 5px;
+  border: 1px solid #639c7c;
+  border-radius: 3px;
+  background: #1e3b2e;
+  color: #d7ffe4;
+  font-weight: 700;
+}
 .lobby-member-empty { display: block; border-style: dashed; color: var(--muted); font-size: 13px; }
 .lobby-member-actions, .lobby-room-actions { display: flex; flex-wrap: wrap; gap: 5px; }
 .lobby-room-actions { margin-bottom: 9px; }
