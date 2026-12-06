@@ -8,6 +8,8 @@ import { craftingDetails } from '../src/domain/crafting.ts'
 import { addStock } from '../src/domain/relicary.ts'
 import { strengtheningDetails } from '../src/domain/strengthening.ts'
 import { handleProgression, progressionPath } from '../src/server/progression-api.ts'
+import { campaignReport } from '../src/server/campaign-report.ts'
+import { handleLobby } from '../src/server/lobby-api.ts'
 import { decodeCampaign } from '../src/server/progression-engine.ts'
 import { activeBalancePath, adminBalancePath, handleBalanceRequest } from '../src/studio/api.ts'
 
@@ -22,13 +24,13 @@ function setup() {
   sqlite.exec(migration('0000_balance_versions.sql'))
   sqlite.prepare('INSERT INTO balance_versions VALUES (?, ?, ?, ?, ?, ?)')
     .run(1, 'Revisão anterior', 'dono', '2026-12-04', null, JSON.stringify({ ...balance, schemaVersion: 17 }))
-  sqlite.exec(migration('0001_server_progression.sql'))
+  for (const sql of ['0001_server_progression.sql', '0002_lobby_rooms.sql', '0003_lobby_state.sql', '0004_coop_rewards.sql']) sqlite.exec(migration(sql))
   const db = {
     prepare(sql) {
       const statement = sqlite.prepare(sql)
       const bound = (...args) => {
         const write = () => ({ meta: { changes: Number(statement.run(...args).changes) } })
-        return { bind: bound, first: async () => statement.get(...args) ?? null, run: async () => write(), write }
+        return { bind: bound, first: async () => statement.get(...args) ?? null, run: async () => write(), all: async () => ({ results: statement.all(...args) }), write }
       }
       return bound()
     },
@@ -44,7 +46,7 @@ function setup() {
       }
     },
   }
-  const handle = (body, account = player, caller = origin) => handleProgression(new Request(url, body ? {
+  const handle = (body, account = player, caller = origin, query = '') => handleProgression(new Request(url + query, body ? {
     method: 'POST', headers: { Origin: caller, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   } : {}), account, db)
   const count = () => sqlite.prepare('SELECT COUNT(*) AS count FROM online_command_receipts WHERE player_id = ?').get(player).count
@@ -287,4 +289,93 @@ it('reverte campanha e recibo juntos quando uma gravação falha e permite reenv
     expect((await handle(start)).status).toBe(200)
     expect(count()).toBe(2)
   } finally { sqlite.close() }
+})
+
+it('persiste vitória do Ninho para cada participante, mesmo depois que a sala fecha, e resgata uma vez', async () => {
+  const { handle, sqlite, db } = setup()
+  const initial = await tutorial(handle)
+  let now = Date.now()
+  const send = async (action, index, fields = {}) => {
+    const account = index === 1 ? player : 'aliado-de-teste'
+    const response = await handleLobby(new Request(origin + '/api/lobby', {
+      method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, token: String(index).repeat(32),
+        hero: { name: `Aliado ${index}`, classId: 'archer', presentation: 'feminine', level: 2 }, ...fields }),
+    }), account, db, () => now)
+    const json = await response.json()
+    expect(response.status, json.error).toBe(200)
+    expect(JSON.stringify(json)).not.toContain('aliado-de-teste')
+    return json
+  }
+  const { room } = await send('create', 1)
+  await send('join', 2, { room })
+  let selection = await send('select', 1, { room, selection: { mission: 'nest', difficulty: 'normal' } })
+  const { version } = selection.activity
+  await send('ready', 1, { room, ready: true, version })
+  await send('ready', 2, { room, ready: true, version })
+  selection = await send('launch', 1, { room, version })
+  const run = selection.activity.run.id
+  const claim = { requestId: `coop-${run}`, expected: initial.state.revision, kind: 'coop-reward', args: { run } }
+  expect((await handle(claim)).status).toBe(403)
+  now += 2500
+  const round = async (first, second) => {
+    const { round, party } = selection.activity.run.boss
+    for (const [offset, move] of [first, second].entries()) {
+      if (party[offset].hp) selection = await send('fight', offset + 1, { room, run, round, move })
+    }
+  }
+  await round('unseal', 'attack')
+  expect(selection.activity.run.boss.shield).toBe(true)
+  expect(selection.activity.run.boss.last.damage).toBe(0)
+  await round('unseal', 'unseal')
+  expect(selection.activity.run.boss.shield).toBe(false)
+  for (let index = 0; index < 6 && selection.activity.phase === 'active'; index++) await round('attack', 'attack')
+  expect(selection.activity.phase).toBe('complete')
+  await send('leave', 2, { room })
+  await send('leave', 1, { room })
+
+  const rewards = async (account) => (await (await handle(undefined, account, origin, '?section=rewards')).json()).rewards
+  expect(await rewards(player)).toMatchObject([{ run, mission: 'nest', difficulty: 'normal' }])
+  expect(await rewards('aliado-de-teste')).toMatchObject([{ run }])
+  expect(await rewards('intruso')).toEqual([])
+  const responses = await Promise.all([handle(claim), handle(claim)]).then((results) => Promise.all(results.map((entry) => entry.json())))
+  expect(responses.map(({ replayed }) => replayed).sort()).toEqual([false, true])
+  expect(responses[0].receipt.outcome.xp).toBeGreaterThan(0)
+  expect(responses[0].receipt.outcome.awards).toEqual(expect.arrayContaining([expect.objectContaining({ item: 'ash' })]))
+  expect(await rewards(player)).toEqual([])
+  expect(await rewards('aliado-de-teste')).toHaveLength(1)
+  const replay = await (await handle({ ...claim, expected: claim.expected + 1 })).json()
+  expect(replay.replayed).toBe(true)
+  expect((await handle({ ...claim, expected: 0 }, 'intruso')).status).toBe(403)
+  expect((await handle({ ...claim, requestId: crypto.randomUUID() })).status).toBe(400)
+  expect(sqlite.prepare("SELECT count(*) AS total FROM online_command_receipts WHERE request_id LIKE 'coop-%'").get().total).toBe(1)
+})
+
+it('mede esforço, gastos, cota e capacidade com ações da campanha e exclui intervalos longos', () => {
+  const item = 'dawn-brooch'
+  const base = Date.now()
+  const row = (seconds, data) => ({ at: base + seconds * 1000, outcome: JSON.stringify(data) })
+  const activity = (creditDelta, acquired = [], focus) => ({ creditDelta, acquired, focus })
+  const report = campaignReport([
+    row(0, { kind: 'create' }),
+    row(60, { kind: 'track-item', activity: activity(0, [], item) }),
+    row(180, { kind: 'turn', phase: 'victory', activity: activity(35), dailyLoss: 5, capacityLoss: 10 }),
+    row(1000, { kind: 'craft', activity: activity(-15) }),
+    row(1060, { kind: 'commission', activity: activity(-20, [item]) }),
+    row(1120, { kind: 'turn', phase: 'victory', activity: activity(20) }),
+  ])
+  expect(report).toEqual({ playedMs: 300_000, earned: 55, spent: 35, treasuryLoss: 10, dailyLoss: 5, wins: 2,
+    focus: { item, startedAt: base + 60_000, activeMs: 180_000, obtained: true } })
+})
+
+it('disponibiliza o estado visual da batalha sem expor sementes', async () => {
+  const { handle } = setup()
+  await handle(command('create', 0, create))
+  const started = await (await handle(command('start', 1, { encounter: 'ruins' }))).json()
+  expect(started.campaign.battle.display).toMatchObject({ attempt: { encounter: 'ruins' }, phase: 'player' })
+  expect(started.campaign.battle.display).not.toHaveProperty('seed')
+  expect(started.campaign.battle.display.attempt).not.toHaveProperty('seed')
+  const { state } = await finishBattle(handle, started)
+  expect(state.receipt.outcome.finalBattle).toMatchObject({ phase: 'victory' })
+  expect(state.receipt.outcome.finalBattle.attempt).not.toHaveProperty('seed')
 })

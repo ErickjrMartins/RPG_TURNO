@@ -18,8 +18,12 @@ export async function createBalanceMiddleware(admin) {
         for (const [table, migration] of [
           ['balance_versions', '0000_balance_versions.sql'],
           ['online_campaigns', '0001_server_progression.sql'],
+          ['lobby_rooms', '0002_lobby_rooms.sql'],
+          ['coop_reward_entitlements', '0004_coop_rewards.sql'],
         ]) {
-          if (!hasTable.get('table', table)) sqlite.exec(readFileSync(new URL(`../drizzle/${migration}`, import.meta.url), 'utf8'))
+          if (hasTable.get('table', table)) continue
+          sqlite.exec(readFileSync(new URL(`../drizzle/${migration}`, import.meta.url), 'utf8'))
+          if (table === 'lobby_rooms') sqlite.exec(readFileSync(new URL('../drizzle/0003_lobby_state.sql', import.meta.url), 'utf8'))
         }
         sqlite.exec('COMMIT')
       } catch (cause) {

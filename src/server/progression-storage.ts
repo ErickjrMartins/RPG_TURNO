@@ -1,8 +1,11 @@
+import type { CoopReward } from './coop-reward'
+
 type SqlValue = string | number
 
 interface Statement {
   bind(...parameters: SqlValue[]): Statement
   first<T>(): Promise<T | null>
+  all<T>(): Promise<{ results: T[] }>
 }
 
 export interface ProgressionDatabase {
@@ -20,6 +23,27 @@ export function readCampaign(db: ProgressionDatabase, player: string) {
 export function readReceipt(db: ProgressionDatabase, player: string, requestId: string) {
   return db.prepare('SELECT revision, fingerprint, outcome FROM online_command_receipts WHERE player_id = ? AND request_id = ?')
     .bind(player, requestId).first<StoredReceipt>()
+}
+
+const coopQuery = 'SELECT run_id AS run, mission, difficulty, earned_at AS earnedAt FROM coop_reward_entitlements'
+
+export function readCoopReward(db: ProgressionDatabase, player: string, run: string) {
+  return db.prepare(`${coopQuery} WHERE player_id = ? AND run_id = ?`).bind(player, run).first<CoopReward>()
+}
+
+export async function pendingCoopRewards(db: ProgressionDatabase, player: string) {
+  const { results } = await db.prepare(`${coopQuery} AS win
+    WHERE player_id = ? AND NOT EXISTS (SELECT 1 FROM online_command_receipts AS receipt
+      WHERE receipt.player_id = win.player_id AND receipt.request_id = 'coop-' || win.run_id)
+    ORDER BY earned_at DESC LIMIT 100`).bind(player).all<CoopReward>()
+  return results
+}
+
+export async function readCampaignActivity(db: ProgressionDatabase, player: string, since: number) {
+  const { results } = await db.prepare(`SELECT created_at AS at, outcome FROM online_command_receipts
+    WHERE player_id = ? AND created_at >= ? ORDER BY revision DESC LIMIT 5000`).bind(player, since)
+    .all<{ at: number; outcome: string }>()
+  return results.reverse()
 }
 
 interface ProgressionWrite extends StoredReceipt {

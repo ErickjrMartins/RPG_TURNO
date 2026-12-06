@@ -2,7 +2,7 @@ import { classIds, classes, className, heroArt, type ClassId, type Presentation 
 import { levelFor, type Profile } from '../domain/profile'
 import { safe, sigil } from './html'
 
-export function titleView(profile: Profile | null, error: string): string {
+export function titleView(profile: Profile | null, error: string, online: boolean): string {
   return `
     <section class="title-view" aria-labelledby="main-title">
       <div class="title-orbit" aria-hidden="true"><span></span></div>
@@ -13,6 +13,7 @@ export function titleView(profile: Profile | null, error: string): string {
         <div class="title-actions">
           <button class="button primary" data-action="new">Novo jogo <span aria-hidden="true">→</span></button>
           ${profile ? '<button class="button secondary" data-action="continue">Continuar <span aria-hidden="true">→</span></button>' : ''}
+          ${online ? '<button class="button secondary" data-action="account-open">Campanha da conta</button>' : ''}
         </div>
         ${profile ? `<p class="save-note">◇ &nbsp; ${safe(profile.hero.name)} · Nível ${levelFor(profile.hero.xp)}</p>` : ''}
         <p class="form-error" role="status">${safe(error)}</p>

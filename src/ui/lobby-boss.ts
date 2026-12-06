@@ -1,6 +1,6 @@
 import { combatantArt } from '../assets'
 import type { LobbyState } from '../game/lobby'
-import { lobbyBoss, lobbyBossIntent, lobbyBossMoves } from '../game/lobby-boss'
+import { lobbyBoss, lobbyBossIntent, lobbyBossMoves, lobbyNestBoss } from '../game/lobby-boss'
 import { safe } from './html'
 
 export function lobbyBossField(): string {
@@ -8,8 +8,8 @@ export function lobbyBossField(): string {
     <img class="lobby-boss-actor" alt="">
     <section class="lobby-boss-hud" aria-label="Chefe cooperativo">
       <img class="lobby-boss-portrait" alt="">
-      <div><strong>${lobbyBoss.name}</strong>
-        <meter data-lobby-boss-hp aria-label="Vida do Eco do Custódio" min="0"></meter>
+      <div><strong data-lobby-boss-name></strong>
+        <meter data-lobby-boss-hp aria-label="Vida do chefe" min="0"></meter>
         <span data-lobby-boss-health></span></div>
     </section>
   </div>`
@@ -26,6 +26,7 @@ export function lobbyBossPanel(): string {
     <p data-lobby-boss-choice></p>
     <ul class="lobby-boss-party" data-lobby-boss-party aria-label="Vida do grupo na atividade"></ul>
     <p data-lobby-boss-last></p>
+    <button type="button" class="small-button" data-action="account-open" data-lobby-rewards hidden>Ver recompensas na conta</button>
   </section>`
 }
 
@@ -41,13 +42,17 @@ export function paintLobbyBoss(view: HTMLElement, state: LobbyState): void {
   field.hidden = !boss
   if (panel) panel.hidden = !boss
   if (!boss || !panel) return
+  const nest = boss.kind === 'nest'
+  const label = nest ? lobbyNestBoss.name : lobbyBoss.name
+  showText(field.querySelector('[data-lobby-boss-name]')!, label)
   const both = [
-    ['.lobby-boss-actor', 'warden'],
-    ['.lobby-boss-portrait', 'portrait-warden'],
+    ['.lobby-boss-actor', nest ? 'curse-rupture' : 'warden'],
+    ['.lobby-boss-portrait', nest ? 'curse-rupture' : 'portrait-warden'],
   ] as const
   for (const [selector, art] of both) {
     const image = field.querySelector<HTMLImageElement>(selector)!
-    if (!image.hasAttribute('src')) image.src = combatantArt(art)
+    const src = combatantArt(art)
+    if (image.getAttribute('src') !== src) image.src = src
   }
   const { enraged, all, target } = lobbyBossIntent(boss)
   field.dataset.enraged = String(enraged)
@@ -55,15 +60,22 @@ export function paintLobbyBoss(view: HTMLElement, state: LobbyState): void {
   const health = field.querySelector<HTMLMeterElement>('[data-lobby-boss-hp]')!
   if (health.max !== boss.maxHp) health.max = boss.maxHp
   if (health.value !== boss.hp) health.value = boss.hp
-  showText(field.querySelector('[data-lobby-boss-health]')!, `${boss.hp}/${boss.maxHp} · ${enraged ? 'Fase II' : 'Fase I'}`)
+  showText(field.querySelector('[data-lobby-boss-health]')!, `${boss.hp}/${boss.maxHp} · ${boss.shield ? 'Barreira erguida' : enraged ? 'Fase II' : 'Fase I'}`)
 
   const fighter = boss.party.find(({ id }) => id === state.self)
   const active = phase === 'active'
   panel.querySelector<HTMLElement>('.lobby-boss-actions')!.hidden = !active || !fighter?.hp
-  for (const button of panel.querySelectorAll('button')) button.disabled = state.pending || !active || !fighter?.hp || !!fighter.move || state.phase !== 'online'
+  const rewardButton = panel.querySelector<HTMLButtonElement>('[data-lobby-rewards]')!
+  rewardButton.hidden = phase !== 'complete' || !fighter?.acted || !state.rewardParticipant
+  for (const button of panel.querySelectorAll<HTMLButtonElement>('[data-action="lobby-fight"]')) {
+    button.hidden = button.dataset.value === 'unseal' && !boss.shield
+    button.disabled = state.pending || !active || !fighter?.hp || !!fighter.move || state.phase !== 'online'
+  }
   showText(panel.querySelector('[data-lobby-boss-round]')!, active ? `Rodada ${boss.round} · ${roundSeconds ?? 0} s para escolher` : '')
-  showText(panel.querySelector('[data-lobby-boss-intent]')!, active ? all ? 'O Custódio prepara um pulso contra todo o grupo.'
-    : `O Custódio marcou ${target?.name ?? 'o grupo'} para o próximo golpe.` : '')
+  showText(panel.querySelector('[data-lobby-boss-intent]')!, active ? boss.shield
+    ? 'Dois jogadores precisam escolher Romper selo na mesma rodada. Uma tentativa isolada atinge todo o grupo.'
+    : all ? 'O chefe prepara um pulso contra todo o grupo.'
+    : `O chefe marcou ${target?.name ?? 'o grupo'} para o próximo golpe.` : '')
   showText(panel.querySelector('[data-lobby-boss-choice]')!, active && fighter?.move ? `Ação confirmada: ${lobbyBossMoves[fighter.move].name}.`
     : active && fighter?.hp === 0 ? 'Você foi abatido. Acompanhe a rodada do grupo.' : '')
   const party = panel.querySelector<HTMLElement>('[data-lobby-boss-party]')!

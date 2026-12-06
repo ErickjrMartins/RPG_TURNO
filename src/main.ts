@@ -1,4 +1,8 @@
 import { balance } from './content/balance'
+import { installBalance } from './content/balance/runtime'
+import { AccountCampaign, AccountError, accountAction, presentAccountBattle, type AccountAction, type AccountOverview } from './persistence/account-campaign'
+import type { CampaignOutcome } from './server/progression-engine'
+import { accountView, rewardNotice } from './ui/account'
 import { isEquipmentRate } from './content/rarities'
 import { equipmentTier, tierChallengeZone } from './content/equipment-tiers'
 import { familyMaterial } from './content/materials'
@@ -77,6 +81,7 @@ root.innerHTML = `
           ${sigil}<span>Reinos da <b>Aurora</b></span>
         </button>
         <div class="topbar-actions">
+          <button type="button" class="audio-button" data-action="account-open" hidden>Minha campanha</button>
           <button type="button" class="audio-button test-admin-button" data-action="test-admin-open" hidden>Testes</button>
           <a class="small-button" href="?balance-studio=1" data-balance-studio hidden>Balance Studio</a>
           <button class="audio-button" data-action="audio" aria-label="Áudio" aria-pressed="true"><span aria-hidden="true">♪</span> <span id="audio-text">Áudio ligado</span></button>
@@ -87,10 +92,13 @@ root.innerHTML = `
     <main id="view" aria-busy="true"><p class="loading">Carregando Reinos da Aurora…</p></main>
     <p class="visually-hidden" role="status" data-forge-status></p>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.35.1 · BALANCEAMENTO ${balance.revision}</span><span>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.36.0 · BALANCEAMENTO <span data-balance-revision>${balance.revision}</span></span><span data-save-mode>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!
+const accountButton = root.querySelector<HTMLButtonElement>('[data-action="account-open"]')!
+const saveModeLabel = root.querySelector<HTMLElement>('[data-save-mode]')!
+const balanceRevisionLabel = root.querySelector<HTMLElement>('[data-balance-revision]')!
 const forgeStatus = root.querySelector<HTMLElement>('[data-forge-status]')!
 const audioButton = root.querySelector<HTMLButtonElement>('[data-action="audio"]')!
 const audioText = root.querySelector<HTMLElement>('#audio-text')!
@@ -101,8 +109,12 @@ const audio = new GameAudio()
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 const draft = { name: '', classId: 'warrior' as ClassId, presentation: 'masculine' as Presentation }
 type MapSurface = 'plaza' | 'sky' | 'lobby'
-type GameScreen = 'title' | 'create' | 'camp' | 'battle' | 'result' | 'relicary' | 'missions' | 'wardrobe' | 'events' | 'mage' | 'test-admin' | MapSurface
+type GameScreen = 'title' | 'account' | 'create' | 'camp' | 'battle' | 'result' | 'relicary' | 'missions' | 'wardrobe' | 'events' | 'mage' | 'test-admin' | MapSurface
 let screen: GameScreen = 'title'
+let account: AccountCampaign | undefined
+let accountOverview: AccountOverview | undefined
+let accountNotice = ''
+let localCampaign: { profile: Profile | null; rules: typeof balance } | undefined
 let testAdminAllowed = false
 let testAdminChecking = false
 let testAdminReturn: GameScreen = 'camp'
@@ -281,7 +293,7 @@ function renderAudio(): void {
 }
 
 function canOpenTestAdmin(): boolean {
-  return !!profile && !busy && !testAdminChecking && testAdminAllowed
+  return !!profile && !account && !busy && !testAdminChecking && testAdminAllowed
     && !['title', 'create', 'result', 'plaza', 'test-admin'].includes(screen)
     && (screen !== 'battle' || (battle?.phase === 'player' && !arrivalActive()))
 }
@@ -344,8 +356,13 @@ function render(focusHeading = false, events: readonly BattleEvent[] = []): void
   const active = document.activeElement instanceof HTMLElement && view.contains(document.activeElement) ? document.activeElement : null
   stageStorage.append(stageHost)
   view.setAttribute('aria-busy', String(busy))
+  accountButton.hidden = !account || screen === 'account'
+  saveModeLabel.textContent = account ? 'SALVAMENTO NA CONTA' : 'SALVAMENTO NESTE NAVEGADOR'
+  balanceRevisionLabel.textContent = balance.revision
   playerHud.paint(screen === 'title' || screen === 'create' ? null : profile, screen === 'battle' ? battle : undefined)
-  if (screen === 'create') {
+  if (screen === 'account') {
+    view.innerHTML = accountView(profile, accountOverview, error, accountNotice, busy)
+  } else if (screen === 'create') {
     view.innerHTML = createView(draft, error, busy)
     const portrait = view.querySelector<HTMLElement>('.character-portrait')
     if (portrait) stopPortrait = mountPortraitMotion(portrait, draft.classId, draft.presentation, reducedMotion)
@@ -393,7 +410,7 @@ function render(focusHeading = false, events: readonly BattleEvent[] = []): void
   } else if (screen === 'wardrobe' && profile) {
     view.innerHTML = wardrobeView(profile, wardrobeSlot, error)
   } else if (screen === 'events' && profile) {
-    view.innerHTML = eventsView(profile, error, receiptChecked)
+    view.innerHTML = eventsView(profile, error, receiptChecked, !!account)
   } else if (screen === 'missions' && profile) {
     view.innerHTML = missionsView(profile, challenge, partySize, error, dungeonMode, dungeonMessage, commissionTier)
   } else if (screen === 'relicary' && profile) {
@@ -403,7 +420,7 @@ function render(focusHeading = false, events: readonly BattleEvent[] = []): void
   } else if (screen === 'camp' && profile) {
     view.innerHTML = campView(profile, error, building, Date.now())
   } else {
-    view.innerHTML = titleView(profile, error)
+    view.innerHTML = titleView(profile, error, import.meta.env.MODE !== 'portable')
   }
   if (screen !== 'battle') {
     bossHud.clear()
@@ -450,7 +467,85 @@ async function save(change: (current: Profile | null) => Profile, onSuccess: () 
   }
 }
 
-function campaign(change: (current: Profile) => Profile, onSuccess = () => {}): Promise<void> {
+async function accountSave(action: AccountAction, onSuccess: (result: Awaited<ReturnType<AccountCampaign['send']>>) => void = () => {}): Promise<void> {
+  if (!account || busy) return
+  const session = account
+  const previousScreen = screen
+  busy = true
+  error = ''
+  render()
+  try {
+    const result = await session.send(action)
+    profile = result.profile
+    onSuccess(result)
+  } catch (cause) {
+    error = message(cause)
+    if (cause instanceof AccountError && cause.status === 409) {
+      try {
+        const state = await session.load()
+        profile = state.profile
+        if (screen === 'battle' && state.battle) enterBattle(state.battle)
+        else if (screen === 'battle') screen = 'account'
+      } catch { /* Keep the original conflict visible. */ }
+    }
+  } finally {
+    busy = false
+    render(previousScreen !== screen)
+    schedule()
+  }
+}
+
+async function openAccount(): Promise<void> {
+  if (busy) return
+  stopTimer()
+  if (!account) {
+    localCampaign = { profile, rules: balance }
+    account = new AccountCampaign()
+    profile = null
+    accountNotice = ''
+  }
+  screen = 'account'
+  busy = true
+  accountOverview = undefined
+  render(true)
+  try {
+    const state = await account.load()
+    profile = state.profile
+    battle = state.battle ?? undefined
+    accountOverview = await account.overview()
+  } catch (cause) {
+    error = message(cause)
+  } finally {
+    busy = false
+    render()
+  }
+}
+
+function leaveAccount(): void {
+  if (!account) return
+  profile = localCampaign?.profile ?? null
+  if (localCampaign) installBalance(localCampaign.rules)
+  localCampaign = undefined
+  account = undefined
+  accountOverview = undefined
+  accountNotice = ''
+  battle = undefined
+}
+
+async function accountOverviewAction(action: AccountAction): Promise<void> {
+  await accountSave(action, ({ outcome }) => {
+    accountNotice = outcome?.kind === 'coop-reward' ? rewardNotice(outcome) : 'Acompanhamento iniciado.'
+  })
+  if (!error && account && screen === 'account') await openAccount()
+}
+
+function campaign(change: (current: Profile) => Profile, onSuccess: (outcome?: CampaignOutcome) => void = () => {}, online?: AccountAction): Promise<void> {
+  if (account) {
+    if (online) return accountSave(online, ({ outcome }) => onSuccess(outcome))
+    error = 'Esta ação só está disponível na campanha local.'
+    render()
+    return Promise.resolve()
+  }
   return save((current) => {
     if (!current) throw new Error('Crie um herói antes de começar.')
     return change(updateCity(current, Date.now()))
@@ -516,7 +611,7 @@ function stopTimer(): void {
   timer = undefined
 }
 
-function enterBattle(): void {
+function enterBattle(serverBattle?: Battle): void {
   if (!profile) return
   stopTimer()
   attackImpact = undefined
@@ -524,7 +619,7 @@ function enterBattle(): void {
   arena?.clear()
   stageFailed = false
   bossHud.clear()
-  battle = startBattle(profile)
+  battle = serverBattle ?? startBattle(profile)
   selected = battle.skills[0]!.id
   overcharge = false
   history = [`${profile.hero.name}: “${classes[profile.hero.classId].entranceLine}”`, 'Rodada 1. Escolha sua habilidade.']
@@ -534,6 +629,12 @@ function enterBattle(): void {
 
 async function createHero(): Promise<void> {
   if (busy) return
+  if (account) {
+    let created = false
+    await accountSave(accountAction('create', { ...draft }), () => { created = true })
+    if (created) begin('ruins')
+    return
+  }
   const next = newProfile(draft.name, draft.classId, draft.presentation)
   if (profile && !window.confirm('Iniciar uma nova campanha substitui o progresso atual. Continuar?')) return
   await save(() => startAttempt(next, 'ruins', seed()), () => {
@@ -543,7 +644,13 @@ async function createHero(): Promise<void> {
 }
 
 function begin(encounter: EncounterId, options?: Parameters<typeof startAttempt>[3]): void {
-  void campaign((current) => startAttempt(current, encounter, seed(), options), enterBattle)
+  if (account) {
+    void accountSave(accountAction('start', { encounter, challenge: options?.challenge,
+      difficulty: options?.difficulty, tier: options?.tier, teamSize: encounter === 'nest' ? options?.teamSize : undefined }),
+    (state) => { if (state.battle) enterBattle(state.battle) })
+    return
+  }
+  void campaign((current) => startAttempt(current, encounter, seed(), options), () => enterBattle())
 }
 
 async function continueGame(): Promise<void> {
@@ -602,6 +709,12 @@ function record(events: readonly BattleEvent[]): void {
 function saveResult(): void {
   if (!battle || (battle.phase !== 'defeat' && battle.phase !== 'victory')) return
   const { attempt, phase, round, corrosion, units, reinforced } = battle
+  if (account) {
+    screen = 'result'
+    audio.play(phase)
+    render(true)
+    return
+  }
   const fallen = units.filter((entry) => entry.team === 'allies' && entry.hp === 0).length
   void campaign((current) => {
     const now = Date.now()
@@ -649,6 +762,19 @@ function presentTurn(next: ReturnType<typeof playerAction>): void {
 
 function act(targetId: string): void {
   if (!battle || busy || paused || battle.phase !== 'player' || arrivalActive()) return
+  if (account) {
+    void accountSave(accountAction('turn', { attempt: battle.attempt.id, skill: selected, target: targetId, overcharge }), ({ battle: live, outcome }) => {
+      const next = live ?? (outcome?.finalBattle && presentAccountBattle(outcome.finalBattle))
+      if (!next) { screen = 'account'; return }
+      battle = next
+      overcharge = false
+      if (!next.skills.some((skill) => skill.id === selected && !skillBlocked(next, skill))) selected = next.skills[0]!.id
+      earned = { gold: outcome?.gold ?? 0, xp: outcome?.xp ?? 0, dailyLoss: outcome?.dailyLoss ?? 0, capacityLoss: outcome?.capacityLoss ?? 0 }
+      record(outcome?.events ?? [])
+      render(false, outcome?.events)
+    })
+    return
+  }
   try {
     const spell = selected
     const next = playerAction(battle, spell, targetId, overcharge)
@@ -693,11 +819,11 @@ function selectSkill(skillId: string): void {
   render()
 }
 
-function modifyRelicary(change: (bag: Relicary, owner: Profile) => Relicary, done?: () => void): void {
+function modifyRelicary(change: (bag: Relicary, owner: Profile) => Relicary, online: AccountAction, done?: () => void): void {
   void campaign((current) => {
     if (current.pending) throw new Error('Prepare as relíquias na base.')
     return { ...current, relicary: change(current.relicary, current) }
-  }, done)
+  }, done, online)
 }
 
 function presentForgeResult(text: string, celebration?: 'craft' | 'strengthen'): void {
@@ -759,7 +885,7 @@ function relicAction(action: string, value: string | undefined): boolean {
       const operation = smithingAction(value)
       if (operation && item) {
         relicState.smith = { mode: operation.kind }
-        void campaign((current) => smithRelic(current, item.key, operation))
+        void campaign((current) => smithRelic(current, item.key, operation), undefined, accountAction('smith', { key: item.key, operation: value }))
       }
       return true
     }
@@ -770,7 +896,7 @@ function relicAction(action: string, value: string | undefined): boolean {
       relicState.smith = {}
       break
     case 'relic-dismantle-one':
-      if (value && value === relicState.smith.dismantle) modifyRelicary((bag) => dismantleRelic(bag, value), () => {
+      if (value && value === relicState.smith.dismantle) modifyRelicary((bag) => dismantleRelic(bag, value), accountAction('dissolve', { key: value }), () => {
         relicState.smith = {}
         relicState.chosen = ''
       })
@@ -787,7 +913,7 @@ function relicAction(action: string, value: string | undefined): boolean {
         void campaign((current) => sellRelic(current, item.key, price, Date.now()), () => {
           relicState.smith = {}
           relicState.chosen = ''
-        })
+        }, accountAction('sell', { key: item.key }))
       }
       return true
     }
@@ -817,7 +943,7 @@ function relicAction(action: string, value: string | undefined): boolean {
           const result = workMaterial(current, id, task)
           response = result.message
           return result.profile
-        }, () => { relicState.workshop.message = response })
+        }, (outcome) => { relicState.workshop.message = outcome?.message ?? response }, accountAction('material', { item: id, action: task }))
       }
       return true
     }
@@ -835,21 +961,27 @@ function relicAction(action: string, value: string | undefined): boolean {
         relicState.crafted = undefined
         const method = action === 'forge-reassemble' ? 'fragments' : action === 'forge-regional' ? 'regional' : action === 'forge-signature' ? 'signature' : 'standard'
         let achievement: CraftAchievement | undefined
+        const existing = new Set(profile?.relicary.relics.map(({ key }) => key))
         void campaign((current) => {
           const next = craftRelic(current, value, method)
           achievement = { item: next.relicary.relics.at(-1)!, method, quantity: next.relicary.relics.length - current.relicary.relics.length }
           return next
-        }, () => {
+        }, (outcome) => {
+          if (outcome) {
+            const added = profile?.relicary.relics.filter(({ key, id }) => id === value && !existing.has(key)) ?? []
+            if (!added.length) return
+            achievement = { item: added.at(-1)!, method, quantity: added.length }
+          }
           relicState.crafted = achievement
           presentForgeResult(`Fabricação concluída. ${relicSpec(value).name} foi para o Relicário.`, 'craft')
-        })
+        }, accountAction('craft', { item: value, method }))
       }
       return true
-    case 'relic-organize': modifyRelicary(organizeRelics); return true
-    case 'relic-dismantle': modifyRelicary(dismantleRelics, () => { relicState.bulk = false }); return true
-    case 'relic-expand': void campaign(expandRelicary); return true
-    case 'equip-slot': if (item && (isGearSlot(value) || isTroop(value))) void campaign((current) => equip(current, item.key, value)); return true
-    case 'relic-lock': if (item) modifyRelicary((bag) => lockRelic(bag, item.key)); return true
+    case 'relic-organize': modifyRelicary(organizeRelics, accountAction('organize')); return true
+    case 'relic-dismantle': modifyRelicary(dismantleRelics, accountAction('bulk-dissolve'), () => { relicState.bulk = false }); return true
+    case 'relic-expand': void campaign(expandRelicary, undefined, accountAction('expand-bag')); return true
+    case 'equip-slot': if (item && (isGearSlot(value) || isTroop(value))) void campaign((current) => equip(current, item.key, value), undefined, accountAction('equip', { key: item.key, slot: value })); return true
+    case 'relic-lock': if (item) modifyRelicary((bag) => lockRelic(bag, item.key), accountAction('lock', { key: item.key })); return true
     case 'relic-set-mark': {
       if (!item || (value !== 'original' && !isEquipmentSet(value))) return true
       const mark = value === 'original' ? undefined : value
@@ -858,54 +990,57 @@ function relicAction(action: string, value: string | undefined): boolean {
       modifyRelicary((bag, owner) => {
         if (!owner.completed.includes('ruins')) throw new Error('Conclua a primeira missão para aplicar um sigilo.')
         return markRelicSet(bag, item.key, mark)
-      })
+      }, accountAction('set-mark', { key: item.key, mark: value }))
       return true
     }
     case 'relic-refine': {
       if (!item) return true
-      let strengthening: RelicSmithViewState['strengthening']
+      const powerBefore = profile ? combatPowerFor(profile) : 0
+      let result: Pick<ReturnType<typeof strengthenRelic>, 'success' | 'rank'> | undefined
       void campaign((current) => {
-        const result = strengthenRelic(current, item.key, () => seed() / 0x100000000)
-        const feedback = result.success ? `Fortalecimento concluído. ${relicSpec(item.id).name} +${result.rank}.`
-          : `A tentativa falhou. Seu equipamento continua +${result.rank} e a proteção contra azar aumentou.`
-        const powerDelta = result.success ? combatPowerFor(result.profile) - combatPowerFor(current) : 0
-        strengthening = { key: item.key, rank: result.rank, success: result.success, feedback, powerDelta }
-        return result.profile
-      }, () => {
-        if (!strengthening) return
+        const strengthened = strengthenRelic(current, item.key, () => seed() / 0x100000000)
+        result = strengthened
+        return strengthened.profile
+      }, (outcome) => {
+        if (outcome?.rank !== undefined) result = { rank: outcome.rank, success: outcome.success === true }
+        if (!result || !profile) return
+        const { rank, success } = result
+        const feedback = success ? `Fortalecimento concluído. ${relicSpec(item.id).name} +${rank}.`
+          : `A tentativa falhou. Seu equipamento continua +${rank} e a proteção contra azar aumentou.`
+        const strengthening = { key: item.key, rank, success, feedback, powerDelta: success ? combatPowerFor(profile) - powerBefore : 0 }
         relicState.smith = { ...relicState.smith, strengthening }
-        presentForgeResult(strengthening.feedback, strengthening.success ? 'strengthen' : undefined)
-      })
+        presentForgeResult(feedback, success ? 'strengthen' : undefined)
+      }, accountAction('strengthen', { key: item.key }))
       return true
     }
-    case 'relic-grade': if (item) modifyRelicary((bag) => gradeRelic(bag, item.key)); return true
-    case 'relic-attune': if (item && isEquipmentRate(value)) modifyRelicary((bag) => attuneRelic(bag, item.key, value)); return true
+    case 'relic-grade': if (item) modifyRelicary((bag) => gradeRelic(bag, item.key), accountAction('grade', { key: item.key })); return true
+    case 'relic-attune': if (item && isEquipmentRate(value)) modifyRelicary((bag) => attuneRelic(bag, item.key, value), accountAction('attune', { key: item.key, rate: value })); return true
     case 'relic-evolve': {
       if (!item || !isRelicId(value)) return true
       relicState.smith.migration = { key: item.key, kind: 'evolution' }
       void campaign((current) => evolveEquipment(current, item.key, value), () => {
         relicState.smith.migration = { key: item.key, kind: 'evolution', feedback: 'Evolução de tier concluída.' }
-      })
+      }, accountAction('evolve', { key: item.key, item: value }))
       return true
     }
     case 'relic-transfer': {
       if (!item || !value || value !== relicState.smith.transferTarget) return true
       void campaign((current) => transferEquipment(current, item.key, value), () => {
         relicState.smith.migration = { key: item.key, kind: 'transfer', feedback: 'Melhorias transferidas.' }
-      })
+      }, accountAction('transfer', { key: item.key, target: value }))
       return true
     }
-    case 'pin-place': if (item && isPin(value)) modifyRelicary((bag) => setPin(bag, item.key, value)); return true
-    case 'pin-remove': if (item) modifyRelicary((bag) => removePin(bag, item.key, Number(value))); return true
+    case 'pin-place': if (item && isPin(value)) modifyRelicary((bag) => setPin(bag, item.key, value), accountAction('pin-place', { key: item.key, pin: value })); return true
+    case 'pin-remove': if (item) modifyRelicary((bag) => removePin(bag, item.key, Number(value)), accountAction('pin-remove', { key: item.key, index: Number(value) })); return true
     case 'glyph-place':
-    case 'glyph-remove': if (isGlyph(value)) modifyRelicary((bag) => toggleGlyph(bag, value, action === 'glyph-remove')); return true
-    case 'lineage': if (isLineage(value)) modifyRelicary((bag) => chooseLineage(bag, value)); return true
+    case 'glyph-remove': if (isGlyph(value)) modifyRelicary((bag) => toggleGlyph(bag, value, action === 'glyph-remove'), accountAction('glyph', { item: value, remove: action === 'glyph-remove' })); return true
+    case 'lineage': if (isLineage(value)) modifyRelicary((bag) => chooseLineage(bag, value), accountAction('lineage', { lineage: value })); return true
     case 'mastery-train':
-      if (profile && value && skillsByClass[profile.hero.classId].some((skill) => skill.id === value)) modifyRelicary((bag) => trainMastery(bag, value))
+      if (profile && value && skillsByClass[profile.hero.classId].some((skill) => skill.id === value)) modifyRelicary((bag) => trainMastery(bag, value), accountAction('train-mastery', { skill: value }))
       return true
     case 'mastery-choose': {
       const [id, rank, path] = (value ?? '').split(':')
-      if (id && (rank === '5' || rank === '10') && isPath(path)) modifyRelicary((bag) => chooseMastery(bag, id, rank === '5' ? 5 : 10, path))
+      if (id && (rank === '5' || rank === '10') && isPath(path)) modifyRelicary((bag) => chooseMastery(bag, id, rank === '5' ? 5 : 10, path), accountAction('choose-mastery', { skill: id, rank: Number(rank), path }))
       return true
     }
     default: return false
@@ -932,7 +1067,7 @@ root.addEventListener('change', (event) => {
   const { troop } = event.target.dataset
   if (!isTroop(troop)) return
   const slot = Number(event.target.value)
-  void campaign((current) => moveRecruit(current, troop, slot))
+  void campaign((current) => moveRecruit(current, troop, slot), undefined, accountAction('move', { troop, slot }))
 })
 
 view.addEventListener('dblclick', (event) => {
@@ -944,7 +1079,7 @@ view.addEventListener('dblclick', (event) => {
     document.getElementById('relic-details')?.scrollIntoView({ block: 'start' })
     return
   }
-  void campaign((current) => equip(current, key))
+  void campaign((current) => equip(current, key), undefined, accountAction('equip', { key }))
 })
 
 root.addEventListener('submit', (event) => {
@@ -952,6 +1087,12 @@ root.addEventListener('submit', (event) => {
   if (event.target.id === 'test-admin-progress' || event.target.id === 'test-admin-item') {
     event.preventDefault()
     void saveTestChanges(event.target)
+    return
+  }
+  if (event.target.id === 'account-track') {
+    event.preventDefault()
+    const item = new FormData(event.target).get('item')
+    if (screen === 'account' && isRelicId(item)) void accountOverviewAction(accountAction('track-item', { item }))
     return
   }
   if (event.target.id === 'lobby-join') {
@@ -1004,7 +1145,23 @@ root.addEventListener('click', (event) => {
       if (screen === 'battle' && restartTestBattle) enterBattle()
       if (!testAdminAllowed) refreshTestAdminAccess()
       break
+    case 'account-open': void openAccount(); return
+    case 'account-create':
+      if (!account || profile) return
+      Object.assign(draft, { name: '', classId: 'warrior', presentation: 'masculine' })
+      screen = 'create'
+      break
+    case 'account-play':
+      if (!account || !profile) return
+      if (profile.pending && battle) enterBattle(battle)
+      else if (profile.completed.includes('ruins')) screen = 'camp'
+      else { begin('ruins'); return }
+      break
+    case 'account-claim': if (value && screen === 'account') void accountOverviewAction(accountAction('coop-reward', { run: value })); return
+    case 'account-exit':
     case 'title':
+      if (account && screen === 'create') { void openAccount(); return }
+      leaveAccount()
       stopTimer()
       screen = 'title'
       break
@@ -1027,7 +1184,7 @@ root.addEventListener('click', (event) => {
       arena?.stopHeroAttack()
       attackImpact?.()
       stopTimer()
-      void campaign((current) => settleAttempt(current, attempt, 'defeat'), () => { screen = 'camp' })
+      void campaign((current) => settleAttempt(current, attempt, 'defeat'), () => { screen = 'camp' }, accountAction('abandon', { attempt: attempt.id }))
       return
     }
     case 'sky':
@@ -1068,7 +1225,7 @@ root.addEventListener('click', (event) => {
       if (screen === 'sky') sky.showBindings = !sky.showBindings
       break
     case 'sky-bind':
-      if (screen === 'sky' && (value === 'release' || isBoundCurse(value))) void campaign((current) => bindCurse(current, value === 'release' ? null : value))
+      if (screen === 'sky' && (value === 'release' || isBoundCurse(value))) void campaign((current) => bindCurse(current, value === 'release' ? null : value), undefined, accountAction('bind-curse', { curse: value === 'release' ? 'none' : value }))
       return
     case 'plaza': if (profile) screen = 'plaza'; break
     case 'plaza-join':
@@ -1120,9 +1277,9 @@ root.addEventListener('click', (event) => {
       return
     case 'mage-tree': if (profile?.hero.classId === 'mage') screen = 'mage'; break
     case 'mage-node': if (isMageNode(value)) mageNode = value; break
-    case 'mage-train': void campaign((current) => trainMageNode(current, mageNode)); return
-    case 'mage-slot': void campaign((current) => toggleMageSlot(current, mageNode)); return
-    case 'mage-reset': void campaign(resetMageTree); return
+    case 'mage-train': void campaign((current) => trainMageNode(current, mageNode), undefined, accountAction('train-mage', { node: mageNode })); return
+    case 'mage-slot': void campaign((current) => toggleMageSlot(current, mageNode), undefined, accountAction('slot-mage', { node: mageNode })); return
+    case 'mage-reset': void campaign(resetMageTree, undefined, accountAction('reset-mage')); return
     case 'missions': screen = 'missions'; break
     case 'tier-missions': screen = 'missions'; break
     case 'wardrobe': {
@@ -1133,13 +1290,13 @@ root.addEventListener('click', (event) => {
     case 'style-slot': wardrobeSlot = styleSlotsIds.find((slot) => slot === value) ?? wardrobeSlot; break
     case 'style-look':
     case 'style-stats':
-      if (isAppearance(value)) void campaign((current) => ({ ...current, wardrobe: wearAppearance(current.wardrobe, value, action === 'style-look' ? 'looks' : 'stats') }))
+      if (isAppearance(value)) void campaign((current) => ({ ...current, wardrobe: wearAppearance(current.wardrobe, value, action === 'style-look' ? 'looks' : 'stats') }), undefined, accountAction('wear-style', { style: value, slot: action === 'style-look' ? 'looks' : 'stats' }))
       return
-    case 'style-earn': if (isAppearance(value)) void campaign((current) => earnAppearance(current, value, Date.now())); return
-    case 'season': void campaign((current) => openSeason(current, Date.now())); return
+    case 'style-earn': if (isAppearance(value)) void campaign((current) => earnAppearance(current, value, Date.now()), undefined, accountAction('earn-style', { style: value })); return
+    case 'season': void campaign((current) => openSeason(current, Date.now()), undefined, accountAction('season')); return
     case 'events': receiptChecked = false; screen = 'events'; break
-    case 'spin': void campaign((current) => spinAltar(current, Date.now(), seed() / 0x100000000)); return
-    case 'login-claim': void campaign((current) => claimLogin(current, Date.now())); return
+    case 'spin': void campaign((current) => spinAltar(current, Date.now(), seed() / 0x100000000), undefined, accountAction('spin')); return
+    case 'login-claim': void campaign((current) => claimLogin(current, Date.now()), undefined, accountAction('login')); return
     case 'recharge': if (isPack(value)) {
       receiptChecked = false
       const receipt = `local-${seed()}-${seed()}-${seed()}`
@@ -1171,7 +1328,7 @@ root.addEventListener('click', (event) => {
         const result = exchangeDungeonSeal(current, Number(value))
         message = result.message
         return result.profile
-      }, () => { dungeonMessage = message; commissionTier = undefined })
+      }, (outcome) => { dungeonMessage = outcome?.message ?? message; commissionTier = undefined }, accountAction('exchange-seals', { tier: Number(value) }))
       return
     }
     case 'dungeon-commission': {
@@ -1180,7 +1337,7 @@ root.addEventListener('click', (event) => {
       void campaign((current) => fulfillCommission(current, Number(tier), dungeonMode, id), () => {
         commissionTier = Number(tier)
         dungeonMessage = `${relicSpec(id).name} foi para o Relicário.`
-      })
+      }, accountAction('commission', { tier: Number(tier), item: id, difficulty: dungeonMode }))
       return
     }
     case 'dungeon-commissions':
@@ -1190,16 +1347,16 @@ root.addEventListener('click', (event) => {
       dungeonMessage = ''
       screen = 'missions'
       break
-    case 'sweep': if (isZone(value)) void campaign((current) => sweepZone(current, value, Date.now())); return
-    case 'energy': void campaign((current) => redeemEnergy(current, Date.now())); return
-    case 'core': if (isLineage(value)) void campaign((current) => exchangeCore(current, value)); return
+    case 'sweep': if (isZone(value)) void campaign((current) => sweepZone(current, value, Date.now()), undefined, accountAction('sweep', { zone: value })); return
+    case 'energy': void campaign((current) => redeemEnergy(current, Date.now()), undefined, accountAction('energy')); return
+    case 'core': if (isLineage(value)) void campaign((current) => exchangeCore(current, value), undefined, accountAction('exchange-core', { lineage: value })); return
     case 'jura': overcharge = !overcharge; break
     case 'building': if (isBuildingId(value)) building = value; break
-    case 'improve': if (isBuildingId(value)) void campaign((current) => improveBuilding(current, value, Date.now())); return
-    case 'harvest': void campaign((current) => harvestFarm(current, Date.now())); return
-    case 'train': if (isTroop(value)) void campaign((current) => trainRecruit(current, value)); return
-    case 'hire': if (isTroop(value)) void campaign((current) => hire(current, value)); return
-    case 'equip': if (value) void campaign((current) => equip(current, value)); return
+    case 'improve': if (isBuildingId(value)) void campaign((current) => improveBuilding(current, value, Date.now()), undefined, accountAction('improve', { building: value })); return
+    case 'harvest': void campaign((current) => harvestFarm(current, Date.now()), undefined, accountAction('harvest')); return
+    case 'train': if (isTroop(value)) void campaign((current) => trainRecruit(current, value), undefined, accountAction('train', { troop: value })); return
+    case 'hire': if (isTroop(value)) void campaign((current) => hire(current, value), undefined, accountAction('hire', { troop: value })); return
+    case 'equip': if (value) void campaign((current) => equip(current, value), undefined, accountAction('equip', { key: value })); return
     case 'camp': screen = 'camp'; break
     case 'return-from-defeat': screen = profile?.completed.includes('ruins') ? 'camp' : 'title'; break
     case 'retry': if (battle) begin(battle.attempt.encounter, battle.attempt); return
@@ -1251,7 +1408,7 @@ document.addEventListener('keydown', (event) => {
     } else if (key === 'e' && !event.repeat && lobby.state.activity.phase === 'active') {
       event.preventDefault()
       channelLobbySeal()
-    } else if (!event.repeat && lobby.state.activity.run?.boss && /^[1-3]$/.test(key)) {
+    } else if (!event.repeat && lobby.state.activity.run?.boss && /^[1-4]$/.test(key)) {
       event.preventDefault()
       const move = (Object.keys(lobbyBossMoves) as LobbyBossMove[]).find((id) => lobbyBossMoves[id].shortcut === key)
       if (move) chooseLobbyBossMove(move)

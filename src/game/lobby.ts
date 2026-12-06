@@ -14,6 +14,7 @@ export interface LobbyState {
   messages: LobbyMessage[]
   activity: LobbyActivityView
   notice: string
+  rewardParticipant?: boolean
   pending: boolean
 }
 
@@ -75,7 +76,8 @@ function decode(value: unknown): LobbySnapshot {
   const messages = Array.isArray(data.messages) ? data.messages.slice(-lobbyHistoryLimit).filter((entry) => entry
     && typeof entry.id === 'string' && typeof entry.text === 'string' && (entry.by === undefined || typeof entry.by === 'string')) : []
   const activity = data.activity && readLobbySelection(data.activity) ? data.activity : initialLobbyActivityView
-  return { room: data.room, self: data.self, leader, players, messages, messageDelta: data.messageDelta === true, activity }
+  return { room: data.room, self: data.self, leader, players, messages, messageDelta: data.messageDelta === true, activity,
+    rewardParticipant: data.rewardParticipant === true }
 }
 
 export class Lobby {

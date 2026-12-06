@@ -252,7 +252,7 @@ Mouse, teclado e toque devem permitir concluir o fluxo principal. A interface ma
 
 ## Pátio de Alvor
 
-A praça comum fica dentro da Central. O jogador pode visitar e se movimentar localmente ou entrar na sessão online da instância. O avatar caminha até o destino escolhido no piso com clique ou toque e também responde a WASD e às setas. Quando online, o servidor registra nome, classe, aparência, nível e posição do avatar para os demais visitantes, que acompanham o movimento com a animação de caminhada. O servidor valida posições e encerra sessões inativas. Compra, campanha e salvamento do personagem continuam locais. A sessão da praça depende de um servidor ativo e guarda presença apenas enquanto os jogadores estão conectados.
+A praça comum fica dentro da Central. O jogador pode visitar e se movimentar localmente ou entrar na sessão online da instância. O avatar caminha até o destino escolhido no piso com clique ou toque e também responde a WASD e às setas. Quando online, o servidor registra nome, classe, aparência, nível e posição do avatar para os demais visitantes, que acompanham o movimento com a animação de caminhada. O servidor valida posições e encerra sessões inativas. A praça mantém uma sessão de presença separada da campanha escolhida no menu. A sessão da praça depende de um servidor ativo e guarda presença apenas enquanto os jogadores estão conectados.
 
 ## Santuário de Selamento
 
@@ -272,7 +272,13 @@ O líder escolhe a atividade e a dificuldade. Mudar a seleção reinicia as conf
 
 O Eco do Custódio é um encontro de treino cooperativo para duas a quatro pessoas em Normal ou Difícil. Cada personagem vivo escolhe Atacar, Defender ou Amparar a cada rodada de até 15 segundos. Amparar cura o aliado vivo com menos vida proporcional. Quem perde o prazo assume defesa. O chefe anuncia o alvo ou o pulso em grupo e usa pulsos com mais frequência abaixo de metade da vida. O servidor escala a vida do chefe pela quantidade de participantes, usa valores próprios por classe e registra vida, ações e resultado dentro da sessão. A tentativa dura até três minutos. Reconectar mantém a vida e a ação já confirmada na rodada.
 
+O Ninho da Ruptura cooperativo usa a mesma sala e regras de rodada. A Sentinela começa invulnerável. Dois aliados vivos precisam escolher **Romper selo** na mesma rodada para expor a Sentinela. Uma única canalização provoca um pulso contra o grupo. O desafio tem quatro minutos e também oferece Normal e Difícil.
+
+Vencer o Eco ou o Ninho registra um resgate individual para cada conta que agiu no combate. Conta a primeira vitória elegível de cada chefe por dia UTC, em qualquer dificuldade. O resgate concede XP ajustado por diferença de nível e materiais sorteados pela conta. Ele fica em **Minha campanha**, inclusive se o líder reiniciar a sala ou se ela expirar.
+
 ## Progressão
+
+O menu **Campanha da conta** retoma o personagem, a Bolsa e as rodadas pendentes em outro navegador com a mesma conta. O modo local permanece disponível pelo menu principal, com seu próprio personagem e a simulação de recargas.
 
 Batalhas e missões concedem XP, créditos e itens. O XP sobe o nível do herói e desbloqueia habilidades. Equipamentos alteram atributos, melhorias da Sala de Comando liberam avanços na cidade e requisitos de missão ou nível controlam a abertura de novas regiões. A dificuldade cresce com padrões de ataque, composição inimiga e efeitos de combate.
 

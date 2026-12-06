@@ -854,3 +854,14 @@ img { max-width: 100%; }
   .map-walking .plaza-walk { visibility: hidden; }
   .map-walking img { visibility: visible; }
 }
+
+.account-campaign { width: min(100%, 740px); grid-column: 1 / -1; }
+.account-campaign h2 { margin: 1.25rem 0 .5rem; }
+.account-campaign p { margin: .65rem 0; }
+.account-campaign form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.account-campaign label { flex: 1 0 100%; }
+.account-campaign select { max-width: 100%; }
+.account-rewards, .account-metrics { display: grid; gap: 8px; padding: 0; }
+.account-rewards li, .account-metrics div { display: flex; align-items: center; gap: 12px; justify-content: space-between; }
+.account-metrics div { padding: 8px; border-bottom: 1px solid var(--line); }
+.account-metrics dd { margin: 0; font-variant-numeric: tabular-nums; }

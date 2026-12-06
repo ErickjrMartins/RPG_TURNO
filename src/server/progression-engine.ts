@@ -13,17 +13,22 @@ import { fulfillCommission } from '../domain/commissions'
 import { craftRelic, type CraftMethod } from '../domain/crafting'
 import { exchangeDungeonSeal } from '../domain/dungeons'
 import { evolveEquipment, transferEquipment } from '../domain/equipment-migration'
-import { claimLogin, earnAppearance, spinAltar } from '../domain/events'
+import { claimLogin, earnAppearance, openSeason, spinAltar } from '../domain/events'
 import { rebaseXp, xpThresholds, validXpBasis } from '../domain/experience'
 import { isMageNode, resetMageTree, toggleMageSlot, trainMageNode } from '../domain/mage'
 import { materialActions, workMaterial } from '../domain/materials'
 import { saleDetails, sellRelic } from '../domain/merchant'
-import { decodeProfile, equip, expandRelicary, hire, isProfile, isTroop, moveRecruit, newProfile, settleAttempt, startAttempt, trainRecruit, type Profile } from '../domain/profile'
-import { attuneRelic, chooseLineage, chooseMastery, dismantleRelic, dismantleRelics, findRelic, gradeRelic, isGearSlot, isGlyph, isLineage, isPath, isPin, isRelicId, lockRelic, markRelicSet, removePin, setPin, toggleGlyph, trainMastery, type Relicary } from '../domain/relicary'
+import { battleCreditTerms, decodeProfile, equip, expandRelicary, hire, isProfile, isTroop, moveRecruit, newProfile, settleAttempt, startAttempt, trainRecruit, type Profile } from '../domain/profile'
+import { attuneRelic, chooseLineage, chooseMastery, dismantleRelic, dismantleRelics, findRelic, gradeRelic, isGearSlot, isGlyph, isLineage, isPath, isPin, isRelicId, lockRelic, markRelicSet, organizeRelics, removePin, setPin, toggleGlyph, trainMastery, type Relicary } from '../domain/relicary'
 import { smithingAction, smithRelic } from '../domain/smithing'
 import { strengthenRelic } from '../domain/strengthening'
 import { isAppearance, wearAppearance } from '../domain/wardrobe'
 import { flag, identifier, integer, ProgressionError, type ProgressionCommand } from './progression-command'
+
+import { creditQuote } from '../domain/economy'
+import type { LootAward } from '../domain/loot'
+import { grantCoopReward, type CoopReward } from './coop-reward'
+import type { RelicId } from '../content/relics'
 
 interface CampaignState {
   version: 1
@@ -33,7 +38,18 @@ interface CampaignState {
   battle: Battle | null
 }
 
-type Outcome = { kind: string; success?: boolean; rank?: number; phase?: Battle['phase']; gold?: number; xp?: number; events?: BattleEvent[] }
+type Outcome = {
+  kind: string; success?: boolean; rank?: number; phase?: Battle['phase']; gold?: number; xp?: number; events?: BattleEvent[]
+  finalBattle?: BattleDisplay; dailyLoss?: number; capacityLoss?: number; awards?: LootAward[]; message?: string
+  activity?: { creditDelta: number; acquired: RelicId[]; focus?: RelicId }
+}
+export type CampaignOutcome = Outcome
+export type BattleDisplay = Omit<Battle, 'seed' | 'attempt'> & { attempt: Omit<Battle['attempt'], 'seed'> }
+
+function battleDisplay(battle: Battle): BattleDisplay {
+  const display = { ...battle, seed: undefined, attempt: { ...battle.attempt, seed: undefined } }
+  return display
+}
 const methods: readonly CraftMethod[] = ['standard', 'regional', 'fragments', 'signature']
 const missing = (message: string): never => { throw new ProgressionError(400, message) }
 
@@ -72,7 +88,7 @@ function attemptOptions(args: ProgressionCommand['args']) {
   return { encounter: encounter as EncounterId, options: { challenge, difficulty, tier, teamSize } }
 }
 
-export function applyProgression(current: CampaignState | null, command: ProgressionCommand, now: number, random: () => number) {
+export function applyProgression(current: CampaignState | null, command: ProgressionCommand, now: number, random: () => number, coopReward?: CoopReward) {
   const { kind, args } = command
   const outcome: Outcome = { kind }
   let profile: Profile
@@ -94,6 +110,16 @@ export function applyProgression(current: CampaignState | null, command: Progres
       profile = startAttempt(profile, encounter, random(), options)
       battle = startBattle(profile)
       outcome.phase = battle.phase
+    } else if (kind === 'coop-reward') {
+      if (!coopReward || coopReward.run !== args.run) throw new ProgressionError(403, 'Esta vitória não está disponível para esta conta.')
+      const granted = grantCoopReward(profile, coopReward, now, random())
+      outcome.xp = granted.xp
+      outcome.awards = granted.awards
+      profile = granted.profile
+    } else if (kind === 'track-item') {
+      if (!isRelicId(args.item)) return missing('Equipamento inválido.')
+      if (profile.relicary.relics.some(({ id }) => id === args.item)) return missing('Este equipamento já está no Relicário.')
+      outcome.activity = { creditDelta: 0, acquired: [], focus: args.item }
     } else if (kind === 'turn' || kind === 'abandon') {
       if (!battle || battle.attempt.id !== integer(args.attempt, 1, Number.MAX_SAFE_INTEGER)) {
         throw new ProgressionError(409, 'A tentativa solicitada já foi encerrada ou mudou.')
@@ -117,6 +143,12 @@ export function applyProgression(current: CampaignState | null, command: Progres
         outcome.events = events.slice(-45)
         if (battle.phase === 'victory' || battle.phase === 'defeat') {
           const { round, corrosion, units, reinforced } = battle
+          if (battle.phase === 'victory') {
+            const { nominal, budget } = battleCreditTerms(profile, battle.attempt)
+            const { dailyLoss, capacityLoss } = creditQuote(profile, nominal, now, budget)
+            Object.assign(outcome, { dailyLoss, capacityLoss })
+          }
+          outcome.finalBattle = battleDisplay(battle)
           const result = settleAttempt(profile, battle.attempt, battle.phase, now, {
             rounds: round, corrosion, reinforced, fallen: units.filter(({ team, hp }) => team === 'allies' && hp === 0).length,
           })
@@ -130,6 +162,11 @@ export function applyProgression(current: CampaignState | null, command: Progres
       if (!profile.completed.includes('ruins')) throw new ProgressionError(409, 'Conclua a Estação Aurora primeiro.')
       profile = atBase(profile, kind, args, now, random, outcome)
     }
+  }
+  if (current && !outcome.activity) {
+    const previous = new Map(current.profile.relicary.relics.map(({ key, id }) => [key, id]))
+    const acquired = [...new Set(profile.relicary.relics.filter(({ key, id }) => previous.get(key) !== id).map(({ id }) => id))]
+    outcome.activity = { creditDelta: profile.gold - current.profile.gold, acquired }
   }
   profile = { ...profile, revision: `online-${command.expected + 1}` }
   if (!isProfile(profile) || !!profile.pending !== !!battle) throw new ProgressionError(503, 'O estado calculado não pôde ser salvo.')
@@ -159,7 +196,9 @@ function atBase(profile: Profile, kind: ProgressionCommand['kind'], args: Progre
     case 'material': {
       const operation = materialActions.find((entry) => entry === args.action)
       if (!operation) return missing('Conversão indisponível.')
-      return workMaterial(profile, stockId(), operation, now).profile
+      const result = workMaterial(profile, stockId(), operation, now)
+      outcome.message = result.message
+      return result.profile
     }
     case 'equip': {
       const { slot } = args
@@ -193,12 +232,18 @@ function atBase(profile: Profile, kind: ProgressionCommand['kind'], args: Progre
     case 'attune': return isEquipmentRate(args.rate) ? fromBag(attuneRelic(profile.relicary, key(), args.rate)) : missing('Sintonia inválida.')
     case 'commission': return isDungeonDifficulty(args.difficulty) && isRelicId(args.item)
       ? fulfillCommission(profile, tier(), args.difficulty, args.item) : missing('Encomenda inválida.')
-    case 'exchange-seals': return exchangeDungeonSeal(profile, tier()).profile
+    case 'exchange-seals': {
+      const result = exchangeDungeonSeal(profile, tier())
+      outcome.message = result.message
+      return result.profile
+    }
     case 'improve': return isBuildingId(args.building) ? improveBuilding(profile, args.building, now) : missing('Instalação inválida.')
     case 'harvest': return harvestFarm(profile, now)
     case 'hire': return hire(profile, troop())
     case 'train': return trainRecruit(profile, troop())
     case 'move': return moveRecruit(profile, troop(), integer(args.slot, 0, 5))
+    case 'organize': return fromBag(organizeRelics(profile.relicary))
+    case 'season': return openSeason(profile, now)
     case 'login': return claimLogin(profile, now)
     case 'sweep': return isZone(args.zone) ? sweepZone(profile, args.zone, now) : missing('Zona inválida.')
     case 'energy': return redeemEnergy(profile, now)
@@ -226,6 +271,7 @@ export function viewCampaign(state: CampaignState) {
     id: pending.id, encounter: pending.encounter, tier: pending.tier, difficulty: pending.difficulty, challenge: pending.challenge, teamSize: pending.teamSize,
   } }, battle: battle && { round: battle.round, energy: battle.energy, macula: battle.macula, sealed: battle.sealed,
     units: battle.units.map(({ id, team, name, hp, maxHp, slot, art, effects }) => ({ id, team, name, hp, maxHp, slot, art, effects })),
+    display: battleDisplay(battle),
     skills: battle.skills.map((skill) => ({ id: skill.id, name: skill.name, blocked: skillBlocked(battle, skill), targets: availableTargets(battle, skill).map(({ id }) => id) })),
   } }
 }
