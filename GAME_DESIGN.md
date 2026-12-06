@@ -264,7 +264,7 @@ Sair da sala libera a vaga imediatamente. Após oito segundos sem atualização,
 
 Na Fase C, o painel do grupo mostra o código da sala, as quatro vagas, os retratos, nomes, classes, níveis e o Poder Total informado pela ficha de cada jogador. Qualquer participante pode copiar o código. Quem cria a sala é o primeiro líder. O líder pode transferir o cargo a um participante conectado ou remover um participante. Ao sair ou ficar ausente, o cargo passa ao primeiro participante conectado na ordem das vagas. Voltar à sala mantém a própria vaga quando reservada e respeita a liderança atual.
 
-Cada participante pode confirmar ou cancelar a própria preparação. O topo mostra quantos estão prontos entre os conectados. A caminhada preserva o estado. Um jogador marcado como desconectado deve confirmar de novo após voltar.
+Cada participante pode confirmar ou cancelar a própria preparação. Quando a sala recebe a confirmação, o painel mostra **Você está pronto** abaixo dos controles e destaca o nome do personagem no mapa e o estado na lista. O topo mostra quantos estão prontos entre os conectados e ganha destaque quando todos confirmam. A caminhada preserva o estado. Um jogador marcado como desconectado deve confirmar de novo após voltar.
 
 O chat da sala mostra conversas, entradas, saídas, preparação e mudanças de atividade. Enter abre o campo quando o jogador está no mapa. Digitar suspende as teclas de movimento e de saudação. Y ou o botão **Saudar** executa a Saudação de Alvor equipada. O efeito é visível aos participantes e se encerra ao caminhar. A sala conserva as últimas 24 mensagens durante sua sessão e cada atualização envia ao navegador as mensagens que ele ainda não recebeu.
 
