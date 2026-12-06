@@ -42,6 +42,7 @@ const fieldsByCommand = {
   improve: ['building'], harvest: [], hire: ['troop'], train: ['troop'], move: ['troop', 'slot'],
   login: [], sweep: ['zone'], energy: [], 'exchange-core': ['lineage'],
   'train-mage': ['node'], 'slot-mage': ['node'], 'reset-mage': [], 'bind-curse': ['curse'],
+  'coop-reward': ['run'], 'track-item': ['item'], organize: [], season: [],
   spin: [], 'wear-style': ['style', 'slot'], 'earn-style': ['style'],
 } as const
 

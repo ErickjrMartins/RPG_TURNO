@@ -1,6 +1,6 @@
 import type { ClassId } from '../content/classes'
 import type { LobbySelection } from '../game/lobby-activity'
-import { lobbyBoss, lobbyBossIntent, type LobbyBossBattle, type LobbyBossMove } from '../game/lobby-boss'
+import { lobbyBoss, lobbyBossIntent, type LobbyBossBattle, type LobbyBossId, type LobbyBossMove } from '../game/lobby-boss'
 
 const fighterStats = {
   warrior: { hp: 112, attack: 36, support: 19 },
@@ -15,10 +15,10 @@ const encounterStats = {
 
 type Difficulty = LobbySelection['difficulty']
 
-export function startLobbyBoss(difficulty: Difficulty, online: { id: string; name: string; classId: ClassId }[], startsAt: number): LobbyBossBattle {
+export function startLobbyBoss(difficulty: Difficulty, online: { id: string; name: string; classId: ClassId }[], startsAt: number, kind: LobbyBossId = 'warden'): LobbyBossBattle {
   const { baseHp, partyHp } = encounterStats[difficulty]
   const hp = baseHp + partyHp * online.length
-  return { hp, maxHp: hp, round: 1, deadline: startsAt + lobbyBoss.roundMs,
+  return { kind, shield: kind === 'nest', hp, maxHp: hp, round: 1, deadline: startsAt + lobbyBoss.roundMs,
     party: online.map(({ id, name, classId }) => ({ id, name, classId, hp: fighterStats[classId].hp, maxHp: fighterStats[classId].hp })) }
 }
 
@@ -27,7 +27,9 @@ function resolveRound(boss: LobbyBossBattle, difficulty: Difficulty, now: number
   const stats = encounterStats[difficulty]
   const party = boss.party.map((fighter) => ({ ...fighter }))
   const living = party.filter(({ hp }) => hp > 0)
-  const damage = Math.min(boss.hp, living.reduce((sum, fighter) =>
+  const channels = living.filter(({ move }) => move === 'unseal').length
+  const shield = !!boss.shield && channels < 2
+  const damage = shield ? 0 : Math.min(boss.hp, living.reduce((sum, fighter) =>
     sum + (fighter.move === 'attack' ? fighterStats[fighter.classId].attack : 0), 0))
   const hp = boss.hp - damage
   let healing = 0
@@ -43,9 +45,10 @@ function resolveRound(boss: LobbyBossBattle, difficulty: Difficulty, now: number
     healing += recovered
   }
   if (hp > 0) {
-    const force = (intent.all ? stats.pulse : stats.strike) + (intent.enraged ? stats.rage : 0)
+    const dissonance = boss.shield && shield && channels === 1
+    const force = (intent.all || dissonance ? stats.pulse : stats.strike) + (intent.enraged ? stats.rage : 0)
     for (const fighter of living) {
-      if (!intent.all && fighter.id !== intent.target?.id) continue
+      if (!intent.all && !dissonance && fighter.id !== intent.target?.id) continue
       const defended = fighter.move === 'guard' || fighter.move === undefined
       const hit = Math.min(fighter.hp, defended ? Math.ceil(force * .38) : force)
       fighter.hp -= hit
@@ -53,7 +56,7 @@ function resolveRound(boss: LobbyBossBattle, difficulty: Difficulty, now: number
       if (!fighter.hp) fallen.push(fighter.name)
     }
   }
-  return { ...boss, hp, round: boss.round + 1, deadline: now + lobbyBoss.roundMs,
+  return { ...boss, hp, shield, wonAt: hp === 0 ? now : undefined, round: boss.round + 1, deadline: now + lobbyBoss.roundMs,
     party: party.map((fighter) => ({ ...fighter, move: undefined })),
     last: { number: boss.round, damage, healing, incoming, fallen } }
 }
@@ -63,7 +66,7 @@ export function advanceLobbyBoss(boss: LobbyBossBattle, difficulty: Difficulty, 
 }
 
 export function submitLobbyBossMove(boss: LobbyBossBattle, difficulty: Difficulty, id: string, move: LobbyBossMove, now: number): LobbyBossBattle {
-  const party = boss.party.map((fighter) => fighter.id === id ? { ...fighter, move } : fighter)
+  const party = boss.party.map((fighter) => fighter.id === id ? { ...fighter, move, acted: true } : fighter)
   const next = { ...boss, party }
   return party.every((fighter) => fighter.hp === 0 || fighter.move) ? resolveRound(next, difficulty, now) : next
 }

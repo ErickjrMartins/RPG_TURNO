@@ -2,7 +2,9 @@ import { withBalance } from '../content/balance/runtime'
 import { activeBalance, balanceByRevision } from './balance-revisions'
 import { applyProgression, decodeCampaign, readCampaignState, viewCampaign } from './progression-engine'
 import { parseProgressionCommand, ProgressionError } from './progression-command'
-import { readCampaign, readReceipt, writeProgression, type ProgressionDatabase, type StoredReceipt } from './progression-storage'
+import { pendingCoopRewards, readCampaign, readCampaignActivity, readCoopReward, readReceipt, writeProgression, type ProgressionDatabase, type StoredReceipt } from './progression-storage'
+
+import { campaignReport } from './campaign-report'
 
 export const progressionPath = '/api/progression'
 export const progressionBodyLimit = 4096
@@ -53,17 +55,31 @@ export async function handleProgression(request: Request, player: string | null,
     || !/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type') ?? ''))) return json({ error: 'Origem da operação inválida.' }, 403)
 
   const selected = player
+  const clientBalance = request.headers.get('x-aurora-balance')
+  const balanceUpdate = (config: Awaited<ReturnType<typeof campaignBalance>>) =>
+    clientBalance && clientBalance !== config.revision ? { config } : {}
   const snapshot = async () => {
     const stored = await readCampaign(db, selected)
-    if (!stored) return { revision: 0, campaign: null }
+    if (!stored) return { revision: 0, campaign: null, ...balanceUpdate(await campaignBalance(db, null)) }
     const state = readCampaignState(stored.state)
     const config = await campaignBalance(db, state)
-    return { revision: stored.revision, campaign: withBalance(config, () => viewCampaign(decodeCampaign(state))) }
+    return { revision: stored.revision, ...balanceUpdate(config), campaign: withBalance(config, () => viewCampaign(decodeCampaign(state))) }
   }
   try {
-    if (request.method === 'GET') return json(await snapshot())
+    if (request.method === 'GET') {
+      const section = new URL(request.url).searchParams.get('section')
+      if (section === 'rewards') return json({ rewards: await pendingCoopRewards(db, selected) })
+      if (section === 'report') {
+        const since = Date.now() - 30 * 86_400_000
+        return json(campaignReport(await readCampaignActivity(db, selected, since)))
+      }
+      return json(await snapshot())
+    }
     const command = parseProgressionCommand(await readCommand(request))
-    const stamp = await fingerprint(JSON.stringify(command))
+    const claim = command.kind === 'coop-reward'
+    if (claim && (typeof command.args.run !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(command.args.run)
+      || command.requestId !== `coop-${command.args.run}`)) return json({ error: 'Identificador da vitória inválido.' }, 400)
+    const stamp = await fingerprint(JSON.stringify(claim ? { kind: command.kind, args: command.args } : command))
     const respondReplay = async (receipt: StoredReceipt) => {
       if (receipt.fingerprint !== stamp) return json({ error: 'Esta chave pertence a outro comando.' }, 409)
       return json({ ...(await snapshot()), receipt: { revision: receipt.revision, outcome: JSON.parse(receipt.outcome) }, replayed: true })
@@ -76,13 +92,15 @@ export async function handleProgression(request: Request, player: string | null,
       return receipt ? respondReplay(receipt) : json({ error: 'O progresso mudou. Atualize o estado antes de enviar outro comando.' }, 409)
     }
     if ((stored?.revision ?? 0) !== command.expected) return await conflict()
+    const coopReward = claim ? await readCoopReward(db, selected, command.args.run as string) : undefined
+    if (claim && !coopReward) return json({ error: 'Esta vitória não está disponível para esta conta.' }, 403)
     const current = stored ? readCampaignState(stored.state) : null
     const config = await campaignBalance(db, current)
     const now = Date.now()
     const result = withBalance(config, () => {
       const decoded = current && decodeCampaign(current)
       try {
-        return applyProgression(decoded, command, now, () => crypto.getRandomValues(new Uint32Array(1))[0]!)
+        return applyProgression(decoded, command, now, () => crypto.getRandomValues(new Uint32Array(1))[0]!, coopReward ?? undefined)
       } catch (cause) {
         if (cause instanceof ProgressionError) throw cause
         if (cause instanceof Error && cause.constructor === Error) throw new ProgressionError(422, cause.message)
@@ -95,7 +113,7 @@ export async function handleProgression(request: Request, player: string | null,
       state: JSON.stringify(result.next), outcome: JSON.stringify(result.outcome),
     })
     if (!committed) return await conflict()
-    return json({ revision, campaign: withBalance(config, () => viewCampaign(result.next)), receipt: { revision, outcome: result.outcome }, replayed: false },
+    return json({ revision, ...balanceUpdate(config), campaign: withBalance(config, () => viewCampaign(result.next)), receipt: { revision, outcome: result.outcome }, replayed: false },
       command.kind === 'create' ? 201 : 200)
   } catch (cause) {
     if (cause instanceof ProgressionError) return json({ error: cause.message }, cause.status)

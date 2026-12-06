@@ -1,5 +1,12 @@
 # Registro de desenvolvimento
 
+## Campanha da conta, Ninho cooperativo e medição · 0.36.0
+
+- Base no PR #61 mesclado. O menu abre uma campanha da conta que usa as telas de combate, Central e Relicário existentes. O cliente retoma batalhas e usa a revisão de balanceamento do servidor. As sementes ficam no servidor. O modo local mantém sua campanha e a simulação de recargas. [Cliente](../src/persistence/account-campaign.ts) · [API](../src/server/progression-api.ts)
+- O Santuário oferece o Ninho da Ruptura online. Duas ações simultâneas rompem a barreira da Sentinela. O D1 registra as vitórias do Ninho e do Eco para cada conta que agiu, independentemente da duração da sala. O resgate individual concede XP e materiais uma vez por chefe e dia UTC. Usa as tabelas existentes e o escalamento de XP atual. [Combate](../src/server/lobby-boss.ts) · [Migração](../drizzle/0004_coop_rewards.sql)
+- Minha campanha mostra Créditos recebidos, gastos, perdas em vitórias e o tempo ativo estimado até adquirir a peça escolhida. A medição usa ações confirmadas e fica visível na própria conta. Os coeficientes atuais permanecem como referência até a comparação com sessões reais. [Medição](../src/server/campaign-report.ts)
+- Passaram lint, TypeScript, a build para Sites e 219 testes. No Chromium, a campanha retomou uma batalha de um contexto desktop para outro móvel de 390 px. A suíte cobre isolamento das contas, resgate concorrente após fechar a sala e contagem de tempo ativo. [API](../tests/server-progression.test.mjs) · [Teste no navegador](../tests/account-browser.mjs)
+
 ## Confirmação de prontidão do Santuário · 0.35.1
 
 - Base no PR #60 mesclado. A confirmação aparece em destaque abaixo dos controles da sala, no nome do avatar e no selo de prontidão da lista. O contador ganha contraste quando todos os conectados confirmam. A interface acompanha a confirmação do servidor e remove os destaques ao cancelar ou reiniciar a preparação. [Interface](../src/ui/lobby.ts) · [Teste multiplayer](../tests/lobby-online-browser.mjs)

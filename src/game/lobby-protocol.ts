@@ -20,6 +20,7 @@ export interface LobbyPlayer extends LobbyHero, LobbyPose { id: string; slot: nu
 export interface LobbyMessage { id: string; by?: string; text: string }
 export interface LobbySnapshot {
   room: string; self: string; leader: string; players: LobbyPlayer[]; messages: LobbyMessage[]; messageDelta: boolean; activity: LobbyActivityView
+  rewardParticipant?: boolean
 }
 export type LobbyCommand =
   | { action: 'ready'; ready: boolean; version: number }

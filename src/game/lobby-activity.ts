@@ -1,10 +1,11 @@
 import { dungeonDifficultyNames } from '../content/dungeon-modes'
 import { lobbySpawns, type Position } from './plaza-ground'
-import { lobbyBoss, type LobbyBossBattle, type LobbyBossMove } from './lobby-boss'
+import { lobbyBoss, lobbyNestBoss, type LobbyBossBattle, type LobbyBossMove } from './lobby-boss'
 
 export const lobbyMissions = {
   containment: { name: 'Ritual de Contenção', minPlayers: 1, seals: 4 },
   convergence: { name: 'Convergência das Fendas', minPlayers: 2, seals: 6 },
+  nest: { name: 'Ninho da Ruptura', minPlayers: lobbyNestBoss.minPlayers, seals: 0 },
   warden: { name: lobbyBoss.name, minPlayers: lobbyBoss.minPlayers, seals: 0 },
 } as const
 export const lobbyModes = {
@@ -38,7 +39,7 @@ const sites: readonly Position[] = [
 ]
 export const lobbySealRadius = .073
 export function lobbySealPositions(selection: LobbySelection): readonly Position[] {
-  if (selection.mission === 'warden') return []
+  if (selection.mission === 'warden' || selection.mission === 'nest') return []
   return sites.slice(0, lobbyMissions[selection.mission].seals + lobbyModes[selection.difficulty].extraSeals)
 }
 

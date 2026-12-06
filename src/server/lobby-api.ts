@@ -19,7 +19,11 @@ interface Member extends Omit<LobbyPlayer, 'connected' | 'ready'> {
   lastChat?: number
   lastEmote?: number
 }
-interface RoomState { messages?: LobbyMessage[]; activity?: LobbyActivity }
+interface RoomState {
+  messages?: LobbyMessage[]
+  activity?: LobbyActivity
+  rewardParticipants?: { id: string; account: string }[]
+}
 interface StoredRoom { revision: number; members: string; state: string }
 interface Statement {
   bind(...args: Array<number | string>): Statement
@@ -53,7 +57,8 @@ function snapshot(room: string, self: string, leader: string, members: Member[],
   const history = state.messages ?? []
   const offset = typeof cursor === 'string' ? history.findIndex(({ id }) => id === cursor) : -1
   return response({ room, self, leader, players, messages: history.slice(offset + 1), messageDelta: offset >= 0,
-    activity: lobbyActivityView(state.activity ?? initialLobbyActivity, now) } satisfies LobbySnapshot)
+    activity: lobbyActivityView(state.activity ?? initialLobbyActivity, now),
+    rewardParticipant: state.rewardParticipants?.some(({ id }) => id === self) } satisfies LobbySnapshot)
 }
 
 function appendMessage(state: RoomState, text: string, by?: string): RoomState {
@@ -209,6 +214,12 @@ export async function handleLobby(request: Request, identity: string | null | un
           const update = updateLobbyActivity(activity, action, body!, current, members.filter((entry) => present(entry, now)),
             leaderBefore === own.id, now)
           if (update.activity !== activity) state = { ...state, activity: update.activity }
+          if (action === 'launch' && identity && update.activity.run?.boss) {
+            const participants = update.activity.run.participants
+            state = { ...state, rewardParticipants: members.filter(({ id }) => participants.includes(id)).map(({ id, account }) => ({ id, account })) }
+          } else if (action === 'reset') {
+            state = { ...state, rewardParticipants: undefined }
+          }
           if (update.resetReady) members = members.map((entry) => entry.ready ? { ...entry, ready: false } : entry)
           if (update.message) state = appendMessage(state, update.message)
         }

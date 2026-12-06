@@ -84,7 +84,7 @@ export function isLootAward(value: unknown): value is LootAward {
 export function isLootState(value: unknown): value is LootState {
   if (!record(value) || !record(value.misses) || !Array.isArray(value.history) || value.history.length > 200) return false
   return Object.entries(value.misses).every(([key, amount]) => /^[a-z0-9:-]{1,64}$/.test(key) && boundedInt(amount, 1, 99))
-    && value.history.every((entry) => record(entry) && typeof entry.id === 'string' && /^(battle|login)-[0-9-]+$/.test(entry.id)
+    && value.history.every((entry) => record(entry) && typeof entry.id === 'string' && /^(?:(?:battle|login)-[0-9-]+|coop-[a-f0-9-]{36})$/.test(entry.id)
       && typeof entry.at === 'number' && Number.isSafeInteger(entry.at) && entry.at >= 0 && entry.at <= 8_640_000_000_000_000
       && typeof entry.revision === 'string' && /^\d+\.\d+\.\d+$/.test(entry.revision)
       && record(entry.context) && boundedInt(entry.context.seed, 0, 0xffffffff)

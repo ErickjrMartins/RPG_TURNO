@@ -2,7 +2,7 @@ import { lobbyActivityView, lobbyMissions, lobbyModes, lobbySealDistance, lobbyS
   lobbySealRadius, readLobbySelection, type LobbyActivity, type LobbyActivityAction } from '../game/lobby-activity'
 import type { Position } from '../game/plaza-ground'
 import type { ClassId } from '../content/classes'
-import { isLobbyBossMove, lobbyBoss } from '../game/lobby-boss'
+import { isLobbyBossMove, lobbyBoss, lobbyNestBoss } from '../game/lobby-boss'
 import { advanceLobbyBoss, startLobbyBoss, submitLobbyBossMove } from './lobby-boss'
 
 interface Participant extends Position { id: string; name: string; classId: ClassId; ready?: boolean }
@@ -39,9 +39,10 @@ export function updateLobbyActivity(activity: LobbyActivity, action: LobbyActivi
     if (online.length < mission.minPlayers) throw new LobbyActivityError(`Esta atividade exige pelo menos ${mission.minPlayers} jogadores conectados.`)
     if (online.some(({ ready }) => !ready)) throw new LobbyActivityError('Todos os jogadores conectados precisam ficar prontos.')
     const startsAt = now + 2400
-    const boss = activity.mission === 'warden' ? startLobbyBoss(activity.difficulty, online, startsAt) : undefined
+    const bossMission = activity.mission === 'warden' || activity.mission === 'nest' ? activity.mission : undefined
+    const boss = bossMission ? startLobbyBoss(activity.difficulty, online, startsAt, bossMission) : undefined
     return { activity: { ...activity, run: { id: crypto.randomUUID(), startsAt,
-      endsAt: startsAt + (boss ? lobbyBoss.durationMs : lobbyModes[activity.difficulty].seconds * 1000),
+      endsAt: startsAt + (boss ? (boss.kind === 'nest' ? lobbyNestBoss.durationMs : lobbyBoss.durationMs) : lobbyModes[activity.difficulty].seconds * 1000),
       participants: online.map(({ id }) => id), sealed: [], boss } },
       message: `O Portal Ritual está abrindo para ${mission.name}.` }
   }
@@ -56,13 +57,14 @@ export function updateLobbyActivity(activity: LobbyActivity, action: LobbyActivi
     const { boss } = run
     if (!boss || body.round !== boss.round) throw new LobbyActivityError('Esta rodada já mudou.')
     if (!isLobbyBossMove(body.move)) throw new LobbyActivityError('Escolha uma ação de combate válida.', 400)
+    if (body.move === 'unseal' && !boss.shield) throw new LobbyActivityError('A barreira já está rompida.')
     const fighter = boss.party.find(({ id }) => id === actor.id)
     if (!fighter?.hp || fighter.move) throw new LobbyActivityError('Este personagem já agiu ou está fora de combate.')
     const next = submitLobbyBossMove(boss, activity.difficulty, actor.id, body.move, now)
     return { activity: { ...activity, run: { ...run, boss: next } },
-      message: next.hp === 0 ? `O grupo derrotou ${lobbyBoss.name}.` : undefined }
+      message: next.hp === 0 ? `O grupo derrotou ${next.kind === 'nest' ? lobbyNestBoss.name : lobbyBoss.name}.` : undefined }
   }
-  if (run.boss) throw new LobbyActivityError('Escolha uma ação de combate para enfrentar o Custódio.')
+  if (run.boss) throw new LobbyActivityError('Escolha uma ação de combate para enfrentar o chefe.')
   const node = body.node
   const positions = lobbySealPositions(activity)
   if (typeof node !== 'number' || !Number.isInteger(node) || !positions[node]) throw new LobbyActivityError('Selo inválido.', 400)

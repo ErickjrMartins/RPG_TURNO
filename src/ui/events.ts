@@ -72,7 +72,7 @@ function rewardLine(reward: Partial<Record<StockId, number>>): string {
   return (Object.keys(reward) as StockId[]).map((id) => `${reward[id]} ${materialSpec(id).name}`).join(' · ')
 }
 
-export function eventsView(profile: Profile, error: string, receiptChecked: boolean): string {
+export function eventsView(profile: Profile, error: string, receiptChecked: boolean, online = false): string {
   const events = currentEvents(profile.events, Date.now())
   const claimedToday = events.signIns.includes(events.day)
   const next = loginRewards[events.day]
@@ -109,7 +109,7 @@ export function eventsView(profile: Profile, error: string, receiptChecked: bool
         ${events.lastSpin ? `<p role="status">${events.lastSpin === 'aura' ? 'Manifestação do Altar desbloqueada.' : 'O giro concedeu Fios Profanos.'}</p>` : ''}
         <button class="button primary" data-action="spin" ${events.freeSpins === 0 && events.cash < spinCost ? 'disabled' : ''}>Girar · ${events.freeSpins ? 'grátis' : `${spinCost} Cash simulado`}</button>
       </section>
-      <section class="panel detail-panel">
+      ${online ? '' : `<section class="panel detail-panel">
         <div class="eyebrow">SIMULAÇÃO LOCAL</div><h2>Cash e Prêmios de Recarga</h2>
         <p>${rechargeRemaining(events)} Cash disponíveis para simular neste ciclo.</p>
         ${Object.entries(packs).map(([id, pack]) => `<div class="management-row"><div><strong>${pack.label}</strong><span>${pack.cash} Cash · ${brl.format(pack.price / 100)} simulados</span></div>
@@ -119,7 +119,7 @@ export function eventsView(profile: Profile, error: string, receiptChecked: bool
         <h3>Metas da semana</h3><p>${events.recharged} Cash acumulado.</p>
         ${rechargeGoals.map((goal, index) => `<div class="management-row"><div><strong>${goal.amount} Cash</strong><span>${rewardLine(goal.reward)}</span></div>
           <button class="small-button" data-action="recharge-claim" data-value="${index}" ${events.goals.includes(index) || events.recharged < goal.amount ? 'disabled' : ''}>${events.goals.includes(index) ? 'Resgatado' : events.recharged >= goal.amount ? 'Resgatar bônus' : 'Meta pendente'}</button></div>`).join('')}
-      </section>
+      </section>`}
     </div>
   </section>`
 }

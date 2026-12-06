@@ -24,7 +24,9 @@ O jogo carrega a revisão ao abrir ou recarregar a página. A batalha pendente n
 
 ### Progressão online
 
-O endpoint autenticado `GET /api/progression` devolve a campanha online da conta e sua revisão, ou a revisão `0` antes da criação. A campanha offline do navegador e a presença do Pátio continuam com seus próprios dados. A interface atual ainda joga a campanha local.
+Abra **Campanha da conta** no menu para criar ou retomar o personagem vinculado à conta do Sites. A campanha local mantém seu próprio personagem. No modo de conta, a interface usa o servidor para salvar combates, equipamentos, Forja e progresso. O Santuário mantém a sala online, e a campanha da conta recebe as recompensas cooperativas mesmo depois de a sala fechar.
+
+Em **Minha campanha**, resgate o XP e os materiais dos chefes e acompanhe a economia e a busca de uma peça específica. O relatório privado considera os últimos 30 dias e estima tempo ativo em intervalos de até cinco minutos entre ações confirmadas.
 
 `POST /api/progression` recebe apenas `{ requestId, expected, kind, args }`. Gere um UUID para cada novo comando e conserve o mesmo corpo ao reenviar após falha de conexão. O servidor usa `expected` para proteger a revisão. Num reenvio, `receipt.revision` permanece a revisão do comando original e `revision` informa o estado retornado. Ao receber `409` por estado desatualizado, consulte o `GET` antes de iniciar uma nova operação.
 
@@ -88,12 +90,12 @@ A build em `dist/` pode ser servida por um host estático em HTTPS. A abertura c
 
 - **Central de Contenção** reúne Sala de Comando, Quartel das Maldições, Laboratório e Cofre de Contenção. O Laboratório produz provisões e a Sala de Comando define o limite de nível das instalações.
 - **Simulador de Combate** permite praticar Juras e Abismos com duas formações de seis unidades.
-- **Expedições** se expandem após o Bloqueio da Linha 7. Os capítulos solo têm nota, Primeira Purificação e Varredura. O Ninho é uma simulação local com companheiros controlados pelo jogo.
+- **Expedições** se expandem após o Bloqueio da Linha 7. Os capítulos solo têm nota, Primeira Purificação e Varredura. A versão solo do Ninho usa companheiros controlados pelo jogo. O Santuário oferece o encontro com outros jogadores.
 - **Relicário** reúne equipamento, Forja, Enxerto, Pregos, Glifos, linhagens e maestria, com atalhos para Indumentárias.
 - **Eventos** inclui login, recompensas de expedição, roleta e recargas simuladas.
 - **Árvore de Habilidades** fica na Central de Contenção do Canalizador após a missão na Estação Aurora. Aprenda com pontos, depois equipe a habilidade na preparação. A Centelha sempre fica no primeiro espaço. Seis ativas, três passivas e o Círculo do Vazio podem entrar em combate. As Galerias Subterrâneas e as Coberturas de Alvor aparecem nas Expedições depois de liberar o distrito.
 - **Pátio de Alvor** exibe os avatares de quem entrar no mesmo servidor. Clique numa posição da praça ou use as setas com o mapa focado.
-- **Santuário de Selamento** permite criar uma sala de até quatro pessoas, copiar o código, usar chat e confirmar a preparação. O líder escolhe a atividade e inicia o portal após as confirmações. Dentro do ritual, use E ou o botão de canalizar ao lado de um selo. Contra o Eco do Custódio, escolha Atacar, Defender ou Amparar em cada rodada. Na prévia do Sites, cada participante entra com a própria conta com acesso ao jogo. Para reconectar após recarregar, continue a campanha e volte ao santuário na mesma aba.
+- **Santuário de Selamento** permite criar uma sala de até quatro pessoas, copiar o código, usar chat e confirmar a preparação. O líder escolhe a atividade e inicia o portal após as confirmações. Dentro do ritual, use E ou o botão de canalizar ao lado de um selo. Contra o Eco do Custódio, escolha Atacar, Defender ou Amparar em cada rodada. Contra a Sentinela do Ninho da Ruptura, dois jogadores precisam escolher Romper selo na mesma rodada para abrir a barreira. Na prévia do Sites, cada participante entra com a própria conta com acesso ao jogo. Para reconectar após recarregar, continue a campanha e volte ao santuário na mesma aba.
 
 ## Jogar na mesma praça
 
