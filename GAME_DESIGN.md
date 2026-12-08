@@ -100,6 +100,12 @@ Cada classe tem uma fala de entrada e um gesto próprio. O Vanguarda firma a pos
 
 O jogador seleciona um nó do mapa e abre um encontro que pode conter diálogo, baú, combate ou escolha, conforme o conteúdo. A interface indica o objetivo, os requisitos, o progresso da etapa e a recompensa. Cada encontro oferece um fluxo para continuar a jornada ou voltar à cidade.
 
+### Evacuação no Posto da Quarentena
+
+Após o Bloqueio da Linha 7, o chamado do Posto oferece uma operação opcional. A socorrista Nara permanece em campo por até três rodadas. O primeiro Foco de Mácula tenta atingi-la enquanto estiver vivo. O jogador pode proteger Nara, restaurar sua Vida ou derrubar o foco. Derrotar o núcleo com Nara viva também conclui a evacuação.
+
+A vitória com resgate rende um Prego de Vida adicional uma vez por campanha e abre o relato de Nara na Central, que aponta para o Túnel do Silêncio. Perder a evacuação permite concluir a purificação e tentar o resgate novamente depois. As expedições normais e as masmorras do Posto usam suas regras atuais.
+
 ## Sistemas
 
 ### Cidade e economia

@@ -45,7 +45,9 @@ export function missionsView(profile: Profile, challenge: boolean, size: number,
           <p>${current ? 'Primeira Purificação resgatada.' : 'Primeira Purificação: +3 Icor e 1 Núcleo de Maldição.'}</p>
           ${enemyPreview({ encounter: id, challenge: challenge ? true : undefined })}
           ${expeditionLootOdds(profile, id, challenge)}
+          ${id === 'watch' && current?.rescued ? '<p>Nara foi evacuada para a Central.</p>' : ''}
           <div class="detail-actions">
+            ${id === 'watch' && open && !current?.rescued ? '<button class="small-button" data-action="quarantine-rescue">Resgatar socorrista</button>' : ''}
             <button class="small-button" data-action="expedition" data-value="${id}" ${open ? '' : 'disabled'}>${open ? 'Iniciar capítulo' : `Requer ${next}`}</button>
             <button class="small-button" data-action="sweep" data-value="${id}" ${current?.stars === 3 && energy ? '' : 'disabled'}>Varredura · 1 energia</button>
           </div>

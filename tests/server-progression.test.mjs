@@ -365,7 +365,7 @@ it('mede esforço, gastos, cota e capacidade com ações da campanha e exclui in
     row(1120, { kind: 'turn', phase: 'victory', activity: activity(20) }),
   ])
   expect(report).toEqual({ playedMs: 300_000, earned: 55, spent: 35, treasuryLoss: 10, dailyLoss: 5, wins: 2,
-    focus: { item, startedAt: base + 60_000, activeMs: 180_000, obtained: true } })
+    focus: { item, startedAt: base + 60_000, activeMs: 180_000, obtained: true }, opening: { gateDefeats: 0 } })
 })
 
 it('disponibiliza o estado visual da batalha sem expor sementes', async () => {
@@ -378,4 +378,51 @@ it('disponibiliza o estado visual da batalha sem expor sementes', async () => {
   const { state } = await finishBattle(handle, started)
   expect(state.receipt.outcome.finalBattle).toMatchObject({ phase: 'victory' })
   expect(state.receipt.outcome.finalBattle.attempt).not.toHaveProperty('seed')
+})
+
+
+it('mede os marcos da primeira operação e só conta derrotas até vencer o Bloqueio', async () => {
+  const { handle } = setup()
+  const station = await tutorial(handle)
+  const brooch = station.state.campaign.profile.relicary.relics.find(({ id }) => id === 'dawn-brooch')
+  const equip = await handle(command('equip', station.state.revision, { key: brooch.key }))
+  expect(equip.status).toBe(200)
+  expect((await equip.json()).receipt.outcome.starterEquipped).toBe(true)
+  const response = await handle(undefined, player, origin, '?section=report')
+  expect(response.status).toBe(200)
+  expect((await response.json()).opening).toMatchObject({ firstTurnMs: expect.any(Number), stationMs: expect.any(Number),
+    equippedMs: expect.any(Number), gateDefeats: 0 })
+
+  const activity = { creditDelta: 0, acquired: [] }
+  const row = (at, encounter, phase) => ({ at, outcome: JSON.stringify({ kind: 'turn', encounter, phase, activity }) })
+  const report = campaignReport([
+    { at: 0, outcome: '{"kind":"create"}' },
+    row(20_000, 'ruins', 'victory'), row(40_000, 'gate', 'defeat'),
+    row(900_000, 'gate', 'defeat'), row(960_000, 'gate', 'victory'), row(970_000, 'gate', 'defeat'),
+  ])
+  expect(report.opening).toEqual({ firstTurnMs: 20_000, stationMs: 20_000, gateDefeats: 2, gateMs: 100_000 })
+})
+
+it('calcula e registra o resgate do Posto na campanha autenticada', async () => {
+  const { handle } = setup()
+  const { state: station } = await tutorial(handle)
+  const badge = station.campaign.profile.relicary.relics.find(({ id }) => id === 'dawn-brooch')
+  const prepared = await (await handle(command('equip', station.revision, { key: badge.key }))).json()
+  const { state: gate } = await play(handle, prepared.revision, 'gate')
+  const request = await handle(command('start', gate.revision, { encounter: 'watch', evacuation: true }))
+  expect(request.status).toBe(200)
+  const opening = await request.json()
+  expect(opening.campaign.battle.display.evacuation).toBe('holding')
+  const attempt = opening.campaign.profile.pending.id
+  const shield = await handle(command('turn', opening.revision, { attempt, skill: 'wall', target: 'evacuee' }))
+  expect(shield.status).toBe(200)
+  const { state, final } = await finishBattle(handle, await shield.json())
+  expect(state.receipt.outcome.finalBattle.evacuation).toBe('rescued')
+  expect(state.campaign.profile.campaign.zones.watch.rescued).toBe(true)
+  expect(state.campaign.profile.loot.history[0].awards).toContainEqual({
+    kind: 'stock', item: 'pin-life', amount: 1, source: 'mission:quarantine-rescue',
+  })
+  const replay = await (await handle(final)).json()
+  expect(replay.replayed).toBe(true)
+  expect(replay.campaign.profile.relicary.stock['pin-life']).toBe(state.campaign.profile.relicary.stock['pin-life'])
 })

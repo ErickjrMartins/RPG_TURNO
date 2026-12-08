@@ -13,6 +13,7 @@ import { Lobby } from './game/lobby'
 import { lobbyCodePattern } from './game/lobby-protocol'
 import { lobbySealDistance, lobbySealPositions, readLobbySelection } from './game/lobby-activity'
 import { isLobbyBossMove, lobbyBossMoves, type LobbyBossMove } from './game/lobby-boss'
+import { quarantineEvacuation } from './content/campaign'
 import { isBoundCurse } from './content/bindings'
 import { bindCurse } from './domain/bindings'
 import { lobbyGround, lobbySpawns, plazaGround, skyGround, type Position } from './game/plaza-ground'
@@ -94,7 +95,7 @@ root.innerHTML = `
     <main id="view" aria-busy="true"><p class="loading">Carregando Warjutsu…</p></main>
     <p class="visually-hidden" role="status" data-forge-status></p>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.37.0 · BALANCEAMENTO <span data-balance-revision>${balance.revision}</span></span><span data-save-mode>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.38.0 · BALANCEAMENTO <span data-balance-revision>${balance.revision}</span></span><span data-save-mode>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!
@@ -406,7 +407,7 @@ function render(focusHeading = false, events: readonly BattleEvent[] = []): void
     bossHud.paint(view.querySelector<HTMLElement>('[data-boss-hud]')!, battle, events, !skip && !reducedMotion.matches, paused, speed)
     view.querySelector('[data-stage-slot]')?.append(stageHost)
   } else if (screen === 'result' && profile && battle) {
-    view.innerHTML = resultView(battle.attempt.encounter, battle.phase === 'victory', profile, earned, battle.attempt.id, battle.attempt.tier, battle.attempt.difficulty)
+    view.innerHTML = resultView(battle.attempt.encounter, battle.phase === 'victory', profile, earned, battle.attempt.id, battle.attempt.tier, battle.attempt.difficulty, battle.evacuation)
   } else if (screen === 'plaza' && profile) {
     view.innerHTML = plazaView()
     paintPlaza(view, profile, plaza.state, mapWalk.pose)
@@ -671,7 +672,7 @@ async function createHero(): Promise<void> {
 
 function begin(encounter: EncounterId, options?: Parameters<typeof startAttempt>[3]): void {
   if (account) {
-    void accountSave(accountAction('start', { encounter, challenge: options?.challenge,
+    void accountSave(accountAction('start', { encounter, challenge: options?.challenge, evacuation: options?.evacuation,
       difficulty: options?.difficulty, tier: options?.tier, teamSize: encounter === 'nest' ? options?.teamSize : undefined }),
     (state) => { if (state.battle) enterBattle(state.battle) })
     return
@@ -743,19 +744,19 @@ function record(events: readonly BattleEvent[]): void {
 
 function saveResult(): void {
   if (!battle || (battle.phase !== 'defeat' && battle.phase !== 'victory')) return
-  const { attempt, phase, round, corrosion, units, reinforced } = battle
+  const { attempt, phase, round, corrosion, units, reinforced, evacuation } = battle
   if (account) {
     screen = 'result'
     audio.play(phase)
     render(true)
     return
   }
-  const fallen = units.filter((entry) => entry.team === 'allies' && entry.hp === 0).length
+  const fallen = units.filter((entry) => entry.id !== quarantineEvacuation.civilianId && entry.team === 'allies' && entry.hp === 0).length
   void campaign((current) => {
     const now = Date.now()
     const { nominal, budget } = battleCreditTerms(current, attempt)
     const { dailyLoss, capacityLoss } = phase === 'victory' ? creditQuote(current, nominal, now, budget) : { dailyLoss: 0, capacityLoss: 0 }
-    const result = settleAttempt(current, attempt, phase, now, { rounds: round, corrosion, fallen, reinforced })
+    const result = settleAttempt(current, attempt, phase, now, { rounds: round, corrosion, fallen, reinforced, rescued: evacuation === 'rescued' })
     earned = { gold: result.gold - current.gold, xp: result.hero.xp - current.hero.xp, dailyLoss, capacityLoss }
     return result
   }, () => {
@@ -1354,6 +1355,7 @@ root.addEventListener('click', (event) => {
     case 'recharge-claim': void campaign((current) => claimRecharge(current, Number(value), Date.now())); return
     case 'challenge': challenge = !challenge; break
     case 'nest-size': partySize = Number(value); break
+    case 'quarantine-rescue': begin('watch', { evacuation: true }); return
     case 'expedition': if (isZone(value)) begin(value, { challenge: screen === 'missions' && challenge, teamSize: partySize }); return
     case 'tier-expedition': begin(tierChallengeZone, { challenge: true, tier: Number(value) }); return
     case 'dungeon-mode':

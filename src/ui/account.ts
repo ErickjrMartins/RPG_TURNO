@@ -7,8 +7,21 @@ import { safe } from './html'
 
 const minutes = (ms: number) => `${Math.round(ms / 60_000)} min`
 
+function elapsed(ms: number | undefined): string {
+  if (ms === undefined) return 'Pendente'
+  const seconds = Math.round(ms / 1000)
+  return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`
+}
+
 export function accountView(profile: Profile | null, overview: AccountOverview | undefined, error: string, notice: string, busy: boolean) {
   const { rewards, report } = overview ?? {}
+  const milestones = report?.opening && ([
+    ['Primeira ação na Estação', elapsed(report.opening.firstTurnMs)],
+    ['Vitória na Estação Aurora', elapsed(report.opening.stationMs)],
+    ['Broche equipado', elapsed(report.opening.equippedMs)],
+    ['Primeira vitória no Bloqueio', elapsed(report.opening.gateMs)],
+    ['Derrotas antes de vencer o Bloqueio', String(report.opening.gateDefeats)],
+  ] as const)
   const owned = new Set(profile?.relicary.relics.map(({ id }) => id))
   const options = (Object.entries(relics) as [RelicId, typeof relics[RelicId]][]).filter(([id]) => !owned.has(id))
     .sort(([, a], [, b]) => a.name.localeCompare(b.name, 'pt-BR'))
@@ -38,6 +51,14 @@ export function accountView(profile: Profile | null, overview: AccountOverview |
             <div><dt>Créditos além da cota diária</dt><dd>${report.dailyLoss}</dd></div>
             <div><dt>Vitórias na campanha</dt><dd>${report.wins}</dd></div>
           </dl>
+          ${milestones ? `<h3>Primeira operação</h3>
+            <p>Tempo ativo estimado desde a criação do personagem. Uma campanha retomada pode somar mais de uma sessão.</p>
+            <dl class="account-metrics">${milestones.map(([label, value]) => `<div><dt>${safe(label)}</dt><dd>${safe(value)}</dd></div>`).join('')}</dl>
+            <details class="loot-details">
+              <summary>Resumo para compartilhar</summary>
+              <textarea class="playtest-summary" readonly rows="7" aria-label="Resumo da primeira operação">${safe(
+                ['Warjutsu · Primeira operação', ...milestones.map(([label, value]) => `${label} — ${value}`)].join('\n'))}</textarea>
+            </details>` : ''}
           ${report.focus ? `<p>${safe(relicSpec(report.focus.item).name)} · ${report.focus.obtained ? 'Obtido em' : 'Em busca há'} ${minutes(report.focus.activeMs)} de jogo ativo.</p>` : ''}
           ${!profile.pending && options.length ? `<form id="account-track">
             <label for="account-item">Acompanhar a obtenção de um equipamento</label>

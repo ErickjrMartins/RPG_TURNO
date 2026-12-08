@@ -34,9 +34,16 @@ export function starterBrooch(profile: Profile) {
 
 export function firstOperation(profile: Profile) {
   const brooch = starterBrooch(profile)
+  const watch = profile.campaign.zones.watch
+  if (profile.campaign.zones.hollow?.clears) return ''
+  if (watch?.rescued) return `<section class="panel operation-guide">
+    <div><h2>Nara voltou à Central</h2><p>Ela ouviu os últimos pedidos de socorro vindos do Túnel do Silêncio. A equipe está pronta para investigar.</p></div>
+    <button class="button primary" data-action="expedition" data-value="hollow">Investigar o Túnel do Silêncio</button>
+  </section>`
   if (profile.completed.includes('gate')) return `<section class="panel operation-guide">
-    <div><h2>A Linha 7 voltou a operar</h2><p>A Central recebeu um pedido de socorro do Posto da Quarentena. Desfaça os focos antes de enfrentar o núcleo.</p></div>
-    <button class="button primary" data-action="expedition" data-value="watch">Ir ao Posto da Quarentena</button>
+    <div><h2>${watch?.clears ? 'Falta tirar Nara do distrito' : 'A Linha 7 voltou a operar'}</h2>
+      <p>A socorrista Nara aguarda evacuação no Posto da Quarentena. Cubra a retirada dela e neutralize o núcleo.</p></div>
+    <button class="button primary" data-action="quarantine-rescue">Resgatar no Posto</button>
   </section>`
   const name = relicSpec('dawn-brooch').name
   return `<section class="panel operation-guide">

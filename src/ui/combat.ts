@@ -1,7 +1,7 @@
 import { balance } from '../content/balance'
 import { abyssSpecs, effectNames, encounters, items, type EncounterId, type Skill } from '../content/adventure'
 import { boundCurses, boundCurseIds } from '../content/bindings'
-import { regions, zone } from '../content/campaign'
+import { quarantineEvacuation, regions, zone } from '../content/campaign'
 import { equipmentTier } from '../content/equipment-tiers'
 import { enemyCategoryNames } from '../content/enemy-categories'
 import { dungeonDifficultyNames, type DungeonDifficulty } from '../content/dungeon-modes'
@@ -93,6 +93,11 @@ export function battleView(display: BattleDisplay) {
   const relayWarning = canAct && battle.dungeonPulseRound === battle.round
 
   const lesson = training && display.tutorial ? stationLesson(battle, selected.id, display.skillsUsed) : undefined
+  const civilian = battle.units.find(({ id }) => id === quarantineEvacuation.civilianId)
+  const focus = battle.units.find(({ id, hp }) => id === quarantineEvacuation.focusId && hp > 0)
+  const rescueMessage = battle.evacuation === 'holding' && civilian
+    ? `Nara está com ${civilian.hp}/${civilian.maxHp} PV. ${focus ? `${focus.name} mira nela.` : 'O foco que a atacava foi destruído.'}`
+    : battle.evacuation === 'rescued' ? 'Nara está a salvo. Conclua a purificação.' : 'A evacuação falhou. A purificação do Posto continua.'
   const heading = `
       <header class="battle-head">
         <div>
@@ -111,6 +116,9 @@ export function battleView(display: BattleDisplay) {
         : battle.dungeonPulseRound ? 'Pulso Ritual iminente. Abra um Abismo para interromper ou proteja a equipe.'
           : heroArriving ? `<q>${ownClass.entranceLine}</q>` : isGate && battle.reinforced ? 'O Custódio entrou na segunda fase. Atenção ao Corte do Véu.'
             : dungeon ? 'Derrote a primeira onda e vença o chefe da masmorra.' : location.intro}</p>
+      ${battle.evacuation ? `<p class="battle-warning" role="status"><strong>Evacuação · ${battle.evacuation === 'holding'
+        ? `${Math.min(battle.round - 1, quarantineEvacuation.rounds)}/${quarantineEvacuation.rounds} rodadas` : battle.evacuation === 'rescued' ? 'Concluída' : 'Falhou'}</strong>
+        <span>${rescueMessage}</span></p>` : ''}
       ${gateWarning || relayWarning ? `<p class="battle-warning" role="status"><strong>⚠ ${gateWarning ? 'Corte do Véu nesta rodada' : 'Pulso Ritual nesta rodada'}</strong>
         <span>${gateWarning ? safe(line7Tip(battle.classId)) : 'Abra um Abismo para interromper o pulso ou prepare escudos para a formação.'}</span></p>` : ''}`
   const arenaClass = `arena-frame terrain-${region} ${isGate ? 'gate-arena' : ''} ${active ? `is-abyss abyss-${active.classId}` : ''} ${battle.units.length > 8 ? 'full-formation' : ''} ${arriving ? 'is-arriving' : ''}`
@@ -164,7 +172,7 @@ export function battleView(display: BattleDisplay) {
   return { heading, arenaClass, arenaStyle, arena, body }
 }
 
-export function resultView(encounter: EncounterId, victory: boolean, profile: Profile, earned: { gold: number; xp: number; dailyLoss: number; capacityLoss: number }, attemptId: number, tierId?: number, difficulty?: DungeonDifficulty): string {
+export function resultView(encounter: EncounterId, victory: boolean, profile: Profile, earned: { gold: number; xp: number; dailyLoss: number; capacityLoss: number }, attemptId: number, tierId?: number, difficulty?: DungeonDifficulty, evacuation?: Battle['evacuation']): string {
   const reward = encounters[encounter].reward
   const brooch = victory && encounter === 'ruins' ? starterBrooch(profile) : undefined
   const drill = encounter === 'drill'
@@ -194,13 +202,17 @@ export function resultView(encounter: EncounterId, victory: boolean, profile: Pr
         }).join('')}</ul>` : ''}
         ${receipt ? `<details class="loot-details"><summary>Registro da recompensa</summary>${lootReceipt(receipt)}</details>` : ''}
         ${order && dungeon ? `<p>Arma por encomenda · ${rarityLabel(order.rarity)} · ${order.available}/${order.cost} ${safe(dungeon.material)}</p>` : ''}
+        ${victory && evacuation === 'rescued' ? '<p>Nara foi evacuada. Você recebeu um Prego de Vida pelo resgate.</p>' : ''}
+        ${victory && evacuation === 'failed' ? '<p>O Posto está livre. Você pode voltar em outra operação para resgatar Nara.</p>' : ''}
         ${encounter === 'gate' ? `<p>${victory ? 'A Linha 7 recuperou a energia. A Central já atende os primeiros pedidos de socorro.' : safe(line7Tip(profile.hero.classId))}</p>` : ''}
         ${victory && encounter === 'ruins' ? '<p>Você já tem materiais para equipar e fortalecer o Broche do Alvorecer. A primeira tentativa é garantida.</p>' : ''}
         ${discovered ? `<p><strong>${boundCurses[discovered].name}</strong> disponível para vínculo no Reino dos Céus.</p>` : ''}
         <div class="title-actions">
           ${brooch ? `<button class="button primary" data-action="equip-starter" data-value="${safe(brooch.key)}">Equipar Broche do Alvorecer</button>` : ''}
           <button class="button ${brooch ? 'secondary' : 'primary'}" data-action="${victory ? 'camp' : 'retry'}">${victory ? 'Seguir para Alvor' : 'Tentar novamente'} <span aria-hidden="true">→</span></button>
-          ${victory && encounter === 'gate' ? '<button class="button secondary" data-action="expedition" data-value="watch">Atender o chamado do Posto</button>' : ''}
+          ${victory && encounter === 'gate' ? '<button class="button secondary" data-action="quarantine-rescue">Atender o chamado do Posto</button>' : ''}
+          ${victory && evacuation === 'failed' ? '<button class="button secondary" data-action="quarantine-rescue">Tentar o resgate novamente</button>' : ''}
+          ${victory && encounter === 'watch' ? '<button class="button secondary" data-action="expedition" data-value="hollow">Investigar o Túnel do Silêncio</button>' : ''}
           ${order ? '<button class="button secondary" data-action="dungeon-commissions">Ver encomendas</button>' : ''}
           ${victory && earned.capacityLoss && encounter !== 'ruins' ? '<button class="button secondary" data-action="relicary">Abrir Relicário</button>' : ''}
           ${victory && encounter === 'ruins' ? '<button class="button secondary" data-action="relicary" data-value="dawn-brooch">Melhorar o Broche</button>' : ''}

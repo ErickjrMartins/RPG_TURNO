@@ -30,7 +30,7 @@ export function flag(value: unknown): boolean {
 }
 
 const fieldsByCommand = {
-  create: ['name', 'classId', 'presentation'], start: ['encounter', 'challenge', 'tier', 'difficulty', 'teamSize'],
+  create: ['name', 'classId', 'presentation'], start: ['encounter', 'challenge', 'evacuation', 'tier', 'difficulty', 'teamSize'],
   turn: ['attempt', 'skill', 'target', 'overcharge'], abandon: ['attempt'],
   craft: ['item', 'method'], strengthen: ['key'], material: ['item', 'action'],
   equip: ['key', 'slot'], sell: ['key'], dissolve: ['key'], smith: ['key', 'operation'],
