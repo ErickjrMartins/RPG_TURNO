@@ -35,10 +35,15 @@ export function starterBrooch(profile: Profile) {
 export function firstOperation(profile: Profile) {
   const brooch = starterBrooch(profile)
   const watch = profile.campaign.zones.watch
-  if (profile.campaign.zones.hollow?.clears) return ''
+  const hollow = profile.campaign.zones.hollow
+  if (hollow?.signalRestored && !profile.campaign.zones.core?.clears) return `<section class="panel operation-guide">
+    <div><h2>A Central recebeu o sinal</h2><p>A transmissão indicou que a interferência vinha da Subestação do Véu.</p></div>
+    <button class="button primary" data-action="expedition" data-value="core">Ir à Subestação do Véu</button>
+  </section>`
+  if (hollow?.clears) return ''
   if (watch?.rescued) return `<section class="panel operation-guide">
     <div><h2>Nara voltou à Central</h2><p>Ela ouviu os últimos pedidos de socorro vindos do Túnel do Silêncio. A equipe está pronta para investigar.</p></div>
-    <button class="button primary" data-action="expedition" data-value="hollow">Investigar o Túnel do Silêncio</button>
+    <button class="button primary" data-action="tunnel-signal">Investigar o Túnel do Silêncio</button>
   </section>`
   if (profile.completed.includes('gate')) return `<section class="panel operation-guide">
     <div><h2>${watch?.clears ? 'Falta tirar Nara do distrito' : 'A Linha 7 voltou a operar'}</h2>

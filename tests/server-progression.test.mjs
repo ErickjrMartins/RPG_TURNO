@@ -426,3 +426,37 @@ it('calcula e registra o resgate do Posto na campanha autenticada', async () => 
   expect(replay.replayed).toBe(true)
   expect(replay.campaign.profile.relicary.stock['pin-life']).toBe(state.campaign.profile.relicary.stock['pin-life'])
 })
+
+it('bloqueia a sintonia antecipada e registra as duas frequências no servidor', async () => {
+  const { handle } = setup()
+  const { state: station } = await tutorial(handle)
+  const badge = station.campaign.profile.relicary.relics.find(({ id }) => id === 'dawn-brooch')
+  const equipped = await (await handle(command('equip', station.revision, { key: badge.key }))).json()
+  const { state: gate } = await play(handle, equipped.revision, 'gate')
+  const { state: watch } = await play(handle, gate.revision, 'watch')
+  const response = await handle(command('start', watch.revision, { encounter: 'hollow', signal: true }))
+  expect(response.status).toBe(200)
+  let state = await response.json()
+  const attempt = state.campaign.profile.pending.id
+  expect(state.campaign.profile.pending.signal).toBe(true)
+  expect((await handle(command('turn', state.revision, { attempt, skill: 'tune-radio', target: 'hero' }))).status).toBe(422)
+  let sent
+  for (let turn = 0; state.campaign.battle && turn < 24; turn++) {
+    const { display, skills } = state.campaign.battle
+    const enabled = (id) => skills.find((entry) => entry.id === id && !entry.blocked && entry.targets.length)
+    const skill = (display.dungeonPulseRound === display.round && enabled('ash-bastion'))
+      || enabled('tune-radio') || enabled('charge') || enabled('strike')
+    sent = command('turn', state.revision, { attempt, skill: skill.id, target: skill.targets[0] })
+    const next = await handle(sent)
+    expect(next.status).toBe(200)
+    state = await next.json()
+  }
+  expect(state.receipt.outcome.phase).toBe('victory')
+  expect(state.campaign.profile.campaign.zones.hollow.signalRestored).toBe(true)
+  expect(state.campaign.profile.loot.history[0].awards).toContainEqual({
+    kind: 'stock', item: 'pin-resist', amount: 1, source: 'mission:tunnel-signal',
+  })
+  const replay = await (await handle(sent)).json()
+  expect(replay.replayed).toBe(true)
+  expect(replay.campaign.profile.relicary.stock['pin-resist']).toBe(state.campaign.profile.relicary.stock['pin-resist'])
+})

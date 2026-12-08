@@ -1,6 +1,6 @@
 import { balance } from '../content/balance'
 import { bosses } from '../content/bosses'
-import { challengeBonus, coreExchange, dailyEnergy, quarantineEvacuation, sweepCost, zones, type ZoneId } from '../content/campaign'
+import { challengeBonus, coreExchange, dailyEnergy, quarantineEvacuation, sweepCost, tunnelSignal, zones, type ZoneId } from '../content/campaign'
 import { equipmentTier, tierChallengeZone } from '../content/equipment-tiers'
 import { isDungeonDifficulty, type DungeonDifficulty } from '../content/dungeon-modes'
 import { dungeonModeKey, dungeonRoute, type DungeonProgressKey } from '../content/dungeons'
@@ -13,7 +13,7 @@ import type { dungeonRewardQuote } from './dungeons'
 import { appendLoot, battleLootTables, gearOdds, gearStreak, isLootAward, lootRandom, rollEnemyEquipment, rollEquipment, rollStock, stockAwards, stockFromAwards,
   dungeonGearOdds, rollDungeonEquipment, type GearAward, type LootAward } from './loot'
 
-interface RecordOfZone { clears: number; stars: number; rescued?: true }
+interface RecordOfZone { clears: number; stars: number; rescued?: true; signalRestored?: true }
 export interface Spoil {
   seat: number
   rewards: Partial<Record<StockId, number>>
@@ -36,6 +36,7 @@ export interface BattleScore {
   corrosion: number
   reinforced?: boolean
   rescued?: boolean
+  signalRestored?: boolean
 }
 
 export function newCampaign(): Campaign {
@@ -57,6 +58,7 @@ export function isCampaign(value: unknown): value is Campaign {
   if (!record(value) || !record(value.zones) || !isDay(value.chargeDay) || !count(value.usedEnergy, dailyEnergy)) return false
   const progress = (entry: unknown) => record(entry) && count(entry.clears) && count(entry.stars, 3)
     && (entry.rescued === undefined || entry.rescued === true)
+    && (entry.signalRestored === undefined || entry.signalRestored === true)
   const valid = Object.entries(value.zones).every(([id, zone]) => isZone(id) && progress(zone))
     && (value.dungeons === undefined || (record(value.dungeons) && Object.entries(value.dungeons).every(([key, entry]) => {
       const [tier, mode] = key.split(':')
@@ -153,6 +155,12 @@ export function rewardExpedition(profile: Profile, attempt: Attempt, zone: ZoneI
   const resolved = resolveSpoils(attempt, zone, first, heroLevel, misses)
   const spoils = resolved.map(({ spoil }) => spoil)
   const own = resolved[0]!
+  const signalRestored = attempt.signal && score?.signalRestored && !previous?.signalRestored
+  if (signalRestored) {
+    const item = tunnelSignal.reward
+    own.spoil.rewards[item] = (own.spoil.rewards[item] ?? 0) + 1
+    own.awards.push(...stockAwards({ [item]: 1 }, 'mission:tunnel-signal'))
+  }
   const rescued = attempt.evacuation && score?.rescued && !previous?.rescued
   if (rescued) {
     const item = quarantineEvacuation.reward
@@ -191,7 +199,8 @@ export function rewardExpedition(profile: Profile, attempt: Attempt, zone: ZoneI
     campaign: {
       ...profile.campaign,
       zones: { ...profile.campaign.zones, [zone]: { clears: (previous?.clears ?? 0) + 1, stars: Math.max(stars, previous?.stars ?? 0),
-        ...(rescued || previous?.rescued ? { rescued: true as const } : {}) } },
+        ...(rescued || previous?.rescued ? { rescued: true as const } : {}),
+        ...(signalRestored || previous?.signalRestored ? { signalRestored: true as const } : {}) } },
       last: { attempt: attempt.id, zone, stars, first, spoils },
     },
   }, {

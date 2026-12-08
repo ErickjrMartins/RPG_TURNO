@@ -106,6 +106,12 @@ Após o Bloqueio da Linha 7, o chamado do Posto oferece uma operação opcional.
 
 A vitória com resgate rende um Prego de Vida adicional uma vez por campanha e abre o relato de Nara na Central, que aponta para o Túnel do Silêncio. Perder a evacuação permite concluir a purificação e tentar o resgate novamente depois. As expedições normais e as masmorras do Posto usam suas regras atuais.
 
+### Frequência Perdida no Túnel do Silêncio
+
+O Posto da Quarentena libera a busca pelo sinal no Túnel do Silêncio. O chamado de Nara na Central leva à operação quando ela foi resgatada. O jogador elimina os focos e usa **Sintonizar rádio** em duas rodadas. Cada ajuste consome a ação da rodada e oferece cobertura de até 16 pontos de escudo. O Pulso Ritual anunciado bloqueia o rádio naquela rodada. O jogador pode interromper o pulso com um Abismo e retomar a sintonia nas rodadas seguintes.
+
+Vencer depois de recuperar as duas frequências concede um Prego de Resistência uma vez por campanha. A Central recebe o sinal e indica a Subestação do Véu. É possível concluir a purificação e voltar depois para recuperar o sinal. O contrato semanal em Romper Selo e o Túnel normal permanecem disponíveis.
+
 ## Sistemas
 
 ### Cidade e economia

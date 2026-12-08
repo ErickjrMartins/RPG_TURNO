@@ -1,4 +1,4 @@
-import { quarantineEvacuation } from '../content/campaign'
+import { quarantineEvacuation, tunnelSignal } from '../content/campaign'
 import { encounters, skillsByClass, type EncounterId } from '../content/adventure'
 import { balance } from '../content/balance'
 import { isBoundCurse } from '../content/bindings'
@@ -86,7 +86,7 @@ function attemptOptions(args: ProgressionCommand['args']) {
   const tier = args.tier === undefined ? undefined : integer(args.tier, 1, balance.equipment.tiers.length)
   const teamSize = args.teamSize === undefined ? undefined : integer(args.teamSize, 2, 4)
   if ((teamSize !== undefined && encounter !== 'nest') || (challenge && !isZone(encounter))) return missing('Opção de encontro inválida.')
-  return { encounter: encounter as EncounterId, options: { challenge, evacuation: flag(args.evacuation), difficulty, tier, teamSize } }
+  return { encounter: encounter as EncounterId, options: { challenge, evacuation: flag(args.evacuation), signal: flag(args.signal), difficulty, tier, teamSize } }
 }
 
 export function applyProgression(current: CampaignState | null, command: ProgressionCommand, now: number, random: () => number, coopReward?: CoopReward) {
@@ -154,6 +154,7 @@ export function applyProgression(current: CampaignState | null, command: Progres
           outcome.finalBattle = battleDisplay(battle)
           const result = settleAttempt(profile, battle.attempt, battle.phase, now, {
             rounds: round, corrosion, reinforced, rescued: battle.evacuation === 'rescued',
+            signalRestored: battle.signalFrequencies === tunnelSignal.frequencies,
             fallen: units.filter(({ id, team, hp }) => id !== quarantineEvacuation.civilianId && team === 'allies' && hp === 0).length,
           })
           outcome.gold = result.gold - profile.gold
@@ -284,7 +285,7 @@ export function viewCampaign(state: CampaignState) {
     ...receipt, context: { heroLevel: context.heroLevel, tier: context.tier, difficulty: context.difficulty, first: context.first },
   })) }
   return { rules, profile: { ...profile, loot, pending: pending && {
-    id: pending.id, encounter: pending.encounter, tier: pending.tier, difficulty: pending.difficulty, challenge: pending.challenge, evacuation: pending.evacuation, teamSize: pending.teamSize,
+    id: pending.id, encounter: pending.encounter, tier: pending.tier, difficulty: pending.difficulty, challenge: pending.challenge, evacuation: pending.evacuation, signal: pending.signal, teamSize: pending.teamSize,
   } }, battle: battle && { round: battle.round, energy: battle.energy, macula: battle.macula, sealed: battle.sealed,
     units: battle.units.map(({ id, team, name, hp, maxHp, slot, art, effects }) => ({ id, team, name, hp, maxHp, slot, art, effects })),
     display: battleDisplay(battle),

@@ -1,4 +1,4 @@
-import { quarantineEvacuation } from '../content/campaign'
+import { quarantineEvacuation, tunnelSignal } from '../content/campaign'
 import { balance } from '../content/balance'
 import { abyssSpecs, effectNames, troops, type EffectKind, type Skill, type Visual } from '../content/adventure'
 import { bossMoves, bosses, type BossId } from '../content/bosses'
@@ -76,6 +76,7 @@ export interface Battle {
   magePulse: number
   mageHealing: number
   sealed: boolean
+  signalFrequencies?: number
   evacuation?: 'holding' | 'rescued' | 'failed'
   dungeonPulseRound?: number
   setEffects?: SetCombatEffects
@@ -101,6 +102,12 @@ interface Transition {
 const {
   damage: damageConfig, resources, effects: effectConfig, oath, abyss: abyssConfig,
 } = balance.combat
+
+const tuneRadio: Skill = {
+  id: tunnelSignal.skill, name: 'Sintonizar rádio', icon: '◉',
+  description: `Estabilize uma frequência e aproveite a cobertura do painel. Até ${tunnelSignal.coverShield} de escudo nesta rodada. O Pulso Ritual bloqueia o rádio.`,
+  cost: 0, cooldown: 0, target: 'self',
+}
 
 const basicNpcSkill: Skill = {
   id: 'npc-attack', name: 'Ataque', icon: '', description: '', cost: 0, cooldown: 0, target: 'front', damage: 1,
@@ -154,6 +161,7 @@ export function startBattle(profile: Profile): Battle {
   units.push(...startingEnemies(enemyScale).map(spawnEnemy))
   const classId = profile.hero.classId
   const jurasUnlocked = attempt.encounter !== 'ruins'
+  const skills = heroSkillsFor(profile, jurasUnlocked, arcana)
   return {
     attempt,
     enemyScale,
@@ -162,7 +170,7 @@ export function startBattle(profile: Profile): Battle {
     units,
     energy,
     cooldowns: {},
-    skills: heroSkillsFor(profile, jurasUnlocked, arcana),
+    skills: attempt.signal ? [...skills, tuneRadio] : skills,
     seed: attempt.seed,
     queue: [],
     reinforced: false,
@@ -179,6 +187,7 @@ export function startBattle(profile: Profile): Battle {
     magePulse: arcana.pulse,
     mageHealing: 1 + arcana.healing,
     sealed: false,
+    signalFrequencies: attempt.signal ? 0 : undefined,
     evacuation: rescueSlot === undefined ? undefined : 'holding',
     setEffects,
   }
@@ -236,6 +245,12 @@ export function skillUsesMacula(skill: Skill): boolean {
 
 export function skillBlocked(state: Battle, skill: Skill): string | null {
   if (state.phase !== 'player') return 'Aguarde a resolução'
+  if (skill.id === tunnelSignal.skill) {
+    if (state.signalFrequencies === undefined || !state.nucleus) return 'Desfaça os focos primeiro'
+    if (state.signalFrequencies >= tunnelSignal.frequencies) return 'Sinal restabelecido'
+    if (state.dungeonPulseRound === state.round) return 'Rádio bloqueado pelo pulso'
+    return null
+  }
   if (skill.abyss && state.abyss) return 'Abismo já ativo'
   const cooldown = state.cooldowns[skill.id] ?? 0
   if (cooldown > 0) return `${cooldown} ${cooldown === 1 ? 'rodada' : 'rodadas'} de recarga`
@@ -470,7 +485,16 @@ export function playerAction(previous: Battle, skillId: string, targetId: string
   }
   state.phase = 'resolution'
   if (skill.cooldown) state.cooldowns[skill.id] = skill.cooldown + 1
-  if (skill.abyss) {
+  if (skill.id === tunnelSignal.skill) {
+    const count = (state.signalFrequencies ?? 0) + 1
+    state.signalFrequencies = count
+    if (shieldOf(actor) < tunnelSignal.coverShield) {
+      actor.effects = [...actor.effects.filter(({ kind }) => kind !== 'shield'),
+        { kind: 'shield', strength: tunnelSignal.coverShield, rounds: 1 }]
+    }
+    events.push({ kind: 'effect', actor: actor.id, text: count === tunnelSignal.frequencies
+      ? 'A transmissão chegou à Central.' : `Frequência estabilizada. ${count}/${tunnelSignal.frequencies}.` })
+  } else if (skill.abyss) {
     openAbyss(state, actor, target, targets, skill, events)
   } else {
     if (skillUsesMacula(skill)) state.macula -= skill.cost
@@ -589,7 +613,7 @@ export function advanceBattle(previous: Battle): Transition {
     events.push({ kind: 'damage', target: 'hero', amount: harm, text: `Corrosão Interna causou ${harm} de dano.` })
   }
   const ritual = state.enemyScale.dungeon?.rules
-    ?? (state.attempt.encounter === 'hollow' && state.attempt.challenge ? balance.dungeons.difficulties.nightmare : undefined)
+    ?? (state.attempt.encounter === 'hollow' && (state.attempt.challenge || state.attempt.signal) ? balance.dungeons.difficulties.nightmare : undefined)
   const ritualBoss = ritual?.pulseEvery && !state.sealed && state.units.find(({ id, hp }) => id === 'nucleus' && hp > 0)
   if (ritualBoss && ritual) {
     if (state.dungeonPulseRound === state.round) {

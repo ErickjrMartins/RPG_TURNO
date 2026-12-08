@@ -1,5 +1,11 @@
 # Registro de desenvolvimento
 
+## Frequência Perdida no Túnel do Silêncio · 0.39.0
+
+- A operação opcional liga a pista de Nara ao Túnel do Silêncio. Depois de enfrentar os focos, o jogador recupera duas frequências enquanto enfrenta o núcleo. O Pulso Ritual bloqueia a sintonia por uma rodada e pode ser interrompido pelo Abismo. A cobertura do painel reduz a exposição durante a sintonia. [Combate](../src/domain/battle.ts)
+- O servidor valida a sintonia e concede o Prego de Resistência uma vez por campanha após a vitória. A Central recebe a transmissão e aponta a Subestação do Véu. A operação convive com a expedição normal e o contrato semanal. [Registro da campanha](../src/domain/campaign.ts) · [Servidor](../src/server/progression-engine.ts)
+- Passaram TypeScript, lint, build de Sites e 234 testes. O Chromium verificou o caminho de Nara até a Subestação em 390 e 1366 px. A API rejeitou a sintonia antecipada e preservou o prêmio ao repetir a solicitação final. Na simulação com o Broche, Vanguarda e Canalizador completaram 20 de 20 tentativas e o Atirador completou 17 de 20 após o ajuste de cobertura (antes, 9 de 20).
+
 ## Resgate no Posto e medição da primeira operação · 0.38.0
 
 - O chamado após a Linha 7 abre a evacuação opcional no Posto da Quarentena. O Foco de Mácula mira a socorrista Nara até o fim da terceira rodada. Escudos, cura e a eliminação do foco oferecem respostas. Resgatar Nara e vencer o combate concede um Prego de Vida uma vez por campanha. A Central recebe o relato de Nara e aponta o próximo destino. [Combate](../src/domain/battle.ts) · [Recompensa](../src/domain/campaign.ts)
