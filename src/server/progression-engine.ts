@@ -1,3 +1,4 @@
+import { quarantineEvacuation } from '../content/campaign'
 import { encounters, skillsByClass, type EncounterId } from '../content/adventure'
 import { balance } from '../content/balance'
 import { isBoundCurse } from '../content/bindings'
@@ -19,7 +20,7 @@ import { isMageNode, resetMageTree, toggleMageSlot, trainMageNode } from '../dom
 import { materialActions, workMaterial } from '../domain/materials'
 import { saleDetails, sellRelic } from '../domain/merchant'
 import { battleCreditTerms, decodeProfile, equip, expandRelicary, hire, isProfile, isTroop, moveRecruit, newProfile, settleAttempt, startAttempt, trainRecruit, type Profile } from '../domain/profile'
-import { attuneRelic, chooseLineage, chooseMastery, dismantleRelic, dismantleRelics, findRelic, gradeRelic, isGearSlot, isGlyph, isLineage, isPath, isPin, isRelicId, lockRelic, markRelicSet, organizeRelics, removePin, setPin, toggleGlyph, trainMastery, type Relicary } from '../domain/relicary'
+import { attuneRelic, chooseLineage, chooseMastery, dismantleRelic, dismantleRelics, equipped, findRelic, gradeRelic, isGearSlot, isGlyph, isLineage, isPath, isPin, isRelicId, lockRelic, markRelicSet, organizeRelics, removePin, setPin, toggleGlyph, trainMastery, type Relicary } from '../domain/relicary'
 import { smithingAction, smithRelic } from '../domain/smithing'
 import { strengthenRelic } from '../domain/strengthening'
 import { isAppearance, wearAppearance } from '../domain/wardrobe'
@@ -39,7 +40,7 @@ interface CampaignState {
 }
 
 type Outcome = {
-  kind: string; success?: boolean; rank?: number; phase?: Battle['phase']; gold?: number; xp?: number; events?: BattleEvent[]
+  kind: string; encounter?: EncounterId; starterEquipped?: true; success?: boolean; rank?: number; phase?: Battle['phase']; gold?: number; xp?: number; events?: BattleEvent[]
   finalBattle?: BattleDisplay; dailyLoss?: number; capacityLoss?: number; awards?: LootAward[]; message?: string
   activity?: { creditDelta: number; acquired: RelicId[]; focus?: RelicId }
 }
@@ -85,7 +86,7 @@ function attemptOptions(args: ProgressionCommand['args']) {
   const tier = args.tier === undefined ? undefined : integer(args.tier, 1, balance.equipment.tiers.length)
   const teamSize = args.teamSize === undefined ? undefined : integer(args.teamSize, 2, 4)
   if ((teamSize !== undefined && encounter !== 'nest') || (challenge && !isZone(encounter))) return missing('Opção de encontro inválida.')
-  return { encounter: encounter as EncounterId, options: { challenge, difficulty, tier, teamSize } }
+  return { encounter: encounter as EncounterId, options: { challenge, evacuation: flag(args.evacuation), difficulty, tier, teamSize } }
 }
 
 export function applyProgression(current: CampaignState | null, command: ProgressionCommand, now: number, random: () => number, coopReward?: CoopReward) {
@@ -110,6 +111,7 @@ export function applyProgression(current: CampaignState | null, command: Progres
       profile = startAttempt(profile, encounter, random(), options)
       battle = startBattle(profile)
       outcome.phase = battle.phase
+      outcome.encounter = encounter
     } else if (kind === 'coop-reward') {
       if (!coopReward || coopReward.run !== args.run) throw new ProgressionError(403, 'Esta vitória não está disponível para esta conta.')
       const granted = grantCoopReward(profile, coopReward, now, random())
@@ -124,6 +126,7 @@ export function applyProgression(current: CampaignState | null, command: Progres
       if (!battle || battle.attempt.id !== integer(args.attempt, 1, Number.MAX_SAFE_INTEGER)) {
         throw new ProgressionError(409, 'A tentativa solicitada já foi encerrada ou mudou.')
       }
+      outcome.encounter = battle.attempt.encounter
       if (kind === 'abandon') {
         profile = settleAttempt(profile, battle.attempt, 'defeat', now)
         battle = null
@@ -150,7 +153,8 @@ export function applyProgression(current: CampaignState | null, command: Progres
           }
           outcome.finalBattle = battleDisplay(battle)
           const result = settleAttempt(profile, battle.attempt, battle.phase, now, {
-            rounds: round, corrosion, reinforced, fallen: units.filter(({ team, hp }) => team === 'allies' && hp === 0).length,
+            rounds: round, corrosion, reinforced, rescued: battle.evacuation === 'rescued',
+            fallen: units.filter(({ id, team, hp }) => id !== quarantineEvacuation.civilianId && team === 'allies' && hp === 0).length,
           })
           outcome.gold = result.gold - profile.gold
           outcome.xp = result.hero.xp - profile.hero.xp
@@ -203,7 +207,10 @@ function atBase(profile: Profile, kind: ProgressionCommand['kind'], args: Progre
     case 'equip': {
       const { slot } = args
       if (slot !== undefined && !isGearSlot(slot) && !isTroop(slot)) return missing('Slot inválido.')
-      return equip(profile, key(), slot)
+      const item = findRelic(profile.relicary, key())
+      const next = equip(profile, item.key, slot)
+      if (item.id === 'dawn-brooch' && !equipped(profile.relicary, item.key) && equipped(next.relicary, item.key)) outcome.starterEquipped = true
+      return next
     }
     case 'sell': {
       const item = findRelic(profile.relicary, key())
@@ -277,7 +284,7 @@ export function viewCampaign(state: CampaignState) {
     ...receipt, context: { heroLevel: context.heroLevel, tier: context.tier, difficulty: context.difficulty, first: context.first },
   })) }
   return { rules, profile: { ...profile, loot, pending: pending && {
-    id: pending.id, encounter: pending.encounter, tier: pending.tier, difficulty: pending.difficulty, challenge: pending.challenge, teamSize: pending.teamSize,
+    id: pending.id, encounter: pending.encounter, tier: pending.tier, difficulty: pending.difficulty, challenge: pending.challenge, evacuation: pending.evacuation, teamSize: pending.teamSize,
   } }, battle: battle && { round: battle.round, energy: battle.energy, macula: battle.macula, sealed: battle.sealed,
     units: battle.units.map(({ id, team, name, hp, maxHp, slot, art, effects }) => ({ id, team, name, hp, maxHp, slot, art, effects })),
     display: battleDisplay(battle),

@@ -1,5 +1,12 @@
 # Registro de desenvolvimento
 
+## Resgate no Posto e medição da primeira operação · 0.38.0
+
+- O chamado após a Linha 7 abre a evacuação opcional no Posto da Quarentena. O Foco de Mácula mira a socorrista Nara até o fim da terceira rodada. Escudos, cura e a eliminação do foco oferecem respostas. Resgatar Nara e vencer o combate concede um Prego de Vida uma vez por campanha. A Central recebe o relato de Nara e aponta o próximo destino. [Combate](../src/domain/battle.ts) · [Recompensa](../src/domain/campaign.ts)
+- O relatório privado em Minha campanha mostra o tempo ativo estimado até a primeira ação, a vitória na Estação Aurora, equipar o Broche e vencer o Bloqueio. Conta derrotas no Bloqueio até a primeira vitória e dispõe de resumo em texto sem nome do herói. Usa ações já confirmadas pelo servidor e a janela existente de 30 dias. [Relatório](../src/server/campaign-report.ts) · [Interface](../src/ui/account.ts)
+- Passaram lint, TypeScript, build de Sites e 230 testes. A evacuação foi verificada em 390 e 1366 px. A campanha autenticada confirmou o bônus uma única vez. Uma simulação com o Broche equipado concluiu o resgate em 20 de 20 tentativas para cada classe priorizando o foco.
+- A medição com jogadores novos e em Android físico depende de sessões de campo.
+
 ## Primeira operação de Warjutsu · 0.37.0
 
 - A Estação Aurora ensina o ataque que gera recurso e recomenda Muralha, Marca da Caça ou Chuva Astral conforme a classe. As dicas podem ser ocultadas a qualquer momento. A vitória permite equipar o Broche diretamente e a Central leva ao Bloqueio. O Corte do Véu tem aviso antes da rodada. A vitória restabelece a Linha 7 e abre o chamado do Posto da Quarentena.

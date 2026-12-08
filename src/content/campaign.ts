@@ -6,6 +6,12 @@ import type { RelicId, StockId } from './relics'
 export const regions = { fields: 'Distrito Interditado', marsh: 'Galerias Subterrâneas', ridge: 'Coberturas de Alvor' } as const
 export type Region = keyof typeof regions
 
+export const quarantineEvacuation = {
+  civilianId: 'evacuee', name: 'Socorrista Nara', focusId: 'focus-0', rounds: 3, strikeMultiplier: 1.65,
+  stats: { hp: 34, power: 0, defense: 5, speed: 0 },
+  reward: 'pin-life',
+} as const
+
 interface Zone {
   name: string
   intro: string

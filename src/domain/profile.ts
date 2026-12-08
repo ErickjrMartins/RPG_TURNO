@@ -40,6 +40,7 @@ export interface Attempt {
   encounter: EncounterId
   seed: number
   challenge?: true
+  evacuation?: true
   tier?: number
   teamSize?: number
   difficulty?: DungeonDifficulty
@@ -166,6 +167,8 @@ function isRecruit(value: unknown): value is Recruit {
 function isAttempt(value: unknown): value is Attempt {
   return isRecord(value) && isCount(value.id) && value.id > 0 && isEncounter(value.encounter)
     && isCount(value.seed) && value.seed <= 0xffffffff
+    && (value.evacuation === undefined || (value.evacuation === true && value.encounter === 'watch'
+      && value.difficulty === undefined && value.challenge === undefined && value.tier === undefined))
     && (value.challenge === undefined || (value.challenge === true && isZone(value.encounter)))
     && (value.difficulty === undefined
       ? value.tier === undefined || (value.challenge === true && value.encounter === tierChallengeZone
@@ -253,7 +256,7 @@ export function decodeProfile(value: unknown): Profile | null {
   return null
 }
 
-export function startAttempt(profile: Profile, encounter: EncounterId, seed: number, options: { challenge?: boolean; teamSize?: number; tier?: number; difficulty?: DungeonDifficulty } = {}): Profile {
+export function startAttempt(profile: Profile, encounter: EncounterId, seed: number, options: { challenge?: boolean; evacuation?: boolean; teamSize?: number; tier?: number; difficulty?: DungeonDifficulty } = {}): Profile {
   if (profile.pending) {
     if (profile.pending.encounter !== encounter || (options.tier !== undefined && options.tier !== profile.pending.tier)
         || (options.difficulty !== undefined && options.difficulty !== profile.pending.difficulty)) {
@@ -261,6 +264,8 @@ export function startAttempt(profile: Profile, encounter: EncounterId, seed: num
     }
     return profile
   }
+  if (options.evacuation && (encounter !== 'watch' || options.difficulty || options.challenge || options.tier !== undefined
+    || profile.campaign.zones.watch?.rescued)) throw new Error('Esta operação de resgate está indisponível.')
   if (options.difficulty !== undefined) {
     const route = dungeonRoute(options.tier)
     if (!route || route.zone !== encounter || options.challenge || options.teamSize !== undefined || !isDungeonDifficulty(options.difficulty)) {
@@ -279,6 +284,7 @@ export function startAttempt(profile: Profile, encounter: EncounterId, seed: num
   return {
     ...profile,
     pending: { id: profile.nextAttempt, encounter, seed,
+      ...(options.evacuation ? { evacuation: true as const } : {}),
       ...(options.challenge && isZone(encounter) ? { challenge: true as const } : {}),
       ...(options.tier !== undefined ? { tier: options.tier } : {}),
       ...(options.difficulty ? { difficulty: options.difficulty } : {}),

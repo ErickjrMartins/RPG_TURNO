@@ -881,3 +881,4 @@ img { max-width: 100%; }
 .battle-warning { display: grid; gap: 4px; border-inline-start: 3px solid #ffb660; background: #3b2528; color: #ffe3c8; padding: 8px 12px; margin: 8px 0; }
 .operation-guide .goal-actions { flex: 0 1 auto; }
 .goal-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.playtest-summary { display: block; width: 100%; max-width: 100%; resize: vertical; margin-top: 8px; padding: 8px; }

@@ -109,7 +109,7 @@ export function campView(saved: Profile, error: string, selected: BuildingId, no
     </header>
     <p class="form-error" role="status">${safe(error)}</p>
     ${profile.gold >= goldLimit(profile.city) ? '<p class="battle-warning">Tesouraria cheia. Gaste Créditos ou aumente a capacidade antes da próxima operação.</p>' : ''}
-    ${!profile.campaign.zones.watch?.clears ? firstOperation(profile) : ''}
+    ${firstOperation(profile)}
     <div class="city-layout">
       <div class="panel city-map" aria-label="Instalações da Central de Contenção">
         <div class="city-hero-marker" aria-hidden="true">${styledHero(profile)}</div>

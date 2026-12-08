@@ -1,3 +1,4 @@
+import { quarantineEvacuation } from '../content/campaign'
 import { balance } from '../content/balance'
 import { abyssSpecs, effectNames, troops, type EffectKind, type Skill, type Visual } from '../content/adventure'
 import { bossMoves, bosses, type BossId } from '../content/bosses'
@@ -75,6 +76,7 @@ export interface Battle {
   magePulse: number
   mageHealing: number
   sealed: boolean
+  evacuation?: 'holding' | 'rescued' | 'failed'
   dungeonPulseRound?: number
   setEffects?: SetCombatEffects
 }
@@ -144,6 +146,11 @@ export function startBattle(profile: Profile): Battle {
     }
     addBinding(units, profile)
   }
+  const rescueSlot = attempt.evacuation ? [3, 4, 5, 0, 2].find((slot) => units.every((entry) => entry.slot !== slot)) : undefined
+  if (rescueSlot !== undefined) {
+    const { civilianId, name, stats } = quarantineEvacuation
+    units.push(unit(civilianId, name, 'sentry', 'allies', rescueSlot, stats))
+  }
   units.push(...startingEnemies(enemyScale).map(spawnEnemy))
   const classId = profile.hero.classId
   const jurasUnlocked = attempt.encounter !== 'ruins'
@@ -172,6 +179,7 @@ export function startBattle(profile: Profile): Battle {
     magePulse: arcana.pulse,
     mageHealing: 1 + arcana.healing,
     sealed: false,
+    evacuation: rescueSlot === undefined ? undefined : 'holding',
     setEffects,
   }
 }
@@ -341,10 +349,23 @@ export function bossMoveThisRound(state: Pick<Battle, 'round' | 'reinforced' | '
   return move && state.round % move.every === 0 ? move : undefined
 }
 
+function finishEvacuation(state: Battle, events: BattleEvent[]): void {
+  if (state.evacuation !== 'holding') return
+  state.evacuation = 'rescued'
+  state.units = state.units.filter(({ id }) => id !== quarantineEvacuation.civilianId)
+  events.push({ kind: 'effect', text: 'Nara entrou no carro de evacuação. O resgate está seguro.' })
+}
+
 function checkOutcome(state: Battle, events: BattleEvent[]): void {
+  if (state.evacuation === 'holding' && state.units.find(({ id }) => id === quarantineEvacuation.civilianId)?.hp === 0) {
+    state.evacuation = 'failed'
+    events.push({ kind: 'effect', text: 'O resgate falhou. Ainda é possível purificar o Posto.' })
+  }
   if (state.units.find((entry) => entry.id === 'hero')?.hp === 0) state.phase = 'defeat'
-  else if (state.units.every((entry) => entry.team === 'allies' || entry.hp === 0) && (state.nucleus || !isZone(state.attempt.encounter))) state.phase = 'victory'
-  else {
+  else if (state.units.every((entry) => entry.team === 'allies' || entry.hp === 0) && (state.nucleus || !isZone(state.attempt.encounter))) {
+    state.phase = 'victory'
+    finishEvacuation(state, events)
+  } else {
     if (isZone(state.attempt.encounter) && !state.nucleus
       && state.units.every((entry) => entry.team === 'allies' || entry.hp === 0)) {
       const core = encounterBoss(state.enemyScale)!
@@ -427,7 +448,7 @@ export function initiative(state: Battle): Unit[] {
       && (unit.slot >= 3) === state.abyss.rear ? abyssConfig.circleInitiativePenalty : 0
     return unit.speed * (1 + speedBonus) - penalty
   }
-  return state.units.filter((entry) => entry.id !== 'hero' && entry.hp > 0)
+  return state.units.filter((entry) => entry.id !== 'hero' && entry.id !== quarantineEvacuation.civilianId && entry.hp > 0)
     .sort((first, second) => effective(second) - effective(first) || first.id.localeCompare(second.id, 'en'))
 }
 
@@ -467,6 +488,10 @@ export function playerAction(previous: Battle, skillId: string, targetId: string
 
 function targetsForNpc(state: Battle, actor: Unit): Unit[] {
   const opponents = state.units.filter((entry) => entry.team !== actor.team && entry.hp > 0)
+  if (state.evacuation === 'holding' && actor.id === quarantineEvacuation.focusId) {
+    const civilian = opponents.find(({ id }) => id === quarantineEvacuation.civilianId)
+    if (civilian) return [civilian]
+  }
   const front = opponents.filter((entry) => entry.slot < 3)
   if (actor.art === 'frostcat') {
     const rear = opponents.filter((entry) => entry.slot >= 3)
@@ -503,7 +528,9 @@ export function advanceBattle(previous: Battle): Transition {
     if (actor && actor.hp > 0) {
       const targets = targetsForNpc(state, actor)
       const wounded = state.units.find((entry) => entry.team === actor.team && entry.id !== actor.id && entry.hp > 0 && entry.hp < entry.maxHp * 0.33)
-      if (isBoundCurse(actor.art)) {
+      if (targets[0]?.id === quarantineEvacuation.civilianId && actor.id === quarantineEvacuation.focusId && state.evacuation === 'holding') {
+        applySkill(state, actor, targets, { ...basicNpcSkill, name: 'Investida contra a socorrista', visual: 'hex', damage: quarantineEvacuation.strikeMultiplier }, events)
+      } else if (isBoundCurse(actor.art)) {
         applyBindingTurn(state, actor, actor.art, targets, events)
       } else if (actor.boss) {
         const move = bossMoveThisRound(state, actor)
@@ -578,6 +605,7 @@ export function advanceBattle(previous: Battle): Transition {
   }
   checkOutcome(state, events)
   if (state.phase === 'resolution') {
+    if (state.round >= quarantineEvacuation.rounds) finishEvacuation(state, events)
     const allyHeal = state.setEffects?.allyHeal
     if (allyHeal) {
       const wounded = state.units.filter((unit) => unit.team === 'allies' && unit.id !== 'hero' && unit.hp > 0 && unit.hp < unit.maxHp)
