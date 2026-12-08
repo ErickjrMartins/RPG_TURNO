@@ -4,12 +4,13 @@ import { coutureCost, loginRewards, packs, rechargeGoals, seasonCost, spinCost, 
 import { materialSpec, type StockId } from '../content/relics'
 import { appearance, appearanceIds, styleSets, styleSlots, styleSlotsIds, type StyleSlot } from '../content/wardrobe'
 import { heroArt } from '../content/classes'
-import { currentEvents, rechargeRemaining } from '../domain/events'
+import { currentEvents, rechargeRemaining, relayContractPending, relayContractThreads } from '../domain/events'
 import type { Profile } from '../domain/profile'
 import { styleBonuses, type Wardrobe } from '../domain/wardrobe'
 import { safe } from './html'
 import { levelFor } from '../domain/experience'
 import { loginLootTable } from '../domain/loot'
+import { zoneUnlocked } from '../domain/campaign'
 import { tableOdds } from './loot'
 
 export function styledHero(profile: Profile): string {
@@ -83,6 +84,12 @@ export function eventsView(profile: Profile, error: string, receiptChecked: bool
     <div class="base-head"><div><div class="eyebrow"><span></span> CICLO DE SETE DIAS</div><h1>Eventos</h1></div>
       <span class="resource-chip">${events.cash} Cash simulado · ${profile.relicary.stock['profaned-thread'] ?? 0} Fios Profanos</span></div>
     <p class="form-error" role="status">${safe(error)}</p>
+    <section class="panel detail-panel">
+      <h2>Contrato semanal · Rádio silenciado</h2>
+      <p>Vença o Túnel do Silêncio em Romper Selo. O núcleo anuncia pulsos que você pode interromper com um Abismo.</p>
+      <p>Prêmio de conclusão · ${relayContractThreads} Fios Profanos extras para Indumentárias. Renova às segundas-feiras (UTC).</p>
+      ${!relayContractPending(events, Date.now()) ? '<p>Contrato concluído neste ciclo.</p>' : `<button class="button primary" data-action="relay-contract" ${zoneUnlocked(profile, 'hollow') ? '' : 'disabled'}>${zoneUnlocked(profile, 'hollow') ? 'Aceitar operação' : 'Conclua o Posto da Quarentena primeiro'}</button>`}
+    </section>
     <section class="panel detail-panel">
       <h2>Calendário de Login</h2>
       <p>Cada resgate rende até ${balance.economy.loginCredits} Créditos conforme o espaço na Tesouraria e ${balance.experience.rewards.dailyEvent} XP até o nível máximo.</p>

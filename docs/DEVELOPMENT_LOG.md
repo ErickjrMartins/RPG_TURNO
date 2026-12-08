@@ -1,5 +1,14 @@
 # Registro de desenvolvimento
 
+## Primeira operação de Warjutsu · 0.37.0
+
+- A Estação Aurora ensina o ataque que gera recurso e recomenda Muralha, Marca da Caça ou Chuva Astral conforme a classe. As dicas podem ser ocultadas a qualquer momento. A vitória permite equipar o Broche diretamente e a Central leva ao Bloqueio. O Corte do Véu tem aviso antes da rodada. A vitória restabelece a Linha 7 e abre o chamado do Posto da Quarentena.
+- A interface destaca Abismos disponíveis no Bloqueio, oferece velocidade 2× em expedições e masmorras repetidas e amplia comandos para toque. A Bolsa e as Expedições mostram a peça acompanhada com selos, fonte, dificuldade e vitórias restantes. A meta persiste com o perfil e reaproveita o cálculo de encomendas.
+- O Santuário aceita links com o código da sala, confirma a contagem de selos do Ninho e oferece uma técnica por classe, uma vez por combate. O resgate começa na vitória e continua usando o servidor e os recibos existentes.
+- O contrato Rádio silenciado usa o Túnel do Silêncio em Romper Selo. O núcleo anuncia um pulso interrompível por Abismo. A primeira vitória do ciclo UTC concede Fios Profanos para Indumentárias. O Reino dos Céus ganhou acesso direto ao Santuário.
+- Passaram lint, TypeScript, build de Sites e 225 testes. No Chromium, foram conferidos o tutorial por toque, o Broche após recarregar, a campanha com três classes, a retomada da conta, a caminhada no Reino dos Céus e o convite da sala.
+- A avaliação do tempo real até a primeira melhoria, a diversão das novas rotas e o desempenho em um Android físico ficam para sessões com jogadores.
+
 ## Warjutsu · 0.36.1
 
 - Warjutsu passa a ser o nome do jogo no menu, no cabeçalho, na aba do navegador e no atalho do Balance Studio. A edição portátil gera `warjutsu.html`.

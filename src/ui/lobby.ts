@@ -11,7 +11,7 @@ import { lobbyBossField, lobbyBossPanel, paintLobbyBoss } from './lobby-boss'
 import { safe } from './html'
 import { mapAvatar, paintMapVisitor, poseMapHero, positionMapActor } from './map-avatar'
 
-export function lobbyView(hero: Profile['hero']): string {
+export function lobbyView(hero: Profile['hero'], invite?: string): string {
   const background = new URL(assetUrl('santuario-de-selamento.webp'), document.baseURI).href
   return `<section class="view-width base-screen lobby-screen" aria-labelledby="lobby-title">
     <button class="back" data-action="camp">← &nbsp; ${baseName}</button>
@@ -44,14 +44,16 @@ export function lobbyView(hero: Profile['hero']): string {
             <button class="button primary" data-action="lobby-create">Criar sala</button>
             <form id="lobby-join">
               <label for="lobby-room-code">Código da sala</label>
-              <input id="lobby-room-code" name="room" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false" required>
+              <input id="lobby-room-code" name="room" value="${safe(invite ?? '')}" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false" required>
               <button class="small-button" type="submit">Entrar</button>
             </form>
           </div>
           <div data-lobby-active hidden>
             <label for="lobby-share">Código para compartilhar</label>
             <div class="lobby-share"><input id="lobby-share" readonly>
-              <button class="small-button" data-action="lobby-copy">Copiar</button></div>
+              <button class="small-button" data-action="lobby-copy">Copiar</button>
+              <button class="small-button" data-action="lobby-invite-copy">Copiar convite</button></div>
+            <input data-lobby-invite-url aria-label="Link do convite para copiar" readonly hidden>
             <p data-lobby-copy-notice role="status"></p>
             <p data-lobby-count></p>
             <div class="lobby-room-actions">
@@ -270,6 +272,25 @@ export async function copyLobbyCode(view: HTMLElement, room: string): Promise<vo
   }
 }
 
+export async function copyLobbyInvite(view: HTMLElement, room: string): Promise<void> {
+  const notice = view.querySelector<HTMLElement>('[data-lobby-copy-notice]')
+  const input = view.querySelector<HTMLInputElement>('[data-lobby-invite-url]')
+  if (!room || !notice || !input) return
+  const invite = new URL('./', document.baseURI)
+  invite.searchParams.set('sala', room)
+  try {
+    await navigator.clipboard.writeText(invite.href)
+    notice.textContent = 'Convite copiado.'
+  } catch {
+    if (!input.isConnected) return
+    input.value = invite.href
+    input.hidden = false
+    input.focus()
+    input.select()
+    notice.textContent = 'Convite selecionado para copiar.'
+  }
+}
+
 export function paintLobbyRoom(view: HTMLElement, state: LobbyState): void {
   const board = view.querySelector<HTMLElement>('[data-lobby-visitors]')!
   const map = board.parentElement!
@@ -315,6 +336,7 @@ export function paintLobbyRoom(view: HTMLElement, state: LobbyState): void {
   const code = active.querySelector('input')!
   if (code.value !== state.room) {
     code.value = state.room
+    active.querySelector<HTMLInputElement>('[data-lobby-invite-url]')!.hidden = true
     active.querySelector('[data-lobby-copy-notice]')!.textContent = ''
   }
   const count = active.querySelector('[data-lobby-count]')!

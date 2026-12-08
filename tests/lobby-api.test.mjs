@@ -345,3 +345,24 @@ it('registra derrota compartilhada quando a última defesa não impede o abatime
     run: { id: 'luta', startsAt: 1000, endsAt: 181_000, participants: roster.map(({ id }) => id), sealed: [], boss: defeated } }, 16_000)
   expect(activity.phase).toBe('defeated')
 })
+
+
+it('aplica técnicas de classe no servidor uma vez por combate', async () => {
+  const { send, advance } = fixture()
+  const { room } = await (await send('create', 1)).json()
+  await send('join', 2, { room, hero: { ...hero, name: 'Ivo', classId: 'archer' } })
+  const choice = await (await send('select', 1, { room, selection: { mission: 'warden', difficulty: 'normal' } })).json()
+  const { version } = choice.activity
+  for (const player of [1, 2]) await send('ready', player, { room, ready: true, version })
+  const launched = await (await send('launch', 1, { room, version })).json()
+  const run = launched.activity.run.id
+  advance(2500)
+  const first = await send('fight', 1, { room, run, round: 1, move: 'technique' })
+  expect(first.status).toBe(200)
+  const second = await send('fight', 2, { room, run, round: 1, move: 'technique' })
+  const boss = (await second.json()).activity.run.boss
+  expect(boss.last).toMatchObject({ damage: 64, incoming: 23 })
+  expect(boss.party.every(({ techniqueUsed }) => techniqueUsed)).toBe(true)
+  expect((await send('fight', 1, { room, run, round: 2, move: 'technique' })).status).toBe(409)
+  expect((await send('fight', 2, { room, run, round: 2, move: 'attack' })).status).toBe(200)
+})

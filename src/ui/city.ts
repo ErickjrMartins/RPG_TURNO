@@ -8,6 +8,7 @@ import { attributesFor, levelFor, recruitAttributes, trainingCost, type Profile 
 import { styledHero } from './events'
 import { enemyPreview } from './enemy-preview'
 import { safe } from './html'
+import { firstOperation, starterBrooch } from './tutorial'
 
 const slotLabels = ['Frente · esquerda', 'Frente · centro', 'Frente · direita', 'Retaguarda · esquerda', 'Retaguarda · centro', 'Retaguarda · direita']
 
@@ -107,6 +108,8 @@ export function campView(saved: Profile, error: string, selected: BuildingId, no
       </div>
     </header>
     <p class="form-error" role="status">${safe(error)}</p>
+    ${profile.gold >= goldLimit(profile.city) ? '<p class="battle-warning">Tesouraria cheia. Gaste Créditos ou aumente a capacidade antes da próxima operação.</p>' : ''}
+    ${!profile.campaign.zones.watch?.clears ? firstOperation(profile) : ''}
     <div class="city-layout">
       <div class="panel city-map" aria-label="Instalações da Central de Contenção">
         <div class="city-hero-marker" aria-hidden="true">${styledHero(profile)}</div>
@@ -137,7 +140,7 @@ export function campView(saved: Profile, error: string, selected: BuildingId, no
         <span class="eyebrow">${gateCleared ? 'ENCONTRO CONCLUÍDO' : 'PRÓXIMO ENCONTRO'}</span>
         <h2>${encounters.gate.name}</h2>
         <p>${gateCleared ? 'O Custódio foi contido. A Central liberou as expedições no distrito.' : 'A maldição fechou a Linha 7. Prepare sua formação antes de atravessar o bloqueio.'}</p>
-        ${gateCleared ? '' : `${enemyPreview({ encounter: 'gate' })}<button class="button primary" data-action="gate">Ir ao Bloqueio <span aria-hidden="true">→</span></button>`}
+        ${gateCleared ? '' : `${enemyPreview({ encounter: 'gate' })}${starterBrooch(profile) ? '<button class="button secondary" data-action="gate">Ir ao Bloqueio</button>' : ''}`}
         <button class="button secondary" data-action="drill">${encounters.drill.name}</button>
         <button class="button secondary" data-action="missions">Expedições</button>
         <button class="button secondary" data-action="events">Eventos</button>

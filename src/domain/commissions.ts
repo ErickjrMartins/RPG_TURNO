@@ -39,3 +39,10 @@ export function fulfillCommission(profile: Profile, tier: number, difficulty: Du
   const relicary = addStock(profile.relicary, { [offer.materialId]: -offer.cost })
   return finishForgeOrder({ ...profile, relicary }, id, 1, offer.rarity, 'commission')
 }
+
+export function pinCommission(profile: Profile, tier: number, difficulty: DungeonDifficulty, item: RelicId): Profile {
+  if (profile.pending || !commissionOffers(profile, tier, difficulty).some(({ id }) => id === item)) {
+    throw new Error('Encomenda indisponível.')
+  }
+  return { ...profile, gearGoal: { tier, difficulty, item } }
+}

@@ -67,7 +67,11 @@ export function dungeonsView(profile: Profile, difficulty: DungeonDifficulty, me
             <span>${amount.format(offer.cost)} selos${offer.wins ? ` · ${amount.format(offer.wins)} ${offer.wins === 1 ? 'vitória restante' : 'vitórias restantes'} neste modo` : ''}</span>
             <span>Saque principal · ${chance.format(dungeonItemChance(quote, gear, offer.id, offer.rarity))}</span>
             ${offer.restriction ? `<span>${safe(offer.restriction)}</span>` : ''}</div>
-            <button class="small-button" data-action="dungeon-commission" data-value="${tier}:${offer.id}" ${offer.restriction ? 'disabled' : ''}>Encomendar</button></div>`).join('')}
+            <div class="goal-actions">
+              <button class="small-button" data-action="pin-commission" data-value="${tier}:${offer.id}"
+                aria-label="Acompanhar ${safe(offer.name)}" aria-pressed="${profile.gearGoal?.item === offer.id && profile.gearGoal.tier === tier && profile.gearGoal.difficulty === difficulty}">Acompanhar</button>
+              <button class="small-button" data-action="dungeon-commission" data-value="${tier}:${offer.id}" ${offer.restriction ? 'disabled' : ''}>Encomendar</button>
+            </div></div>`).join('')}
         </details>` : ''}
         <div class="detail-actions">
           <button class="small-button" data-action="dungeon-enter" data-value="${tier}" ${blocked ? 'disabled' : ''}>${safe(blocked ?? 'Entrar na masmorra')}</button>

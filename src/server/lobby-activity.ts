@@ -60,6 +60,7 @@ export function updateLobbyActivity(activity: LobbyActivity, action: LobbyActivi
     if (body.move === 'unseal' && !boss.shield) throw new LobbyActivityError('A barreira já está rompida.')
     const fighter = boss.party.find(({ id }) => id === actor.id)
     if (!fighter?.hp || fighter.move) throw new LobbyActivityError('Este personagem já agiu ou está fora de combate.')
+    if (body.move === 'technique' && fighter.techniqueUsed) throw new LobbyActivityError('Sua técnica já foi usada neste combate.')
     const next = submitLobbyBossMove(boss, activity.difficulty, actor.id, body.move, now)
     return { activity: { ...activity, run: { ...run, boss: next } },
       message: next.hp === 0 ? `O grupo derrotou ${next.kind === 'nest' ? lobbyNestBoss.name : lobbyBoss.name}.` : undefined }

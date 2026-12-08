@@ -2,6 +2,7 @@ import { balance } from './content/balance'
 import { installBalance } from './content/balance/runtime'
 import { AccountCampaign, AccountError, accountAction, presentAccountBattle, type AccountAction, type AccountOverview } from './persistence/account-campaign'
 import type { CampaignOutcome } from './server/progression-engine'
+import { starterBrooch } from './ui/tutorial'
 import { accountView, rewardNotice } from './ui/account'
 import { isEquipmentRate } from './content/rarities'
 import { equipmentTier, tierChallengeZone } from './content/equipment-tiers'
@@ -9,6 +10,7 @@ import { familyMaterial } from './content/materials'
 import { relicSpec } from './content/relics'
 import { Plaza } from './game/plaza'
 import { Lobby } from './game/lobby'
+import { lobbyCodePattern } from './game/lobby-protocol'
 import { lobbySealDistance, lobbySealPositions, readLobbySelection } from './game/lobby-activity'
 import { isLobbyBossMove, lobbyBossMoves, type LobbyBossMove } from './game/lobby-boss'
 import { isBoundCurse } from './content/bindings'
@@ -17,7 +19,7 @@ import { lobbyGround, lobbySpawns, plazaGround, skyGround, type Position } from 
 import { MapWalk } from './game/map-walk'
 import { paintSky, skyPortal, skyPortalNear, skySpawn, skyView, type SkyState } from './ui/sky'
 import { paintPlaza, plazaView } from './ui/plaza'
-import { copyLobbyCode, lobbyView, paintLobby, paintLobbyRoom } from './ui/lobby'
+import { copyLobbyCode, copyLobbyInvite, lobbyView, paintLobby, paintLobbyRoom } from './ui/lobby'
 import { type MageNodeId } from './content/mage'
 import { isMageNode, resetMageTree, toggleMageSlot, trainMageNode } from './domain/mage'
 import { mageView } from './ui/mage'
@@ -49,8 +51,8 @@ import { attuneRelic, chooseLineage, chooseMastery, dismantleRelic, dismantleRel
 import { isEquipmentSet } from './content/equipment-sets'
 import { isDungeonDifficulty, type DungeonDifficulty } from './content/dungeon-modes'
 import { dungeonRoute } from './content/dungeons'
-import { exchangeDungeonSeal } from './domain/dungeons'
-import { fulfillCommission } from './domain/commissions'
+import { dungeonRewardQuote, exchangeDungeonSeal } from './domain/dungeons'
+import { fulfillCommission, pinCommission } from './domain/commissions'
 import { evolveEquipment, transferEquipment } from './domain/equipment-migration'
 import { strengthenRelic } from './domain/strengthening'
 import { GameAudio, type Cue } from './game/audio'
@@ -92,7 +94,7 @@ root.innerHTML = `
     <main id="view" aria-busy="true"><p class="loading">Carregando Warjutsu…</p></main>
     <p class="visually-hidden" role="status" data-forge-status></p>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.36.1 · BALANCEAMENTO <span data-balance-revision>${balance.revision}</span></span><span data-save-mode>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.37.0 · BALANCEAMENTO <span data-balance-revision>${balance.revision}</span></span><span data-save-mode>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!
@@ -136,6 +138,7 @@ let selected = ''
 let overcharge = false
 let history: string[] = []
 let speed = 1
+let paceChosen = false
 let skip = reducedMotion.matches
 let paused = false
 let attackImpact: (() => void) | undefined
@@ -167,11 +170,20 @@ const relicState = {
 }
 let relicFromSky = false
 let sky: SkyState = { position: skySpawn, step: false, showBindings: false }
+const inviteUrl = new URL(location.href)
+const inviteParam = inviteUrl.searchParams.get('sala') ?? ''
+let roomInvite = import.meta.env.MODE !== 'portable' && lobbyCodePattern.test(inviteParam) ? inviteParam : undefined
+
 let lobbyPosition: Position = lobbySpawns[0]
 let announcedLobbyRun: string | undefined
 let playedLobbyRound = ''
 const lobby = new Lobby(() => ({ ...lobbyPosition, direction: mapWalk.pose.direction }), (state, place) => {
   if (screen !== 'lobby' || !profile || !view.querySelector('.lobby-screen')) return
+  if (state.room && state.room === roomInvite) {
+    roomInvite = undefined
+    inviteUrl.searchParams.delete('sala')
+    window.history.replaceState(null, '', inviteUrl.href)
+  }
   if (place) {
     stopLobbyKeyboard()
     mapWalk.stop()
@@ -383,7 +395,7 @@ function render(focusHeading = false, events: readonly BattleEvent[] = []): void
     paintBattle(events)
     const arriving = arrivalActive()
     const display = battleView({ battle, profile, selected: skill, history, error, speed, skip, paused, saving: busy,
-      overcharge, arriving, heroArriving: arriving && (stageLoading || !!arena?.heroEntering),
+      overcharge, tutorial, skillsUsed, arriving, heroArriving: arriving && (stageLoading || !!arena?.heroEntering),
       opening: events.some((event) => event.kind === 'abyss-start') })
     view.querySelector<HTMLElement>('[data-battle-heading]')!.innerHTML = display.heading
     const frame = view.querySelector<HTMLElement>('[data-battle-arena]')!
@@ -402,7 +414,7 @@ function render(focusHeading = false, events: readonly BattleEvent[] = []): void
     view.innerHTML = skyView(profile, sky, error)
     paintSky(view, sky, profile.hero, mapWalk.pose)
   } else if (screen === 'lobby' && profile) {
-    view.innerHTML = lobbyView(profile.hero)
+    view.innerHTML = lobbyView(profile.hero, roomInvite)
     paintLobby(view, profile.hero, lobbyPosition, mapWalk.pose)
     paintLobbyRoom(view, lobby.state)
   } else if (screen === 'mage' && profile) {
@@ -420,7 +432,7 @@ function render(focusHeading = false, events: readonly BattleEvent[] = []): void
   } else if (screen === 'camp' && profile) {
     view.innerHTML = campView(profile, error, building, Date.now())
   } else {
-    view.innerHTML = titleView(profile, error, import.meta.env.MODE !== 'portable')
+    view.innerHTML = titleView(profile, error, import.meta.env.MODE !== 'portable', roomInvite)
   }
   if (screen !== 'battle') {
     bossHud.clear()
@@ -495,7 +507,7 @@ async function accountSave(action: AccountAction, onSuccess: (result: Awaited<Re
   }
 }
 
-async function openAccount(): Promise<void> {
+async function openAccount(claimRun?: string): Promise<void> {
   if (busy) return
   stopTimer()
   if (!account) {
@@ -517,6 +529,12 @@ async function openAccount(): Promise<void> {
     error = message(cause)
   } finally {
     busy = false
+    render()
+  }
+  if (claimRun && profile && !profile.pending && accountOverview?.rewards.some(({ run }) => run === claimRun)) {
+    await accountOverviewAction(accountAction('coop-reward', { run: claimRun }))
+  } else if (claimRun && profile && !profile.pending && !error) {
+    accountNotice = 'Esta vitória já foi resgatada ou atingiu o limite diário deste chefe.'
     render()
   }
 }
@@ -611,6 +629,9 @@ function stopTimer(): void {
   timer = undefined
 }
 
+let tutorial = true
+const skillsUsed = new Set<string>()
+
 function enterBattle(serverBattle?: Battle): void {
   if (!profile) return
   stopTimer()
@@ -620,7 +641,12 @@ function enterBattle(serverBattle?: Battle): void {
   stageFailed = false
   bossHud.clear()
   battle = serverBattle ?? startBattle(profile)
+  const encounter = battle.attempt.encounter
+  const dungeon = dungeonRewardQuote(profile, battle.attempt)
+  if (!paceChosen) speed = dungeon ? (dungeon.first ? 1 : 2)
+    : isZone(encounter) && profile.campaign.zones[encounter]?.clears ? 2 : 1
   selected = battle.skills[0]!.id
+  skillsUsed.clear()
   overcharge = false
   history = [`${profile.hero.name}: “${classes[profile.hero.classId].entranceLine}”`, 'Rodada 1. Escolha sua habilidade.']
   paused = false
@@ -675,17 +701,25 @@ async function continueGame(): Promise<void> {
     enterBattle()
   } else if (profile?.completed.includes('ruins')) {
     if (profile.city.farm.since === null) {
-      await campaign((current) => current, () => { screen = 'camp' })
+      await campaign((current) => current, () => prepareBase())
       return
     }
-    screen = 'camp'
+    prepareBase()
   } else if (profile) {
     begin('ruins')
     return
   }
   render(true)
+  if (screen === 'lobby' && profile && !roomInvite) lobby.resume(lobbyHeroFor(profile))
 }
 
+function prepareBase(): void {
+  screen = roomInvite ? 'lobby' : 'camp'
+  if (roomInvite) {
+    lobbyPosition = lobbySpawns[0]
+    mapWalk.pose.direction = 1
+  }
+}
 
 const mageCues: Record<string, Cue> = {
   spark: 'arcane-spark', rain: 'arcane-rain', renew: 'arcane-renew', chorus: 'arcane-chorus',
@@ -695,6 +729,7 @@ const mageCues: Record<string, Cue> = {
 
 function record(events: readonly BattleEvent[]): void {
   history = [...history, ...events.map((event) => event.text)].slice(-30)
+  for (const event of events) if (event.kind === 'action' && event.actor === 'hero' && event.spell) skillsUsed.add(event.spell)
   const spell = battle?.classId === 'mage' && events.find((event) => event.actor === 'hero' && event.spell)?.spell
   const cue = spell ? mageCues[spell] : undefined
   const warriorMove = events.find((event) => event.actor === 'hero' && event.kind === 'action' && (event.spell === 'strike' || event.spell === 'charge'))?.spell
@@ -1154,7 +1189,7 @@ root.addEventListener('click', (event) => {
     case 'account-play':
       if (!account || !profile) return
       if (profile.pending && battle) enterBattle(battle)
-      else if (profile.completed.includes('ruins')) screen = 'camp'
+      else if (profile.completed.includes('ruins')) prepareBase()
       else { begin('ruins'); return }
       break
     case 'account-claim': if (value && screen === 'account') void accountOverviewAction(accountAction('coop-reward', { run: value })); return
@@ -1257,6 +1292,12 @@ root.addEventListener('click', (event) => {
     case 'lobby-copy':
       if (screen === 'lobby') void copyLobbyCode(view, lobby.state.room)
       return
+    case 'lobby-invite-copy':
+      if (screen === 'lobby') void copyLobbyInvite(view, lobby.state.room)
+      return
+    case 'lobby-claim':
+      if (screen === 'lobby' && value) void openAccount(value)
+      return
     case 'lobby-emote':
       if (screen === 'lobby') lobby.command({ action: 'emote' })
       return
@@ -1294,6 +1335,9 @@ root.addEventListener('click', (event) => {
       return
     case 'style-earn': if (isAppearance(value)) void campaign((current) => earnAppearance(current, value, Date.now()), undefined, accountAction('earn-style', { style: value })); return
     case 'season': void campaign((current) => openSeason(current, Date.now()), undefined, accountAction('season')); return
+    case 'relay-contract':
+      if (screen === 'events') begin('hollow', { challenge: true })
+      return
     case 'events': receiptChecked = false; screen = 'events'; break
     case 'spin': void campaign((current) => spinAltar(current, Date.now(), seed() / 0x100000000), undefined, accountAction('spin')); return
     case 'login-claim': void campaign((current) => claimLogin(current, Date.now()), undefined, accountAction('login')); return
@@ -1310,7 +1354,7 @@ root.addEventListener('click', (event) => {
     case 'recharge-claim': void campaign((current) => claimRecharge(current, Number(value), Date.now())); return
     case 'challenge': challenge = !challenge; break
     case 'nest-size': partySize = Number(value); break
-    case 'expedition': if (isZone(value)) begin(value, { challenge, teamSize: partySize }); return
+    case 'expedition': if (isZone(value)) begin(value, { challenge: screen === 'missions' && challenge, teamSize: partySize }); return
     case 'tier-expedition': begin(tierChallengeZone, { challenge: true, tier: Number(value) }); return
     case 'dungeon-mode':
       if (isDungeonDifficulty(value)) dungeonMode = value
@@ -1330,6 +1374,28 @@ root.addEventListener('click', (event) => {
         return result.profile
       }, (outcome) => { dungeonMessage = outcome?.message ?? message; commissionTier = undefined }, accountAction('exchange-seals', { tier: Number(value) }))
       return
+    }
+    case 'pin-commission': {
+      const [rawTier, item] = (value ?? '').split(':')
+      if (screen !== 'missions' || !isRelicId(item)) return
+      const tier = Number(rawTier)
+      void campaign((current) => pinCommission(current, tier, dungeonMode, item), () => {
+        commissionTier = tier
+        dungeonMessage = `Acompanhando ${relicSpec(item).name}.`
+      }, accountAction('pin-commission', { tier, difficulty: dungeonMode, item }))
+      return
+    }
+    case 'clear-commission':
+      void campaign((current) => ({ ...current, gearGoal: undefined }), undefined, accountAction('clear-commission'))
+      return
+    case 'show-commission': {
+      const goal = profile?.gearGoal
+      if (!goal) return
+      dungeonMode = goal.difficulty
+      commissionTier = goal.tier
+      dungeonMessage = ''
+      screen = 'missions'
+      break
     }
     case 'dungeon-commission': {
       const [tier, id] = (value ?? '').split(':')
@@ -1356,14 +1422,20 @@ root.addEventListener('click', (event) => {
     case 'harvest': void campaign((current) => harvestFarm(current, Date.now()), undefined, accountAction('harvest')); return
     case 'train': if (isTroop(value)) void campaign((current) => trainRecruit(current, value), undefined, accountAction('train', { troop: value })); return
     case 'hire': if (isTroop(value)) void campaign((current) => hire(current, value), undefined, accountAction('hire', { troop: value })); return
+    case 'tutorial-toggle': tutorial = !tutorial; break
+    case 'equip-starter':
+      if ((screen === 'result' || screen === 'camp') && profile && value && starterBrooch(profile)?.key === value) {
+        void campaign((current) => equip(current, value), () => prepareBase(), accountAction('equip', { key: value }))
+      }
+      return
     case 'equip': if (value) void campaign((current) => equip(current, value), undefined, accountAction('equip', { key: value })); return
-    case 'camp': screen = 'camp'; break
+    case 'camp': if (screen === 'result') prepareBase(); else screen = 'camp'; break
     case 'return-from-defeat': screen = profile?.completed.includes('ruins') ? 'camp' : 'title'; break
     case 'retry': if (battle) begin(battle.attempt.encounter, battle.attempt); return
     case 'skill': if (value) selectSkill(value); return
     case 'target': if (value) act(value); return
     case 'save-result': saveResult(); return
-    case 'speed': speed = speed === 1 ? 2 : 1; schedule(); break
+    case 'speed': paceChosen = true; speed = speed === 1 ? 2 : 1; schedule(); break
     case 'skip':
       skip = !skip
       if (skip) {
@@ -1376,10 +1448,10 @@ root.addEventListener('click', (event) => {
     default: return
   }
   audio.play('select')
-  const sameView = ['class', 'presentation', 'speed', 'skip', 'pause', 'building', 'jura', 'challenge', 'nest-size', 'dungeon-mode', 'style-slot', 'mage-node', 'sky-bonds'].includes(action)
+  const sameView = ['class', 'presentation', 'tutorial-toggle', 'speed', 'skip', 'pause', 'building', 'jura', 'challenge', 'nest-size', 'dungeon-mode', 'style-slot', 'mage-node', 'sky-bonds'].includes(action)
   render(!sameView)
   if (action === 'lobby' && screen === 'lobby' && profile) lobby.resume(lobbyHeroFor(profile))
-  if (action === 'dungeon-commissions') document.getElementById(`dungeon-tier-${commissionTier}`)?.scrollIntoView({ block: 'start' })
+  if (action === 'dungeon-commissions' || action === 'show-commission') document.getElementById(`dungeon-tier-${commissionTier}`)?.scrollIntoView({ block: 'start' })
   if (action === 'tier-missions') {
     const heading = document.getElementById('tier-challenge-title')
     heading?.setAttribute('tabindex', '-1')
@@ -1408,7 +1480,7 @@ document.addEventListener('keydown', (event) => {
     } else if (key === 'e' && !event.repeat && lobby.state.activity.phase === 'active') {
       event.preventDefault()
       channelLobbySeal()
-    } else if (!event.repeat && lobby.state.activity.run?.boss && /^[1-4]$/.test(key)) {
+    } else if (!event.repeat && lobby.state.activity.run?.boss && /^[1-5]$/.test(key)) {
       event.preventDefault()
       const move = (Object.keys(lobbyBossMoves) as LobbyBossMove[]).find((id) => lobbyBossMoves[id].shortcut === key)
       if (move) chooseLobbyBossMove(move)

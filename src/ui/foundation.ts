@@ -2,7 +2,7 @@ import { classIds, classes, className, heroArt, type ClassId, type Presentation 
 import { levelFor, type Profile } from '../domain/profile'
 import { safe, sigil } from './html'
 
-export function titleView(profile: Profile | null, error: string, online: boolean): string {
+export function titleView(profile: Profile | null, error: string, online: boolean, invite?: string): string {
   return `
     <section class="title-view" aria-labelledby="main-title">
       <div class="title-orbit" aria-hidden="true"><span></span></div>
@@ -10,6 +10,7 @@ export function titleView(profile: Profile | null, error: string, online: boolea
         <div class="eyebrow"><span></span> CRÔNICAS DO VÉU</div>
         <h1 id="main-title">Warjutsu</h1>
         <p class="title-copy">À meia-noite, Alvor perdeu a luz e o Véu se abriu. Reúna sua equipe e atravesse a cidade interditada para conter as maldições.</p>
+        ${invite ? `<p class="save-note">Convite para a sala ${safe(invite)}. Entre na campanha para acessar o Santuário.</p>` : ''}
         <div class="title-actions">
           <button class="button primary" data-action="new">Novo jogo <span aria-hidden="true">→</span></button>
           ${profile ? '<button class="button secondary" data-action="continue">Continuar <span aria-hidden="true">→</span></button>' : ''}

@@ -11,12 +11,13 @@ import { isZone } from '../domain/campaign'
 import { commissionOffers } from '../domain/commissions'
 import { materialSpec, relicSpec, type StockId } from '../content/relics'
 import { classes } from '../content/classes'
-import { abyssRounds, areaTargets, availableTargets, initiative, juraCost, shieldOf, skillBlocked, skillUsesMacula, type Battle, type Unit } from '../domain/battle'
+import { abyssRounds, areaTargets, bossMoveThisRound, availableTargets, initiative, juraCost, shieldOf, skillBlocked, skillUsesMacula, type Battle, type Unit } from '../domain/battle'
 import { type Profile } from '../domain/profile'
 import { arenaCamera, arenaHeight, arenaWidth, pointFor } from '../game/layout'
 import { safe, sigil } from './html'
 import { rarityLabel } from './rarity'
 import { lootReceipt } from './loot'
+import { line7Tip, starterBrooch, stationLesson } from './tutorial'
 
 export interface BattleDisplay {
   battle: Battle
@@ -32,6 +33,8 @@ export interface BattleDisplay {
   opening: boolean
   arriving: boolean
   heroArriving: boolean
+  tutorial: boolean
+  skillsUsed: ReadonlySet<string>
 }
 
 function healthBar(unit: Unit, shield: number): string {
@@ -83,6 +86,13 @@ export function battleView(display: BattleDisplay) {
     ? unit.team === 'allies'
     : active.classId === 'mage' ? unit.team === 'enemies' && (unit.slot >= 3) === active.rear : unit.id === active.target)
   const isGate = battle.attempt.encounter === 'gate'
+  const training = battle.attempt.encounter === 'ruins'
+  const warden = isGate && battle.units.find(({ id, hp }) => id === 'warden' && hp > 0)
+  const gateWarning = canAct && warden && bossMoveThisRound(battle, warden)
+  const abyssReady = isGate && canAct && battle.skills.some((skill) => skill.abyss && !skillBlocked(battle, skill))
+  const relayWarning = canAct && battle.dungeonPulseRound === battle.round
+
+  const lesson = training && display.tutorial ? stationLesson(battle, selected.id, display.skillsUsed) : undefined
   const heading = `
       <header class="battle-head">
         <div>
@@ -92,6 +102,7 @@ export function battleView(display: BattleDisplay) {
         <div class="battle-tools">
           <button class="small-button" data-action="speed" aria-label="Velocidade ${speed} vezes">${speed}×</button>
           <button class="small-button" data-action="skip" aria-pressed="${skip}">Pular efeitos</button>
+          ${training ? `<button class="small-button" data-action="tutorial-toggle" aria-pressed="${display.tutorial}">Dicas</button>` : ''}
           ${battle.attempt.encounter === 'drill' ? '<button class="small-button" data-action="leave-drill">Encerrar treino</button>' : ''}
           <button class="small-button" data-action="pause" aria-pressed="${paused}">${paused ? 'Retomar' : 'Pausar'}</button>
         </div>
@@ -99,7 +110,9 @@ export function battleView(display: BattleDisplay) {
       <p class="battle-brief" style="--choice:${ownClass.color}">${paused ? 'Batalha pausada.' : battle.sealed ? 'Barreira do Núcleo ativa. Abra um Abismo Pessoal agora para quebrá-la.'
         : battle.dungeonPulseRound ? 'Pulso Ritual iminente. Abra um Abismo para interromper ou proteja a equipe.'
           : heroArriving ? `<q>${ownClass.entranceLine}</q>` : isGate && battle.reinforced ? 'O Custódio entrou na segunda fase. Atenção ao Corte do Véu.'
-            : dungeon ? 'Derrote a primeira onda e vença o chefe da masmorra.' : location.intro}</p>`
+            : dungeon ? 'Derrote a primeira onda e vença o chefe da masmorra.' : location.intro}</p>
+      ${gateWarning || relayWarning ? `<p class="battle-warning" role="status"><strong>⚠ ${gateWarning ? 'Corte do Véu nesta rodada' : 'Pulso Ritual nesta rodada'}</strong>
+        <span>${gateWarning ? safe(line7Tip(battle.classId)) : 'Abra um Abismo para interromper o pulso ou prepare escudos para a formação.'}</span></p>` : ''}`
   const arenaClass = `arena-frame terrain-${region} ${isGate ? 'gate-arena' : ''} ${active ? `is-abyss abyss-${active.classId}` : ''} ${battle.units.length > 8 ? 'full-formation' : ''} ${arriving ? 'is-arriving' : ''}`
   const arenaStyle = `--abyss-tint:${spec.tint};--activation-zoom:${arenaCamera.activationZoom};--activation-duration:${360 / speed}ms`
   const arena = `
@@ -116,11 +129,13 @@ export function battleView(display: BattleDisplay) {
             <h2>${canAct ? 'Sua vez' : paused ? 'Em pausa' : saving ? 'Salvando resultado' : arriving ? 'Entrada em cena' : 'Resolução'}</h2>
             <div class="energy" style="--energy:${battle.energy * 100 / resources.energyCap}%"><span>${ownClass.resource}</span><strong>${battle.energy} / ${resources.energyCap}</strong></div>
           </div>
+          ${abyssReady ? `<p class="tutorial-callout">Mácula suficiente para <strong>${safe(spec.name)}</strong> ${safe(spec.description)}</p>` : ''}
+          ${lesson && canAct ? `<p class="tutorial-callout" role="status"><strong>Treino de campo</strong> ${safe(lesson.text)}</p>` : ''}
           <div class="skill-list">
             ${battle.skills.map((skill, index) => {
               const blocked = skillBlocked(battle, skill)
               const art = battle.classId === 'mage' ? mageIcon(skill.id) : undefined
-              return `<button class="skill ${skill.abyss ? 'ultimate-skill' : ''}" data-action="skill" data-value="${skill.id}" aria-pressed="${selected.id === skill.id}" aria-disabled="${!canAct || !!blocked}">
+              return `<button class="skill ${skill.abyss ? 'ultimate-skill' : ''}" data-action="skill" data-value="${skill.id}" ${lesson?.skill === skill.id && canAct && !blocked ? 'data-tutorial-highlight' : ''} aria-pressed="${selected.id === skill.id}" aria-disabled="${!canAct || !!blocked}">
                 <span class="skill-icon" aria-hidden="true">${art ? `<img src="${art}" alt="">` : skill.icon}</span><strong>${skill.name}</strong>
                 <small>${blocked && canAct ? blocked : skill.cost ? `${skill.cost} ${skillUsesMacula(skill) ? 'Mácula' : ownClass.resource}` : 'Sem custo'} <kbd>${index + 1}</kbd></small>
               </button>`
@@ -134,7 +149,7 @@ export function battleView(display: BattleDisplay) {
             ${canJura ? `<small>+${Math.round(oath.potencyBonus * 100)}% de potência · −${cost} Vida · +1 Corrosão (${oath.corrosionDamage} de dano por acúmulo no fim da rodada)</small>` : ''}
           </div>` : ''}
           <div class="target-list">
-            ${canAct && !selectedBlocked ? `<span class="field-label">${selected.target === 'row' ? 'Escolha uma fileira' : selected.target === 'allies' ? 'Área aliada' : selected.target === 'lowest-ally' ? 'Aliado com menor porcentagem de Vida' : 'Escolha o alvo'}</span>${targets.map((target) => `<button class="small-button target" data-action="target" data-value="${target.id}">${selected.target === 'allies' ? (selected.abyss ? 'Abrir Abismo' : 'Toda a formação') : safe(target.name)}</button>`).join('')}` : ''}
+            ${canAct && !selectedBlocked ? `<span class="field-label">${selected.target === 'row' ? 'Escolha uma fileira' : selected.target === 'allies' ? 'Área aliada' : selected.target === 'lowest-ally' ? 'Aliado com menor porcentagem de Vida' : 'Escolha o alvo'}</span>${targets.map((target) => `<button class="small-button target" data-action="target" data-value="${target.id}" ${lesson?.target ? 'data-tutorial-highlight' : ''}>${selected.target === 'allies' ? (selected.abyss ? 'Abrir Abismo' : 'Toda a formação') : safe(target.name)}</button>`).join('')}` : ''}
           </div>
           <p class="form-error" role="status">${safe(error)}</p>
           ${error && (battle.phase === 'victory' || battle.phase === 'defeat') ? '<button class="small-button" data-action="save-result">Tentar salvar novamente</button>' : ''}
@@ -151,6 +166,7 @@ export function battleView(display: BattleDisplay) {
 
 export function resultView(encounter: EncounterId, victory: boolean, profile: Profile, earned: { gold: number; xp: number; dailyLoss: number; capacityLoss: number }, attemptId: number, tierId?: number, difficulty?: DungeonDifficulty): string {
   const reward = encounters[encounter].reward
+  const brooch = victory && encounter === 'ruins' ? starterBrooch(profile) : undefined
   const drill = encounter === 'drill'
   const discovered = victory && !difficulty ? boundCurseIds.find((id) => boundCurses[id].unlock === encounter) : undefined
   const last = victory && profile.campaign.last?.attempt === attemptId ? profile.campaign.last : null
@@ -178,10 +194,13 @@ export function resultView(encounter: EncounterId, victory: boolean, profile: Pr
         }).join('')}</ul>` : ''}
         ${receipt ? `<details class="loot-details"><summary>Registro da recompensa</summary>${lootReceipt(receipt)}</details>` : ''}
         ${order && dungeon ? `<p>Arma por encomenda · ${rarityLabel(order.rarity)} · ${order.available}/${order.cost} ${safe(dungeon.material)}</p>` : ''}
+        ${encounter === 'gate' ? `<p>${victory ? 'A Linha 7 recuperou a energia. A Central já atende os primeiros pedidos de socorro.' : safe(line7Tip(profile.hero.classId))}</p>` : ''}
         ${victory && encounter === 'ruins' ? '<p>Você já tem materiais para equipar e fortalecer o Broche do Alvorecer. A primeira tentativa é garantida.</p>' : ''}
         ${discovered ? `<p><strong>${boundCurses[discovered].name}</strong> disponível para vínculo no Reino dos Céus.</p>` : ''}
         <div class="title-actions">
-          <button class="button primary" data-action="${victory ? 'camp' : 'retry'}">${victory ? 'Seguir para Alvor' : 'Tentar novamente'} <span aria-hidden="true">→</span></button>
+          ${brooch ? `<button class="button primary" data-action="equip-starter" data-value="${safe(brooch.key)}">Equipar Broche do Alvorecer</button>` : ''}
+          <button class="button ${brooch ? 'secondary' : 'primary'}" data-action="${victory ? 'camp' : 'retry'}">${victory ? 'Seguir para Alvor' : 'Tentar novamente'} <span aria-hidden="true">→</span></button>
+          ${victory && encounter === 'gate' ? '<button class="button secondary" data-action="expedition" data-value="watch">Atender o chamado do Posto</button>' : ''}
           ${order ? '<button class="button secondary" data-action="dungeon-commissions">Ver encomendas</button>' : ''}
           ${victory && earned.capacityLoss && encounter !== 'ruins' ? '<button class="button secondary" data-action="relicary">Abrir Relicário</button>' : ''}
           ${victory && encounter === 'ruins' ? '<button class="button secondary" data-action="relicary" data-value="dawn-brooch">Melhorar o Broche</button>' : ''}

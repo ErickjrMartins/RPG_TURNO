@@ -1,6 +1,6 @@
 import type { ClassId } from '../content/classes'
 import type { LobbySelection } from '../game/lobby-activity'
-import { lobbyBoss, lobbyBossIntent, type LobbyBossBattle, type LobbyBossId, type LobbyBossMove } from '../game/lobby-boss'
+import { lobbyBoss, lobbyBossIntent, lobbyTechniques, type LobbyBossBattle, type LobbyBossId, type LobbyBossMove } from '../game/lobby-boss'
 
 const fighterStats = {
   warrior: { hp: 112, attack: 36, support: 19 },
@@ -30,12 +30,21 @@ function resolveRound(boss: LobbyBossBattle, difficulty: Difficulty, now: number
   const channels = living.filter(({ move }) => move === 'unseal').length
   const shield = !!boss.shield && channels < 2
   const damage = shield ? 0 : Math.min(boss.hp, living.reduce((sum, fighter) =>
-    sum + (fighter.move === 'attack' ? fighterStats[fighter.classId].attack : 0), 0))
+    sum + (fighter.move === 'attack' ? fighterStats[fighter.classId].attack
+      : fighter.move === 'technique' && fighter.classId === 'archer' ? lobbyTechniques.archer.damage : 0), 0))
   const hp = boss.hp - damage
   let healing = 0
   let incoming = 0
   const fallen: string[] = []
+  const bastion = living.some(({ classId, move }) => classId === 'warrior' && move === 'technique')
   for (const fighter of living) {
+    if (fighter.move === 'technique' && fighter.classId === 'mage') {
+      for (const ally of living) {
+        const recovered = Math.min(ally.maxHp - ally.hp, lobbyTechniques.mage.heal)
+        ally.hp += recovered
+        healing += recovered
+      }
+    }
     if (fighter.move !== 'support') continue
     const target = living.filter(({ id }) => id !== fighter.id)
       .reduce<typeof fighter | undefined>((lowest, member) =>
@@ -50,14 +59,14 @@ function resolveRound(boss: LobbyBossBattle, difficulty: Difficulty, now: number
     for (const fighter of living) {
       if (!intent.all && !dissonance && fighter.id !== intent.target?.id) continue
       const defended = fighter.move === 'guard' || fighter.move === undefined
-      const hit = Math.min(fighter.hp, defended ? Math.ceil(force * .38) : force)
+      const hit = Math.min(fighter.hp, Math.ceil(force * (defended ? .38 : 1) * (bastion ? 1 - lobbyTechniques.warrior.reduction : 1)))
       fighter.hp -= hit
       incoming += hit
       if (!fighter.hp) fallen.push(fighter.name)
     }
   }
   return { ...boss, hp, shield, wonAt: hp === 0 ? now : undefined, round: boss.round + 1, deadline: now + lobbyBoss.roundMs,
-    party: party.map((fighter) => ({ ...fighter, move: undefined })),
+    party: party.map((fighter) => ({ ...fighter, techniqueUsed: fighter.techniqueUsed || fighter.move === 'technique', move: undefined })),
     last: { number: boss.round, damage, healing, incoming, fallen } }
 }
 
