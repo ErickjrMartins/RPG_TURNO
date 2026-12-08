@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 const appUrl = process.env.AURORA_URL ?? 'http://localhost:4173/'
 const url = new URL(appUrl)
 const localFile = url.protocol === 'file:'
-const portable = localFile || url.pathname.endsWith('/reinos-da-aurora.html')
+const portable = localFile || /\/(?:warjutsu|reinos-da-aurora)\.html$/.test(url.pathname)
 const checkOffline = process.env.AURORA_TEST_OFFLINE !== '0'
 const executablePath = process.env.AURORA_CHROMIUM_PATH
 const apps = [

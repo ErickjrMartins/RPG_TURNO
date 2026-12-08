@@ -92,7 +92,7 @@ function number(label: string, name: string, value: number, min: number, max: nu
 }
 
 function shell(content: string) {
-  root.innerHTML = `<main class="view-width studio"><header><a class="back" href="./">← Reinos da Aurora</a><h1>Balance Studio</h1></header>${content}</main>`
+  root.innerHTML = `<main class="view-width studio"><header><a class="back" href="./">← Warjutsu</a><h1>Balance Studio</h1></header>${content}</main>`
 }
 
 function status(text: string, failed = false) {

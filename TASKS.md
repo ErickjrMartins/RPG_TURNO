@@ -1,4 +1,4 @@
-# TASKS — Reinos da Aurora
+# Tarefas de Warjutsu
 
 > Versão 0.7.5. Marque [x] após implementar e verificar no repositório.
 

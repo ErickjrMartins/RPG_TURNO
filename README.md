@@ -1,10 +1,10 @@
-# Reinos da Aurora
+# Warjutsu
 
 RPG tático sobrenatural para navegador. Após um apagão, maldições tomam a cidade contemporânea de Alvor. Escolha Vanguarda, Atirador ou Canalizador, contenha a Estação Aurora, forme sua equipe na Central de Contenção e enfrente o Custódio da Linha 7.
 
 ## Prévia hospedada
 
-Use a prévia privada no Sites para testar as atualizações pelo navegador. Entre com a conta do ChatGPT que recebeu acesso e use o mesmo navegador e perfil para retomar seu save. [Abrir a prévia de Reinos da Aurora](https://reinos-da-aurora-jogar.miniaturechina3.chatgpt.site)
+Use a prévia privada no Sites para testar as atualizações pelo navegador. Entre com a conta do ChatGPT que recebeu acesso e use o mesmo navegador e perfil para retomar seu save. [Abrir a prévia de Warjutsu](https://reinos-da-aurora-jogar.miniaturechina3.chatgpt.site)
 
 ## Painel de testes
 
@@ -116,4 +116,4 @@ No mesmo servidor local, `npm run test:lobby-online` verifica o santuário com c
 npm run build:portable
 ```
 
-Abra `dist/reinos-da-aurora.html` no navegador como um arquivo local. O HTML inclui o jogo, a arte, as fontes e os sons. O navegador precisa permitir o acesso a arquivos locais e o salvamento IndexedDB.
+Abra `dist/warjutsu.html` no navegador como um arquivo local. O HTML inclui o jogo, a arte, as fontes e os sons. O navegador precisa permitir o acesso a arquivos locais e o salvamento IndexedDB.
