@@ -71,7 +71,17 @@ try {
   await host.getByRole('button', { name: 'Copiar', exact: true }).click()
   await host.locator('[data-lobby-copy-notice]').getByText(/Código (copiado|selecionado)/).waitFor()
   const room = [host, observer, third, fourth]
-  await Promise.all(room.slice(1).map((page) => join(page, code)))
+  await host.getByRole('button', { name: 'Copiar convite', exact: true }).click()
+  await host.locator('[data-lobby-copy-notice]').getByText(/Convite (copiado|selecionado)/).waitFor()
+  const invitation = new URL(url)
+  invitation.searchParams.set('sala', code)
+  await fourth.goto(invitation.href)
+  await fourth.getByText(`Convite para a sala ${code}.`, { exact: false }).waitFor()
+  await fourth.getByRole('button', { name: /^Continuar/ }).click()
+  const prefilled = fourth.getByLabel('Código da sala', { exact: true })
+  await prefilled.waitFor()
+  assert.equal(await prefilled.inputValue(), code)
+  await Promise.all([join(observer, code), join(third, code), fourth.getByRole('button', { name: 'Entrar', exact: true }).click()])
   await Promise.all(room.map(async (page) => {
     await count(page).getByText('4/4 online').waitFor()
     assert.equal(await visitors(page).count(), 3)

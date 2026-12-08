@@ -1,7 +1,7 @@
 import { assetUrl, combatantArt } from '../assets'
 import { encounters } from '../content/adventure'
 import { boundCurses, boundCurseIds, type BoundCurseId } from '../content/bindings'
-import { baseName } from '../content/city'
+import { baseName, lobbyName } from '../content/city'
 import { heroArt } from '../content/classes'
 import { bindingAttributes, bindingRank, bindingRankExperience, bindingRankLimit, curseUnlocked } from '../domain/bindings'
 import type { Profile } from '../domain/profile'
@@ -63,6 +63,7 @@ export function skyView(profile: Profile, state: SkyState, error: string): strin
       <button class="button secondary" data-action="relicary"><img src="${assetUrl('sky-bag.webp')}" alt=""><span>Bolsa</span></button>
       <button class="button secondary" data-action="sky-step" aria-pressed="false"><img src="${assetUrl('arcana-void.webp')}" alt=""><span>Passo de Fenda</span></button>
       <button class="button secondary" data-action="sky-bonds" aria-controls="sky-binds" aria-expanded="${state.showBindings}"><img src="${assetUrl('sky-binding.webp')}" alt=""><span>Maldições</span></button>
+      <button class="button secondary" data-action="lobby"><span>${lobbyName}</span></button>
     </nav>
     <p class="sky-hint" data-sky-hint role="status"></p>
     <section class="panel sky-binds" id="sky-binds" ${state.showBindings ? '' : 'hidden'} aria-labelledby="sky-bind-title">

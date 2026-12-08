@@ -20,6 +20,7 @@ export interface Events {
   pity: number
   season: boolean
   lastSpin: 'aura' | 'threads' | null
+  relayContractCycle?: number
 }
 
 export function newEvents(): Events {
@@ -39,6 +40,7 @@ export function isEvents(value: unknown): value is Events {
     && Array.isArray(data.goals) && new Set(data.goals).size === data.goals.length && data.goals.every((goal) => within(goal, 2))
     && Array.isArray(data.receipts) && new Set(data.receipts).size === data.receipts.length && data.receipts.every((key) => typeof key === 'string' && /^[a-zA-Z0-9-]{1,100}$/.test(key))
     && within(data.freeSpins, balance.dungeonRewards.expeditionEvent.maxFreeSpins) && within(data.pity, spinPity - 1) && typeof data.season === 'boolean'
+    && (data.relayContractCycle === undefined || within(data.relayContractCycle, Number.MAX_SAFE_INTEGER))
     && (data.lastSpin === null || data.lastSpin === 'aura' || data.lastSpin === 'threads')
 }
 
@@ -51,7 +53,7 @@ export function currentEvents(events: Events, now: number): Events {
   const day = (dayNumber % 7) + 1
   if (cycle < events.cycle || (cycle === events.cycle && day <= events.day)) return events
   if (cycle === events.cycle) return { ...events, day }
-  return { ...newEvents(), cycle, day, cash: events.cash, receipts: events.receipts }
+  return { ...newEvents(), cycle, day, cash: events.cash, receipts: events.receipts, relayContractCycle: events.relayContractCycle }
 }
 
 export function claimLogin(profile: Profile, now: number): Profile {
@@ -136,8 +138,19 @@ export function spinAltar(profile: Profile, now: number, roll: number): Profile 
   }
 }
 
-export function eventMission(profile: Profile, now: number): Profile {
+export const relayContractThreads = threadCost
+
+function contractCycle(now: number): number {
+  return Math.floor((Math.floor(now / 86_400_000) + 3) / 7)
+}
+
+export function relayContractPending(events: Events, now: number): boolean {
+  return (events.relayContractCycle ?? -1) < contractCycle(now)
+}
+
+export function eventMission(profile: Profile, now: number, relayContract = false): Profile {
   const events = currentEvents(profile.events, now)
   const { threads, freeSpins, maxFreeSpins } = balance.dungeonRewards.expeditionEvent
-  return { ...profile, relicary: addStock(profile.relicary, { 'profaned-thread': threads }), events: { ...events, freeSpins: Math.min(maxFreeSpins, events.freeSpins + freeSpins) } }
+  return { ...profile, relicary: addStock(profile.relicary, { 'profaned-thread': threads + (relayContract ? relayContractThreads : 0) }),
+    events: { ...events, freeSpins: Math.min(maxFreeSpins, events.freeSpins + freeSpins), relayContractCycle: relayContract ? contractCycle(now) : events.relayContractCycle } }
 }

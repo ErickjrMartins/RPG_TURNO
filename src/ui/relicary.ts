@@ -1,3 +1,4 @@
+import { gearGoalView } from './gear-goal'
 import { balance } from '../content/balance'
 import { baseName } from '../content/city'
 import { encounters, skillsByClass, troops } from '../content/adventure'
@@ -225,6 +226,7 @@ export function relicaryView(profile: Profile, state: { chosen: string; filter: 
     <button class="back" data-action="${fromSky ? 'sky' : 'camp'}">← &nbsp; ${fromSky ? 'Reino dos Céus' : baseName}</button>
     <div class="base-head"><div><div class="eyebrow"><span></span> RELÍQUIAS PROFANAS</div><h1 id="relic-title">Relicário</h1></div><span class="resource-chip" data-relic-capacity>${used}/${relicary.capacity} espaços de relíquia · ${profile.gold} créditos</span></div>
     <p class="form-error" role="status">${safe(error)}</p>
+    ${gearGoalView(profile)}
     <div class="relic-layout">
       <section class="panel relic-character" aria-label="Equipamentos do herói">
         ${styledHero(profile)}

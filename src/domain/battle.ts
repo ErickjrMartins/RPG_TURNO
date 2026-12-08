@@ -336,6 +336,11 @@ export function bossPhaseIndex(state: Pick<Battle, 'reinforced' | 'sealed'>, act
   return inFinalPhase ? 1 : 0
 }
 
+export function bossMoveThisRound(state: Pick<Battle, 'round' | 'reinforced' | 'sealed'>, actor: Unit) {
+  const move = actor.boss && bossMoves[actor.boss][bossPhaseIndex(state, actor)]
+  return move && state.round % move.every === 0 ? move : undefined
+}
+
 function checkOutcome(state: Battle, events: BattleEvent[]): void {
   if (state.units.find((entry) => entry.id === 'hero')?.hp === 0) state.phase = 'defeat'
   else if (state.units.every((entry) => entry.team === 'allies' || entry.hp === 0) && (state.nucleus || !isZone(state.attempt.encounter))) state.phase = 'victory'
@@ -501,8 +506,8 @@ export function advanceBattle(previous: Battle): Transition {
       if (isBoundCurse(actor.art)) {
         applyBindingTurn(state, actor, actor.art, targets, events)
       } else if (actor.boss) {
-        const move = bossMoves[actor.boss][bossPhaseIndex(state, actor)]
-        if (!move || state.round % move.every !== 0) applySkill(state, actor, targets.slice(0, 1), basicNpcSkill, events)
+        const move = bossMoveThisRound(state, actor)
+        if (!move) applySkill(state, actor, targets.slice(0, 1), basicNpcSkill, events)
         else {
           const target = targets[0]!
           const selected = move.skill.target === 'self' ? [actor] : actor.boss === 'gate'
@@ -557,6 +562,7 @@ export function advanceBattle(previous: Battle): Transition {
     events.push({ kind: 'damage', target: 'hero', amount: harm, text: `Corrosão Interna causou ${harm} de dano.` })
   }
   const ritual = state.enemyScale.dungeon?.rules
+    ?? (state.attempt.encounter === 'hollow' && state.attempt.challenge ? balance.dungeons.difficulties.nightmare : undefined)
   const ritualBoss = ritual?.pulseEvery && !state.sealed && state.units.find(({ id, hp }) => id === 'nucleus' && hp > 0)
   if (ritualBoss && ritual) {
     if (state.dungeonPulseRound === state.round) {

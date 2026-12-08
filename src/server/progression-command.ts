@@ -38,7 +38,7 @@ const fieldsByCommand = {
   'set-mark': ['key', 'mark'], 'bulk-dissolve': [], 'expand-bag': [], glyph: ['item', 'remove'], lineage: ['lineage'],
   'train-mastery': ['skill'], 'choose-mastery': ['skill', 'rank', 'path'],
   'pin-place': ['key', 'pin'], 'pin-remove': ['key', 'index'], attune: ['key', 'rate'],
-  commission: ['tier', 'difficulty', 'item'], 'exchange-seals': ['tier'],
+  commission: ['tier', 'difficulty', 'item'], 'pin-commission': ['tier', 'difficulty', 'item'], 'clear-commission': [], 'exchange-seals': ['tier'],
   improve: ['building'], harvest: [], hire: ['troop'], train: ['troop'], move: ['troop', 'slot'],
   login: [], sweep: ['zone'], energy: [], 'exchange-core': ['lineage'],
   'train-mage': ['node'], 'slot-mage': ['node'], 'reset-mage': [], 'bind-curse': ['curse'],

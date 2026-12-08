@@ -1,3 +1,4 @@
+import type { RelicId } from '../content/relics'
 import { balance } from '../content/balance'
 import { encounters, troops, type EncounterId, type TroopId } from '../content/adventure'
 import { classIds, classes, type ClassId, type Presentation } from '../content/classes'
@@ -10,7 +11,7 @@ import { isCampaign, isZone, newCampaign, rewardDungeon, rewardExpedition, tierC
 import { isDungeonDifficulty, type DungeonDifficulty } from '../content/dungeon-modes'
 import { dungeonRoute } from '../content/dungeons'
 import { dungeonBlock, dungeonRewardQuote } from './dungeons'
-import { eventMission, isEvents, newEvents, type Events } from './events'
+import { eventMission, isEvents, newEvents, relayContractPending, relayContractThreads, type Events } from './events'
 import { isWardrobe, newWardrobe, styleBonuses, type Wardrobe } from './wardrobe'
 import { relicSpec } from '../content/relics'
 import { addRelic, addStock, equipRelic, gearBonuses, isRelicary, isRelicId, newRelicary, quickEquipSlot, type Relicary } from './relicary'
@@ -71,6 +72,7 @@ export interface Profile {
   loot?: LootState
   economyDay?: EconomyDay
   nextCraft?: number
+  gearGoal?: { tier: number; difficulty: DungeonDifficulty; item: RelicId }
 }
 
 export function validName(name: string): boolean {
@@ -180,6 +182,8 @@ export function isProfile(value: unknown): value is Profile {
   return validMageRanks(value.mageRanks, value.hero.xp, mage) && validMageLoadout(value.mageLoadout, value.mageRanks, mage)
     && (value.loot === undefined || isLootState(value.loot))
     && (value.economyDay === undefined || isEconomyDay(value.economyDay))
+    && (value.gearGoal === undefined || (isRecord(value.gearGoal) && isCount(value.gearGoal.tier) && !!dungeonRoute(value.gearGoal.tier)
+      && isDungeonDifficulty(value.gearGoal.difficulty) && isRelicId(value.gearGoal.item)))
     && (value.nextCraft === undefined || (isCount(value.nextCraft) && value.nextCraft > 0))
     && isCity(value.city) && isRelicary(value.relicary) && isCampaign(value.campaign) && isWardrobe(value.wardrobe) && isEvents(value.events) && typeof value.revision === 'string' && isCount(value.gold) && isCount(value.supplies)
     && isCount(nextAttempt) && nextAttempt > 0
@@ -309,7 +313,7 @@ export function settleAttempt(profile: Profile, attempt: Attempt, result: 'victo
   const funded = grantCredits(profile, nominal, now, budget)
   const supplies = dungeon?.supplies ?? reward.supplies
   const source = dungeon ? `dungeon:${dungeon.progress}` : `encounter:${encounter}`
-  const currency = ([
+  const currency: LootAward[] = ([
     { kind: 'gold', amount: funded.gold - profile.gold, source },
     { kind: 'xp', amount: xpGain, source },
     { kind: 'supplies', amount: supplies, source },
@@ -317,7 +321,9 @@ export function settleAttempt(profile: Profile, attempt: Attempt, result: 'victo
   if (isZone(encounter)) {
     const prepared = { ...funded, supplies: profile.supplies + supplies }
     if (dungeon) return eventMission(rewardDungeon(prepared, active, dungeon, heroLevel, now, currency, score), now)
-    return eventMission(rewardExpedition(prepared, active, encounter, heroLevel, now, currency, score), now)
+    const relayContract = encounter === 'hollow' && !!active.challenge && relayContractPending(prepared.events, now)
+    if (relayContract) currency.push(...stockAwards({ 'profaned-thread': relayContractThreads }, 'event:relay-contract'))
+    return eventMission(rewardExpedition(prepared, active, encounter, heroLevel, now, currency, score), now, relayContract)
   }
   const tables = battleLootTables(active, score?.reinforced)
   const materials = [

@@ -1,6 +1,6 @@
 import { combatantArt } from '../assets'
 import type { LobbyState } from '../game/lobby'
-import { lobbyBoss, lobbyBossIntent, lobbyBossMoves, lobbyNestBoss } from '../game/lobby-boss'
+import { lobbyBoss, lobbyBossIntent, lobbyBossMoves, lobbyNestBoss, lobbyTechniques } from '../game/lobby-boss'
 import { safe } from './html'
 
 export function lobbyBossField(): string {
@@ -26,7 +26,7 @@ export function lobbyBossPanel(): string {
     <p data-lobby-boss-choice></p>
     <ul class="lobby-boss-party" data-lobby-boss-party aria-label="Vida do grupo na atividade"></ul>
     <p data-lobby-boss-last></p>
-    <button type="button" class="small-button" data-action="account-open" data-lobby-rewards hidden>Ver recompensas na conta</button>
+    <button type="button" class="small-button" data-action="lobby-claim" data-lobby-rewards hidden>Resgatar na conta</button>
   </section>`
 }
 
@@ -67,25 +67,33 @@ export function paintLobbyBoss(view: HTMLElement, state: LobbyState): void {
   panel.querySelector<HTMLElement>('.lobby-boss-actions')!.hidden = !active || !fighter?.hp
   const rewardButton = panel.querySelector<HTMLButtonElement>('[data-lobby-rewards]')!
   rewardButton.hidden = phase !== 'complete' || !fighter?.acted || !state.rewardParticipant
+  rewardButton.dataset.value = run?.id ?? ''
   for (const button of panel.querySelectorAll<HTMLButtonElement>('[data-action="lobby-fight"]')) {
-    button.hidden = button.dataset.value === 'unseal' && !boss.shield
-    button.disabled = state.pending || !active || !fighter?.hp || !!fighter.move || state.phase !== 'online'
+    const special = button.dataset.value === 'technique'
+    button.hidden = (button.dataset.value === 'unseal' && !boss.shield) || (special && !fighter)
+    button.disabled = state.pending || !active || !fighter?.hp || !!fighter.move || state.phase !== 'online' || (special && !!fighter?.techniqueUsed)
+    if (special && fighter) {
+      const technique = lobbyTechniques[fighter.classId]
+      const text = fighter.techniqueUsed ? `${technique.name} · Usada` : `${technique.name} (5)`
+      showText(button, text)
+      button.title = `${technique.text} Uma vez por combate.`
+    }
   }
   showText(panel.querySelector('[data-lobby-boss-round]')!, active ? `Rodada ${boss.round} · ${roundSeconds ?? 0} s para escolher` : '')
   showText(panel.querySelector('[data-lobby-boss-intent]')!, active ? boss.shield
-    ? 'Dois jogadores precisam escolher Romper selo na mesma rodada. Uma tentativa isolada atinge todo o grupo.'
+    ? `${Math.min(2, boss.party.filter(({ hp, move }) => hp > 0 && move === 'unseal').length)} de 2 selos confirmados. Escolham Romper selo na mesma rodada.`
     : all ? 'O chefe prepara um pulso contra todo o grupo.'
     : `O chefe marcou ${target?.name ?? 'o grupo'} para o próximo golpe.` : '')
-  showText(panel.querySelector('[data-lobby-boss-choice]')!, active && fighter?.move ? `Ação confirmada: ${lobbyBossMoves[fighter.move].name}.`
+  showText(panel.querySelector('[data-lobby-boss-choice]')!, active && fighter?.move ? `Ação confirmada: ${fighter.move === 'technique' ? lobbyTechniques[fighter.classId].name : lobbyBossMoves[fighter.move].name}.`
     : active && fighter?.hp === 0 ? 'Você foi abatido. Acompanhe a rodada do grupo.' : '')
   const party = panel.querySelector<HTMLElement>('[data-lobby-boss-party]')!
   const partyKey = JSON.stringify(boss.party)
   if (party.dataset.party !== partyKey) {
     party.dataset.party = partyKey
-    party.innerHTML = boss.party.map(({ id, name, hp, maxHp, move }) => `<li data-boss-fighter="${safe(id)}">
+    party.innerHTML = boss.party.map(({ id, name, hp, maxHp, move, classId }) => `<li data-boss-fighter="${safe(id)}">
       <strong>${safe(name)}</strong><span>${hp}/${maxHp} PV</span>
       <meter aria-label="Vida de ${safe(name)} na atividade" value="${hp}" max="${maxHp}"></meter>
-      <small>${hp === 0 ? 'Abatido' : move ? lobbyBossMoves[move].name : 'Aguardando'}</small>
+      <small>${hp === 0 ? 'Abatido' : move === 'technique' ? lobbyTechniques[classId].name : move ? lobbyBossMoves[move].name : 'Aguardando'}</small>
     </li>`).join('')
   }
   const last = boss.last

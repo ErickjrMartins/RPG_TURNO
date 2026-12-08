@@ -1,3 +1,4 @@
+import { gearGoalView } from './gear-goal'
 import { balance } from '../content/balance'
 import { encounters } from '../content/adventure'
 import { baseName } from '../content/city'
@@ -23,6 +24,7 @@ export function missionsView(profile: Profile, challenge: boolean, size: number,
       <span class="resource-chip">Energia diária ${energy}/${dailyEnergy} · ${bag.marks ?? 0} Marcas de Expurgo</span></div>
     <p class="form-error" role="status">${safe(error)}</p>
     <p>Créditos disponíveis em repetições hoje · ${creditsRemaining(profile, 'repeat', now)}/${balance.economy.repeatCreditsPerDay}. As primeiras vitórias têm prêmio próprio.</p>
+    ${gearGoalView(profile)}
     <div class="detail-actions"><a class="small-button" href="#dungeon-title">Ver Masmorras por tier</a></div>
     <section class="panel detail-panel">
       <h2>Zonas de Quarentena</h2>

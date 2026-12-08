@@ -856,3 +856,28 @@ img { max-width: 100%; }
 .account-rewards li, .account-metrics div { display: flex; align-items: center; gap: 12px; justify-content: space-between; }
 .account-metrics div { padding: 8px; border-bottom: 1px solid var(--line); }
 .account-metrics dd { margin: 0; font-variant-numeric: tabular-nums; }
+
+.tutorial-callout, .operation-guide {
+  color: #eee4cf;
+  background: #282132;
+  border: 1px solid #826c92;
+  border-radius: 5px;
+  padding: 12px 14px;
+}
+.tutorial-callout { margin-bottom: 12px; line-height: 1.45; }
+.tutorial-callout strong { display: block; color: #edcf99; }
+.operation-guide { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin: 0 0 16px; }
+.operation-guide div { flex: 1 1 300px; }
+.operation-guide h2 { margin: 0 0 4px; }
+.operation-guide p { margin: 0; }
+[data-tutorial-highlight] { box-shadow: inset 0 0 0 1px #fae0a4; }
+@media (pointer: coarse) {
+  .target-list .target, .skill, .battle-tools button, .lobby-boss-actions button { min-height: 44px; }
+  .target-list .field-label { flex-basis: 100%; }
+  .inventory-filters button, .goal-actions button { min-height: 44px; }
+  .lobby-share [data-action="lobby-invite-copy"] { grid-column: 1 / -1; justify-self: start; }
+
+}
+.battle-warning { display: grid; gap: 4px; border-inline-start: 3px solid #ffb660; background: #3b2528; color: #ffe3c8; padding: 8px 12px; margin: 8px 0; }
+.operation-guide .goal-actions { flex: 0 1 auto; }
+.goal-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

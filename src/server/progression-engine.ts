@@ -9,7 +9,7 @@ import { advanceBattle, availableTargets, playerAction, skillBlocked, startBattl
 import { bindCurse } from '../domain/bindings'
 import { exchangeCore, isZone, redeemEnergy, sweepZone } from '../domain/campaign'
 import { harvestFarm, improveBuilding, isBuildingId, updateCity } from '../domain/city'
-import { fulfillCommission } from '../domain/commissions'
+import { fulfillCommission, pinCommission } from '../domain/commissions'
 import { craftRelic, type CraftMethod } from '../domain/crafting'
 import { exchangeDungeonSeal } from '../domain/dungeons'
 import { evolveEquipment, transferEquipment } from '../domain/equipment-migration'
@@ -230,6 +230,15 @@ function atBase(profile: Profile, kind: ProgressionCommand['kind'], args: Progre
     case 'pin-place': return isPin(args.pin) ? fromBag(setPin(profile.relicary, key(), args.pin)) : missing('Gema inválida.')
     case 'pin-remove': return fromBag(removePin(profile.relicary, key(), integer(args.index, 0, 15)))
     case 'attune': return isEquipmentRate(args.rate) ? fromBag(attuneRelic(profile.relicary, key(), args.rate)) : missing('Sintonia inválida.')
+    case 'pin-commission': {
+      if (!isDungeonDifficulty(args.difficulty) || !isRelicId(args.item)) return missing('Encomenda inválida.')
+      const next = pinCommission(profile, tier(), args.difficulty, args.item)
+      if (!profile.relicary.relics.some(({ id }) => id === args.item)) {
+        outcome.activity = { creditDelta: 0, acquired: [], focus: args.item }
+      }
+      return next
+    }
+    case 'clear-commission': return { ...profile, gearGoal: undefined }
     case 'commission': return isDungeonDifficulty(args.difficulty) && isRelicId(args.item)
       ? fulfillCommission(profile, tier(), args.difficulty, args.item) : missing('Encomenda inválida.')
     case 'exchange-seals': {

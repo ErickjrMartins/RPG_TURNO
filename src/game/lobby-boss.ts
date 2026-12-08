@@ -6,10 +6,17 @@ export type LobbyBossId = 'warden' | 'nest'
 export const lobbyBossMoves = {
   attack: { name: 'Atacar', shortcut: '1', description: 'Cause dano ao chefe.' },
   guard: { name: 'Defender', shortcut: '2', description: 'Reduza o dano que chegar até você.' },
+  technique: { name: 'Técnica de classe', shortcut: '5', description: 'Use a técnica da sua classe uma vez por batalha.' },
   unseal: { name: 'Romper selo', shortcut: '4', description: 'Sintonize o seu Abismo com o de um aliado para romper a barreira.' },
   support: { name: 'Amparar', shortcut: '3', description: 'Cure o aliado vivo com menos vida proporcional.' },
 } as const
 export type LobbyBossMove = keyof typeof lobbyBossMoves
+
+export const lobbyTechniques = {
+  warrior: { name: 'Bastião em Dupla', text: 'Protege todos os aliados de parte do dano nesta rodada.', reduction: .35 },
+  archer: { name: 'Flecha do Limiar', text: 'Dispara uma flecha que causa dano extra quando a barreira está aberta.', damage: 64 },
+  mage: { name: 'Coro de Contenção', text: 'Restaura a Vida de todos os aliados vivos.', heal: 14 },
+} as const
 
 export interface LobbyFighter {
   id: string
@@ -19,6 +26,7 @@ export interface LobbyFighter {
   maxHp: number
   move?: LobbyBossMove
   acted?: boolean
+  techniqueUsed?: boolean
 }
 
 export interface LobbyBossRound {
