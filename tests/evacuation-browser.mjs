@@ -54,11 +54,35 @@ try {
     await page.getByRole('heading', { name: 'Nara voltou à Central' }).waitFor()
     await page.reload()
     await page.getByRole('button', { name: /^Continuar/ }).click()
-    await page.getByRole('button', { name: 'Investigar o Túnel do Silêncio' }).waitFor()
+    await page.getByRole('button', { name: 'Investigar o Túnel do Silêncio' }).click()
+    await page.getByText('Frequência Perdida · 0/2', { exact: true }).waitFor()
+    const ready = (skill) => page.locator(`[data-action="skill"][data-value="${skill}"][aria-disabled="false"]`)
+    let tuned = 0
+    for (let turn = 0; turn < 24; turn++) {
+      await page.locator('.target, .result-panel').first().waitFor()
+      if (await page.locator('.result-panel').count()) break
+      if (await ready('tune-radio').count()) {
+        await ready('tune-radio').click()
+        await page.getByRole('button', { name: 'Ajustar frequência' }).click()
+        await page.getByText(`Frequência Perdida · ${++tuned}/2`, { exact: true }).waitFor()
+      } else {
+        const pulse = await page.getByText('⚠ Pulso Ritual nesta rodada', { exact: true }).count()
+        if (pulse && await ready('ash-bastion').count()) await ready('ash-bastion').click()
+        else if (await ready('charge').count()) await ready('charge').click()
+        else await ready('strike').click()
+        await page.locator('.target').first().click()
+      }
+    }
+    await page.getByRole('heading', { name: 'Vitória', exact: true }).waitFor()
+    assert.equal(tuned, 2)
+    await page.getByText(/A Central recebeu o sinal e confirmou a rota/).waitFor()
+    await page.getByRole('button', { name: /Seguir para Alvor/ }).click()
+    await page.getByRole('heading', { name: 'A Central recebeu o sinal' }).waitFor()
+    await page.getByRole('button', { name: 'Ir à Subestação do Véu' }).waitFor()
     assert.deepEqual(errors, [])
     await page.close()
   }
-  console.log('Evacuação no desktop e no celular, com proteção da socorrista, recompensa e retomada na Central.')
+  console.log('Evacuação, retomada na Central e duas frequências recuperadas no Túnel em desktop e celular.')
 } finally {
   await vite.close()
   await browser.close()

@@ -1,7 +1,7 @@
 import { balance } from '../content/balance'
 import { abyssSpecs, effectNames, encounters, items, type EncounterId, type Skill } from '../content/adventure'
 import { boundCurses, boundCurseIds } from '../content/bindings'
-import { quarantineEvacuation, regions, zone } from '../content/campaign'
+import { quarantineEvacuation, regions, tunnelSignal, zone } from '../content/campaign'
 import { equipmentTier } from '../content/equipment-tiers'
 import { enemyCategoryNames } from '../content/enemy-categories'
 import { dungeonDifficultyNames, type DungeonDifficulty } from '../content/dungeon-modes'
@@ -98,6 +98,12 @@ export function battleView(display: BattleDisplay) {
   const rescueMessage = battle.evacuation === 'holding' && civilian
     ? `Nara está com ${civilian.hp}/${civilian.maxHp} PV. ${focus ? `${focus.name} mira nela.` : 'O foco que a atacava foi destruído.'}`
     : battle.evacuation === 'rescued' ? 'Nara está a salvo. Conclua a purificação.' : 'A evacuação falhou. A purificação do Posto continua.'
+  const signal = battle.signalFrequencies
+  const tuning = selected.id === tunnelSignal.skill
+  const signalMessage = signal === tunnelSignal.frequencies ? 'Transmissão entregue. Derrote o núcleo para concluir a operação.'
+    : !battle.nucleus ? 'Desfaça os focos para ligar o rádio.'
+      : relayWarning ? 'O Pulso Ritual bloqueia o rádio nesta rodada. Você pode romper o pulso com um Abismo.'
+        : 'Use Sintonizar rádio entre os pulsos para estabilizar a próxima frequência.'
   const heading = `
       <header class="battle-head">
         <div>
@@ -116,6 +122,10 @@ export function battleView(display: BattleDisplay) {
         : battle.dungeonPulseRound ? 'Pulso Ritual iminente. Abra um Abismo para interromper ou proteja a equipe.'
           : heroArriving ? `<q>${ownClass.entranceLine}</q>` : isGate && battle.reinforced ? 'O Custódio entrou na segunda fase. Atenção ao Corte do Véu.'
             : dungeon ? 'Derrote a primeira onda e vença o chefe da masmorra.' : location.intro}</p>
+      ${signal !== undefined ? `<div class="signal-progress" role="status">
+        <strong>Frequência Perdida · ${signal}/${tunnelSignal.frequencies}</strong>
+        <progress value="${signal}" max="${tunnelSignal.frequencies}" aria-label="Frequências recuperadas"></progress>
+        <span>${signalMessage}</span></div>` : ''}
       ${battle.evacuation ? `<p class="battle-warning" role="status"><strong>Evacuação · ${battle.evacuation === 'holding'
         ? `${Math.min(battle.round - 1, quarantineEvacuation.rounds)}/${quarantineEvacuation.rounds} rodadas` : battle.evacuation === 'rescued' ? 'Concluída' : 'Falhou'}</strong>
         <span>${rescueMessage}</span></p>` : ''}
@@ -157,7 +167,7 @@ export function battleView(display: BattleDisplay) {
             ${canJura ? `<small>+${Math.round(oath.potencyBonus * 100)}% de potência · −${cost} Vida · +1 Corrosão (${oath.corrosionDamage} de dano por acúmulo no fim da rodada)</small>` : ''}
           </div>` : ''}
           <div class="target-list">
-            ${canAct && !selectedBlocked ? `<span class="field-label">${selected.target === 'row' ? 'Escolha uma fileira' : selected.target === 'allies' ? 'Área aliada' : selected.target === 'lowest-ally' ? 'Aliado com menor porcentagem de Vida' : 'Escolha o alvo'}</span>${targets.map((target) => `<button class="small-button target" data-action="target" data-value="${target.id}" ${lesson?.target ? 'data-tutorial-highlight' : ''}>${selected.target === 'allies' ? (selected.abyss ? 'Abrir Abismo' : 'Toda a formação') : safe(target.name)}</button>`).join('')}` : ''}
+            ${canAct && !selectedBlocked ? `<span class="field-label">${tuning ? 'Comando de campo' : selected.target === 'row' ? 'Escolha uma fileira' : selected.target === 'allies' ? 'Área aliada' : selected.target === 'lowest-ally' ? 'Aliado com menor porcentagem de Vida' : 'Escolha o alvo'}</span>${targets.map((target) => `<button class="small-button target" data-action="target" data-value="${target.id}" ${lesson?.target ? 'data-tutorial-highlight' : ''}>${tuning ? 'Ajustar frequência' : selected.target === 'allies' ? (selected.abyss ? 'Abrir Abismo' : 'Toda a formação') : safe(target.name)}</button>`).join('')}` : ''}
           </div>
           <p class="form-error" role="status">${safe(error)}</p>
           ${error && (battle.phase === 'victory' || battle.phase === 'defeat') ? '<button class="small-button" data-action="save-result">Tentar salvar novamente</button>' : ''}
@@ -172,7 +182,7 @@ export function battleView(display: BattleDisplay) {
   return { heading, arenaClass, arenaStyle, arena, body }
 }
 
-export function resultView(encounter: EncounterId, victory: boolean, profile: Profile, earned: { gold: number; xp: number; dailyLoss: number; capacityLoss: number }, attemptId: number, tierId?: number, difficulty?: DungeonDifficulty, evacuation?: Battle['evacuation']): string {
+export function resultView(encounter: EncounterId, victory: boolean, profile: Profile, earned: { gold: number; xp: number; dailyLoss: number; capacityLoss: number }, attemptId: number, tierId?: number, difficulty?: DungeonDifficulty, evacuation?: Battle['evacuation'], signal?: number): string {
   const reward = encounters[encounter].reward
   const brooch = victory && encounter === 'ruins' ? starterBrooch(profile) : undefined
   const drill = encounter === 'drill'
@@ -202,6 +212,9 @@ export function resultView(encounter: EncounterId, victory: boolean, profile: Pr
         }).join('')}</ul>` : ''}
         ${receipt ? `<details class="loot-details"><summary>Registro da recompensa</summary>${lootReceipt(receipt)}</details>` : ''}
         ${order && dungeon ? `<p>Arma por encomenda · ${rarityLabel(order.rarity)} · ${order.available}/${order.cost} ${safe(dungeon.material)}</p>` : ''}
+        ${victory && signal !== undefined ? `<p>${signal === tunnelSignal.frequencies
+          ? 'A Central recebeu o sinal e confirmou a rota para a Subestação do Véu. Você ganhou um Prego de Resistência.'
+          : 'A área foi purificada. Você pode voltar ao Túnel para terminar de restaurar o sinal.'}</p>` : ''}
         ${victory && evacuation === 'rescued' ? '<p>Nara foi evacuada. Você recebeu um Prego de Vida pelo resgate.</p>' : ''}
         ${victory && evacuation === 'failed' ? '<p>O Posto está livre. Você pode voltar em outra operação para resgatar Nara.</p>' : ''}
         ${encounter === 'gate' ? `<p>${victory ? 'A Linha 7 recuperou a energia. A Central já atende os primeiros pedidos de socorro.' : safe(line7Tip(profile.hero.classId))}</p>` : ''}
@@ -212,7 +225,9 @@ export function resultView(encounter: EncounterId, victory: boolean, profile: Pr
           <button class="button ${brooch ? 'secondary' : 'primary'}" data-action="${victory ? 'camp' : 'retry'}">${victory ? 'Seguir para Alvor' : 'Tentar novamente'} <span aria-hidden="true">→</span></button>
           ${victory && encounter === 'gate' ? '<button class="button secondary" data-action="quarantine-rescue">Atender o chamado do Posto</button>' : ''}
           ${victory && evacuation === 'failed' ? '<button class="button secondary" data-action="quarantine-rescue">Tentar o resgate novamente</button>' : ''}
-          ${victory && encounter === 'watch' ? '<button class="button secondary" data-action="expedition" data-value="hollow">Investigar o Túnel do Silêncio</button>' : ''}
+          ${victory && encounter === 'watch' && !difficulty && !profile.campaign.zones.hollow?.signalRestored ? '<button class="button secondary" data-action="tunnel-signal">Investigar o Túnel do Silêncio</button>' : ''}
+          ${victory && signal !== undefined && signal < tunnelSignal.frequencies ? '<button class="button secondary" data-action="tunnel-signal">Tentar recuperar o sinal</button>' : ''}
+          ${victory && encounter === 'hollow' && !difficulty && !profile.campaign.zones.core?.clears ? '<button class="button secondary" data-action="expedition" data-value="core">Ir à Subestação do Véu</button>' : ''}
           ${order ? '<button class="button secondary" data-action="dungeon-commissions">Ver encomendas</button>' : ''}
           ${victory && earned.capacityLoss && encounter !== 'ruins' ? '<button class="button secondary" data-action="relicary">Abrir Relicário</button>' : ''}
           ${victory && encounter === 'ruins' ? '<button class="button secondary" data-action="relicary" data-value="dawn-brooch">Melhorar o Broche</button>' : ''}

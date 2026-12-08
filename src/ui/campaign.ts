@@ -46,8 +46,10 @@ export function missionsView(profile: Profile, challenge: boolean, size: number,
           ${enemyPreview({ encounter: id, challenge: challenge ? true : undefined })}
           ${expeditionLootOdds(profile, id, challenge)}
           ${id === 'watch' && current?.rescued ? '<p>Nara foi evacuada para a Central.</p>' : ''}
+          ${id === 'hollow' && current?.signalRestored ? '<p>Sinal recuperado. A Central recebeu as coordenadas da Subestação.</p>' : ''}
           <div class="detail-actions">
             ${id === 'watch' && open && !current?.rescued ? '<button class="small-button" data-action="quarantine-rescue">Resgatar socorrista</button>' : ''}
+            ${id === 'hollow' && open && !current?.signalRestored ? '<button class="small-button" data-action="tunnel-signal">Recuperar o sinal</button>' : ''}
             <button class="small-button" data-action="expedition" data-value="${id}" ${open ? '' : 'disabled'}>${open ? 'Iniciar capítulo' : `Requer ${next}`}</button>
             <button class="small-button" data-action="sweep" data-value="${id}" ${current?.stars === 3 && energy ? '' : 'disabled'}>Varredura · 1 energia</button>
           </div>
