@@ -127,16 +127,7 @@ img { max-width: 100%; }
   font-family: 'DM Sans Variable', sans-serif;
   font-weight: 850;
   letter-spacing: -.055em;
-  line-height: .91;
-  letter-spacing: -.06em;
-}
-.title-content h1 span {
-  display: block;
-  margin-bottom: 13px;
-  color: #f6e7cb;
-  font-size: .47em;
-  line-height: 1.12;
-  letter-spacing: .045em;
+  line-height: 1;
 }
 .title-copy { max-width: 420px; color: #ede0cb; font-size: clamp(15px, 1.4vw, 18px); line-height: 1.65; }
 .title-actions { margin-top: 32px; display: flex; flex-wrap: wrap; gap: 12px; }
@@ -282,7 +273,7 @@ img { max-width: 100%; }
   .brand { font-size: 14px; gap: 6px; }
   .audio-button { gap: 5px; padding-inline: 8px; font-size: 11px; }
   .title-content { padding-top: clamp(94px, 19vh, 160px); padding-bottom: 30px; }
-  .title-content h1 { font-size: clamp(66px, 15vw, 105px); }
+  .title-content h1 { font-size: clamp(45px, 14vw, 105px); }
   .title-view { min-height: max(580px, calc(100svh - 109px)); background-position: 58% center; }
   .title-orbit { top: 14%; right: 10%; width: 61vw; }
   .title-region { min-height: 90px; gap: 8px; }

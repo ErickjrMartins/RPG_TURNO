@@ -64,13 +64,13 @@ const server = createServer({ requestTimeout: 15_000, headersTimeout: 10_000 }, 
 const port = windows ? 47942 : Number(process.env.PORT ?? 8080)
 server.on('error', (error) => {
   console.error(error.code === 'EADDRINUSE'
-    ? 'A porta do jogo já está em uso. Feche a janela anterior de Reinos da Aurora e tente novamente.'
-    : `Falha ao iniciar Reinos da Aurora. ${error.message}`)
+    ? 'A porta do jogo já está em uso. Feche a janela anterior de Warjutsu e tente novamente.'
+    : `Falha ao iniciar Warjutsu. ${error.message}`)
   process.exitCode = 1
 })
 server.listen(port, windows || localAdmin ? '127.0.0.1' : '0.0.0.0', () => {
   const address = `http://127.0.0.1:${server.address().port}/`
-  console.log(`Reinos da Aurora · ${address}${localAdmin ? ' · modo de testes' : ''}`)
+  console.log(`Warjutsu · ${address}${localAdmin ? ' · modo de testes' : ''}`)
   if (windows && process.platform === 'win32') {
     execFile('rundll32.exe', ['url.dll,FileProtocolHandler', address], { windowsHide: true }, (error) => {
       if (error) console.log(`Para jogar, abra ${address} no navegador.`)

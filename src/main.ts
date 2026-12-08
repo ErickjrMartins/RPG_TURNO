@@ -77,8 +77,8 @@ root.innerHTML = `
   <div class="game-shell">
     <header class="topbar">
       <div class="view-width topbar-inner">
-        <button class="brand" type="button" data-action="title" aria-label="Reinos da Aurora, voltar ao título">
-          ${sigil}<span>Reinos da <b>Aurora</b></span>
+        <button class="brand" type="button" data-action="title" aria-label="Warjutsu, voltar ao título">
+          ${sigil}<b>Warjutsu</b>
         </button>
         <div class="topbar-actions">
           <button type="button" class="audio-button" data-action="account-open" hidden>Minha campanha</button>
@@ -89,10 +89,10 @@ root.innerHTML = `
       </div>
     </header>
     <div class="view-width player-hud-slot" data-player-hud hidden></div>
-    <main id="view" aria-busy="true"><p class="loading">Carregando Reinos da Aurora…</p></main>
+    <main id="view" aria-busy="true"><p class="loading">Carregando Warjutsu…</p></main>
     <p class="visually-hidden" role="status" data-forge-status></p>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.36.0 · BALANCEAMENTO <span data-balance-revision>${balance.revision}</span></span><span data-save-mode>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.36.1 · BALANCEAMENTO <span data-balance-revision>${balance.revision}</span></span><span data-save-mode>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!

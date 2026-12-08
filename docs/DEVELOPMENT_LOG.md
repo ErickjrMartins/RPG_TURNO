@@ -1,5 +1,10 @@
 # Registro de desenvolvimento
 
+## Warjutsu · 0.36.1
+
+- Warjutsu passa a ser o nome do jogo no menu, no cabeçalho, na aba do navegador e no atalho do Balance Studio. A edição portátil gera `warjutsu.html`.
+- A prévia privada e os identificadores de salvamento usam o mesmo endereço e armazenamento. O Chromium retomou um save criado na versão 0.36.0 e conferiu o novo título em 320, 390 e 1366 px. Passaram lint, 219 testes, builds Sites e portátil e o teste de retomada offline.
+
 ## Campanha da conta, Ninho cooperativo e medição · 0.36.0
 
 - Base no PR #61 mesclado. O menu abre uma campanha da conta que usa as telas de combate, Central e Relicário existentes. O cliente retoma batalhas e usa a revisão de balanceamento do servidor. As sementes ficam no servidor. O modo local mantém sua campanha e a simulação de recargas. [Cliente](../src/persistence/account-campaign.ts) · [API](../src/server/progression-api.ts)

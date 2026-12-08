@@ -2,7 +2,7 @@ import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, join } from 'node:path'
 
 const build = 'work/portable-build'
-const destination = process.argv[2] ?? 'dist/reinos-da-aurora.html'
+const destination = process.argv[2] ?? 'dist/warjutsu.html'
 const mime = { '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg' }
 
 async function dataUrl(path) {

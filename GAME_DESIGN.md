@@ -1,6 +1,6 @@
-# Reinos da Aurora
+# Warjutsu
 
-Documento de design inicial. **Reinos da Aurora** é o codinome provisório.
+Documento de design do jogo.
 
 ## Visão do jogo
 

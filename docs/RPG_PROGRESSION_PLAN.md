@@ -1,4 +1,4 @@
-# Plano de progressão e balanceamento — Reinos da Aurora
+# Plano de progressão e balanceamento de Warjutsu
 
 **Situação da versão 0.27.0** · Diagnóstico vigente, fórmulas e nova ordem de execução na [auditoria da arquitetura](RPG_ARCHITECTURE_AUDIT.md).
 

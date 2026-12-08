@@ -8,7 +8,7 @@ export function titleView(profile: Profile | null, error: string, online: boolea
       <div class="title-orbit" aria-hidden="true"><span></span></div>
       <div class="view-width title-content">
         <div class="eyebrow"><span></span> CRÔNICAS DO VÉU</div>
-        <h1 id="main-title"><span>Reinos da</span> Aurora</h1>
+        <h1 id="main-title">Warjutsu</h1>
         <p class="title-copy">À meia-noite, Alvor perdeu a luz e o Véu se abriu. Reúna sua equipe e atravesse a cidade interditada para conter as maldições.</p>
         <div class="title-actions">
           <button class="button primary" data-action="new">Novo jogo <span aria-hidden="true">→</span></button>
