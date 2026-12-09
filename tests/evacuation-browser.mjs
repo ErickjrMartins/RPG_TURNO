@@ -93,11 +93,34 @@ try {
     await page.getByText(/Os relés foram isolados antes da descarga/).waitFor()
     await page.getByRole('button', { name: /Seguir para Alvor/ }).click()
     await page.getByRole('heading', { name: 'A rede voltou a funcionar' }).waitFor()
-    await page.getByRole('button', { name: 'Ir à Galeria Submersa' }).waitFor()
+    await page.getByRole('button', { name: 'Ir à Galeria Submersa' }).click()
+    await page.getByText('Operação À Beira da Cheia', { exact: true }).waitFor()
+    let diverted = false
+    for (let turn = 0; turn < 26; turn++) {
+      await page.locator('.target, .result-panel').first().waitFor()
+      if (await page.locator('.result-panel').count()) break
+      if (await ready('open-floodgate').count()) {
+        await page.getByText('⚠ Enchente anunciada', { exact: true }).waitFor()
+        await ready('open-floodgate').click()
+        await page.getByRole('button', { name: 'Acionar a alavanca' }).click()
+        await page.getByText(/Comporta já usada/).waitFor()
+        diverted = true
+      } else {
+        if (await ready('charge').count()) await ready('charge').click()
+        else await ready('strike').click()
+        await page.locator('.target').first().click()
+      }
+    }
+    await page.getByRole('heading', { name: 'Vitória', exact: true }).waitFor()
+    assert.ok(diverted)
+    await page.getByText(/A comporta desviou a enchente/).waitFor()
+    await page.getByRole('button', { name: /Seguir para Alvor/ }).click()
+    await page.getByRole('heading', { name: 'A Galeria voltou a escoar' }).waitFor()
+    await page.getByRole('button', { name: 'Investigar a Cisterna das Mariposas' }).waitFor()
     assert.deepEqual(errors, [])
     await page.close()
   }
-  console.log('Resgate, duas frequências e isolamento da Subestação verificados em desktop e celular.')
+  console.log('Do resgate de Nara à comporta da Galeria, em desktop e celular.')
 } finally {
   await vite.close()
   await browser.close()

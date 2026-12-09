@@ -1,4 +1,4 @@
-import { quarantineEvacuation, substationIsolation, tunnelSignal } from '../content/campaign'
+import { galleryFlood, quarantineEvacuation, substationIsolation, tunnelSignal } from '../content/campaign'
 import { balance } from '../content/balance'
 import { abyssSpecs, effectNames, troops, type EffectKind, type Skill, type Visual } from '../content/adventure'
 import { bossMoves, bosses, type BossId } from '../content/bosses'
@@ -53,6 +53,8 @@ export interface Abyss {
 
 type Isolation = { phase: 'waiting' | 'cut' | 'discharged' } | { phase: 'overload'; deadline: number }
 
+interface Flood { waveAt: number; rear: boolean; gateOpened: boolean }
+
 export interface Battle {
   attempt: Attempt
   enemyScale: EncounterScale
@@ -79,6 +81,7 @@ export interface Battle {
   mageHealing: number
   sealed: boolean
   isolation?: Isolation
+  flood?: Flood
   signalFrequencies?: number
   evacuation?: 'holding' | 'rescued' | 'failed'
   dungeonPulseRound?: number
@@ -105,6 +108,11 @@ interface Transition {
 const {
   damage: damageConfig, resources, effects: effectConfig, oath, abyss: abyssConfig,
 } = balance.combat
+
+const openFloodgate: Skill = {
+  id: galleryFlood.skill, name: 'Abrir comporta', icon: '⇵', cost: 0, cooldown: 0, target: 'self',
+  description: 'Use a rodada para desviar a onda anunciada e expor o Patriarca. Disponível uma vez por combate.',
+}
 
 const tuneRadio: Skill = {
   id: tunnelSignal.skill, name: 'Sintonizar rádio', icon: '◉',
@@ -173,7 +181,7 @@ export function startBattle(profile: Profile): Battle {
     units,
     energy,
     cooldowns: {},
-    skills: attempt.signal ? [...skills, tuneRadio] : skills,
+    skills: attempt.signal ? [...skills, tuneRadio] : attempt.floodgate ? [...skills, openFloodgate] : skills,
     seed: attempt.seed,
     queue: [],
     reinforced: false,
@@ -249,6 +257,10 @@ export function skillUsesMacula(skill: Skill): boolean {
 
 export function skillBlocked(state: Battle, skill: Skill): string | null {
   if (state.phase !== 'player') return 'Aguarde a resolução'
+  if (skill.id === galleryFlood.skill) {
+    if (state.flood?.gateOpened) return 'Comporta já aberta'
+    return state.flood?.waveAt === state.round ? null : 'Aguarde o aviso da onda'
+  }
   if (skill.id === tunnelSignal.skill) {
     if (state.signalFrequencies === undefined || !state.nucleus) return 'Desfaça os focos primeiro'
     if (state.signalFrequencies >= tunnelSignal.frequencies) return 'Sinal restabelecido'
@@ -410,7 +422,7 @@ export function battleScore(battle: Battle): BattleScore {
     rounds: battle.round, corrosion: battle.corrosion, reinforced: battle.reinforced,
     fallen: battle.units.filter(({ id, team, hp }) => id !== quarantineEvacuation.civilianId && team === 'allies' && hp === 0).length,
     rescued: battle.evacuation === 'rescued', signalRestored: battle.signalFrequencies === tunnelSignal.frequencies,
-    isolated: battle.isolation?.phase === 'cut',
+    isolated: battle.isolation?.phase === 'cut', drained: battle.flood?.gateOpened,
   }
 }
 
@@ -433,6 +445,7 @@ function checkOutcome(state: Battle, events: BattleEvent[]): void {
       const core = encounterBoss(state.enemyScale)!
       state.units = state.units.filter((entry) => entry.team === 'allies')
       state.units.push(spawnEnemy(core))
+      if (state.attempt.floodgate) state.flood = { waveAt: state.round + 1, rear: false, gateOpened: false }
       state.nucleus = true
       state.sealed = state.attempt.encounter === 'nest' || !!state.enemyScale.dungeon?.rules.barrier
       events.push({ kind: 'summon', target: 'nucleus', text: state.sealed ? 'Barreira erguida. Abra um Abismo para romper o selo.' : `${core.name} emergiu.` })
@@ -501,6 +514,21 @@ function openAbyss(state: Battle, actor: Unit, target: Unit, targets: Unit[], sk
   }
 }
 
+function nextFlood(flood: Flood, round: number): Flood {
+  return { ...flood, waveAt: round + galleryFlood.interval, rear: !flood.rear }
+}
+
+function releaseFlood(state: Battle, events: BattleEvent[]): void {
+  const flood = state.flood
+  if (!flood || flood.waveAt !== state.round || !state.units.some(({ id, hp }) => id === 'nucleus' && hp > 0)) return
+  const targets = state.units.filter(({ team, hp, slot }) => team === 'allies' && hp > 0 && (slot >= 3) === flood.rear)
+  const row = flood.rear ? 'retaguarda' : 'vanguarda'
+  events.push({ kind: 'action', actor: 'nucleus', visual: 'blast', ability: 'Enchente', targets: targets.map(({ id }) => id),
+    text: targets.length ? `A água atingiu a ${row}.` : `A água passou pela ${row} vazia.` })
+  for (const target of targets) damage(state, target, Math.max(1, Math.round(target.maxHp * galleryFlood.damageFraction)), 'nucleus', events)
+  state.flood = nextFlood(flood, state.round)
+}
+
 export function initiative(state: Battle): Unit[] {
   const leaderBonus = state.units.find((unit) => unit.id === 'hero')?.speedBonus ?? 0
   const cap = balance.equipment.percentScaling.speedBonus.totalCap
@@ -532,7 +560,16 @@ export function playerAction(previous: Battle, skillId: string, targetId: string
   }
   state.phase = 'resolution'
   if (skill.cooldown) state.cooldowns[skill.id] = skill.cooldown + 1
-  if (skill.id === tunnelSignal.skill) {
+  if (skill.id === galleryFlood.skill && state.flood) {
+    state.flood = { ...nextFlood(state.flood, state.round), gateOpened: true }
+    const boss = state.units.find(({ id }) => id === 'nucleus')!
+    const mark = boss.effects.find(({ kind }) => kind === 'marked')
+    if (!mark || mark.strength < galleryFlood.exposure || (mark.strength === galleryFlood.exposure && mark.rounds < galleryFlood.exposureRounds)) {
+      boss.effects = [...boss.effects.filter(({ kind }) => kind !== 'marked'),
+        { kind: 'marked', strength: galleryFlood.exposure, rounds: galleryFlood.exposureRounds }]
+    }
+    events.push({ kind: 'effect', actor: actor.id, target: boss.id, text: 'A água escoou pela comporta. O Patriarca ficou exposto.' })
+  } else if (skill.id === tunnelSignal.skill) {
     const count = (state.signalFrequencies ?? 0) + 1
     state.signalFrequencies = count
     if (shieldOf(actor) < tunnelSignal.coverShield) {
@@ -659,6 +696,7 @@ export function advanceBattle(previous: Battle): Transition {
     hero.hp -= harm
     events.push({ kind: 'damage', target: 'hero', amount: harm, text: `Corrosão Interna causou ${harm} de dano.` })
   }
+  if (hero.hp > 0) releaseFlood(state, events)
   const ritual = state.enemyScale.dungeon?.rules
     ?? (state.attempt.encounter === 'hollow' && (state.attempt.challenge || state.attempt.signal) ? balance.dungeons.difficulties.nightmare : undefined)
   const ritualBoss = ritual?.pulseEvery && !state.sealed && state.units.find(({ id, hp }) => id === 'nucleus' && hp > 0)

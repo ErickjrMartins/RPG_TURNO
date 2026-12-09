@@ -500,3 +500,52 @@ it('resolve a sobrecarga na campanha da conta e entrega o bônus uma vez', async
   expect((await (await handle(final)).json()).replayed).toBe(true)
   expect((await handle(command('start', state.revision, { encounter: 'core', isolation: true }))).status).toBe(422)
 })
+
+it('valida a comporta na campanha da conta e só entrega o bônus uma vez', async () => {
+  const { handle } = setup()
+  let { state } = await tutorial(handle)
+  for (const encounter of ['gate', 'watch', 'hollow', 'core']) {
+    const wanted = { gate: 'dawn-brooch', hollow: 'veil-edge', core: 'ash-mantle' }[encounter]
+    if (wanted) {
+      const gear = state.campaign.profile.relicary.relics.find(({ id }) => id === wanted)
+      const equipped = await handle(command('equip', state.revision, { key: gear.key }))
+      expect(equipped.status).toBe(200)
+      state = await equipped.json()
+    }
+    state = (await play(handle, state.revision, encounter)).state
+  }
+
+  const entered = await handle(command('start', state.revision, { encounter: 'drowned', floodgate: true }))
+  expect(entered.status).toBe(200)
+  state = await entered.json()
+  const { id: attempt, floodgate } = state.campaign.profile.pending
+  expect(floodgate).toBe(true)
+  const open = () => command('turn', state.revision, { attempt, skill: 'open-floodgate', target: 'hero' })
+  expect((await handle(open())).status).toBe(422)
+
+  let diverted = false
+  let final
+  for (let turn = 0; state.campaign.battle && turn < 26; turn++) {
+    const { skills } = state.campaign.battle
+    const ready = (id) => skills.find((skill) => skill.id === id && !skill.blocked && skill.targets.length)
+    const skill = ready('open-floodgate') ?? ready('charge') ?? ready('strike')
+    final = command('turn', state.revision, { attempt, skill: skill.id, target: skill.targets[0] })
+    const response = await handle(final)
+    expect(response.status).toBe(200)
+    state = await response.json()
+    if (skill.id === 'open-floodgate') {
+      diverted = true
+      expect(state.campaign.battle.display.flood.gateOpened).toBe(true)
+      expect((await handle(open())).status).toBe(422)
+    }
+  }
+  expect(diverted).toBe(true)
+  expect(state.receipt.outcome.phase).toBe('victory')
+  expect(state.campaign.profile.campaign.zones.drowned.drained).toBe(true)
+  expect(state.campaign.profile.loot.history[0].awards).toContainEqual({
+    kind: 'stock', item: 'pin-guard', amount: 1, source: 'mission:gallery-floodgate',
+  })
+  const replay = await (await handle(final)).json()
+  expect(replay.replayed).toBe(true)
+  expect(replay.campaign.profile.relicary.stock['pin-guard']).toBe(state.campaign.profile.relicary.stock['pin-guard'])
+})

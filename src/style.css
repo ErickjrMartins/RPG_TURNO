@@ -898,3 +898,9 @@ img { max-width: 100%; }
   outline: 1px solid #eeb36b;
   outline-offset: 2px;
 }
+
+.unit-label.flood-target:not(.fallen) {
+  outline: 2px solid #7ed7dd;
+  outline-offset: 2px;
+}
+.unit-label .flood-label { color: #a4edf1; }

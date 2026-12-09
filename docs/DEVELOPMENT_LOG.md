@@ -1,5 +1,12 @@
 # Registro de desenvolvimento
 
+## À Beira da Cheia na Galeria Submersa · 0.41.0
+
+- A Central encaminha a operação da Galeria após a Subestação. As ondas do Patriarca alternam a vanguarda e a retaguarda e são anunciadas na arena. Abrir a comporta desvia uma onda por luta e expõe o chefe. [Combate](../src/domain/battle.ts)
+- A vitória depois de usar a comporta concede um Prego de Defesa uma vez por campanha. A Central registra a drenagem e aponta a Cisterna das Mariposas. [Recompensa](../src/domain/campaign.ts) · [Rota](../src/ui/tutorial.ts)
+- A simulação com Lâmina do Limiar, Manto de Vigília e Broche do Alvorecer produziu 20 vitórias com objetivo por classe em 20 sementes. Com apenas o Broche, Vanguarda venceu 20, Atirador 3 e Canalizador 5. A Central destaca o preparo do equipamento antes da expedição.
+- Passaram lint, TypeScript, build Sites e 242 testes. O Chromium verificou a sequência do resgate à comporta em 390 e 1366 px. A campanha autenticada confirmou a janela de uso, o bloqueio de nova ativação e o resgate único no reenvio do resultado.
+
 ## Rede Contida na Subestação do Véu · 0.40.0
 
 - O Túnel leva à operação opcional da Subestação. A Calamidade ativa os relés na metade da Vida e abre duas rodadas para interromper a sobrecarga. O prazo é mostrado na arena. Relés restantes descarregam contra a formação. [Combate](../src/domain/battle.ts)

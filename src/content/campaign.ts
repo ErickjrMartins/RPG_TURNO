@@ -6,6 +6,11 @@ import type { RelicId, StockId } from './relics'
 export const regions = { fields: 'Distrito Interditado', marsh: 'Galerias Subterrâneas', ridge: 'Coberturas de Alvor' } as const
 export type Region = keyof typeof regions
 
+export const galleryFlood = {
+  skill: 'open-floodgate', interval: 3, damageFraction: .09, exposure: .28, exposureRounds: 2,
+  reward: 'pin-guard',
+} as const
+
 export const substationIsolation = {
   rounds: 2, dischargePerRelay: .07, reward: 'refinement-stone',
   stats: { hp: 22, power: 0, defense: 3, speed: 0 },
