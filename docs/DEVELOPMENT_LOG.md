@@ -1,5 +1,12 @@
 # Registro de desenvolvimento
 
+## Escamas do Véu na Cisterna das Mariposas · 0.42.0
+
+- A Matriarca anuncia quem vai receber o Estouro de Escamas. A operação inclui um comando para transferir o impacto com dano reduzido ou se proteger em formação solo. [Configuração](../src/content/campaign.ts) · [Combate](../src/domain/battle.ts) · [Interface](../src/ui/combat.ts)
+- Vencer com uma cobertura bem-sucedida rende um Prego de Precisão uma vez por campanha. O servidor calcula o resultado e reutiliza o recibo no reenvio. A Central indica a Cobertura da Geada após a vitória. [Recompensa](../src/domain/campaign.ts) · [Rota](../src/ui/tutorial.ts)
+- Em 20 sementes por classe, com Broche do Alvorecer, Lâmina do Limiar e Manto de Vigília, Vanguarda, Atirador e Canalizador venceram e cumpriram o objetivo em todas as execuções. Foram usados ataques de maior potência disponível e uma cobertura por combate.
+- Passaram lint, TypeScript, build Sites e 247 testes automatizados. O Chromium validou a sequência do resgate de Nara até a entrada na Cobertura da Geada em 390 e 1366 px. Os testes cobriram alvo inválido, marca sem alvo, escudo ativo e resgate único do bônus.
+
 ## À Beira da Cheia na Galeria Submersa · 0.41.0
 
 - A Central encaminha a operação da Galeria após a Subestação. As ondas do Patriarca alternam a vanguarda e a retaguarda e são anunciadas na arena. Abrir a comporta desvia uma onda por luta e expõe o chefe. [Combate](../src/domain/battle.ts)

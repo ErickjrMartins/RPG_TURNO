@@ -1,4 +1,4 @@
-import { galleryFlood, quarantineEvacuation, substationIsolation, tunnelSignal } from '../content/campaign'
+import { cisternCover, galleryFlood, quarantineEvacuation, substationIsolation, tunnelSignal } from '../content/campaign'
 import { balance } from '../content/balance'
 import { abyssSpecs, effectNames, troops, type EffectKind, type Skill, type Visual } from '../content/adventure'
 import { bossMoves, bosses, type BossId } from '../content/bosses'
@@ -54,6 +54,7 @@ export interface Abyss {
 type Isolation = { phase: 'waiting' | 'cut' | 'discharged' } | { phase: 'overload'; deadline: number }
 
 interface Flood { waveAt: number; rear: boolean; gateOpened: boolean }
+interface Cistern { strikeAt: number; mark?: string; cover?: string; protected: boolean }
 
 export interface Battle {
   attempt: Attempt
@@ -82,6 +83,7 @@ export interface Battle {
   sealed: boolean
   isolation?: Isolation
   flood?: Flood
+  cistern?: Cistern
   signalFrequencies?: number
   evacuation?: 'holding' | 'rescued' | 'failed'
   dungeonPulseRound?: number
@@ -108,6 +110,11 @@ interface Transition {
 const {
   damage: damageConfig, resources, effects: effectConfig, oath, abyss: abyssConfig,
 } = balance.combat
+
+const coverAlly: Skill = {
+  id: cisternCover.skill, name: 'Cobrir aliado', icon: '◈', cost: 0, cooldown: 0, target: 'ally',
+  description: 'Use sua ação para outro aliado interceptar o ataque com dano reduzido. Se estiver sozinho, proteja-se.',
+}
 
 const openFloodgate: Skill = {
   id: galleryFlood.skill, name: 'Abrir comporta', icon: '⇵', cost: 0, cooldown: 0, target: 'self',
@@ -181,7 +188,7 @@ export function startBattle(profile: Profile): Battle {
     units,
     energy,
     cooldowns: {},
-    skills: attempt.signal ? [...skills, tuneRadio] : attempt.floodgate ? [...skills, openFloodgate] : skills,
+    skills: attempt.signal ? [...skills, tuneRadio] : attempt.floodgate ? [...skills, openFloodgate] : attempt.cisternCover ? [...skills, coverAlly] : skills,
     seed: attempt.seed,
     queue: [],
     reinforced: false,
@@ -239,6 +246,11 @@ export function shieldOf(entry: Unit): number {
 
 export function availableTargets(state: Battle, skill: Skill): Unit[] {
   const living = state.units.filter((entry) => entry.hp > 0)
+  if (skill.id === cisternCover.skill) {
+    const allies = living.filter(({ team }) => team === 'allies')
+    if (allies.length === 1) return allies
+    return allies.filter(({ id }) => id !== state.cistern?.mark)
+  }
   if (skill.target === 'self') return living.filter((entry) => entry.id === 'hero')
   if (skill.target === 'allies') return living.filter((entry) => entry.id === 'hero')
   if (skill.target === 'ally') return living.filter((entry) => entry.team === 'allies')
@@ -257,6 +269,9 @@ export function skillUsesMacula(skill: Skill): boolean {
 
 export function skillBlocked(state: Battle, skill: Skill): string | null {
   if (state.phase !== 'player') return 'Aguarde a resolução'
+  if (skill.id === cisternCover.skill) {
+    return state.cistern?.strikeAt === state.round && state.cistern.mark ? null : 'Aguarde a marca da Matriarca'
+  }
   if (skill.id === galleryFlood.skill) {
     if (state.flood?.gateOpened) return 'Comporta já aberta'
     return state.flood?.waveAt === state.round ? null : 'Aguarde o aviso da onda'
@@ -422,7 +437,7 @@ export function battleScore(battle: Battle): BattleScore {
     rounds: battle.round, corrosion: battle.corrosion, reinforced: battle.reinforced,
     fallen: battle.units.filter(({ id, team, hp }) => id !== quarantineEvacuation.civilianId && team === 'allies' && hp === 0).length,
     rescued: battle.evacuation === 'rescued', signalRestored: battle.signalFrequencies === tunnelSignal.frequencies,
-    isolated: battle.isolation?.phase === 'cut', drained: battle.flood?.gateOpened,
+    isolated: battle.isolation?.phase === 'cut', drained: battle.flood?.gateOpened, covered: battle.cistern?.protected,
   }
 }
 
@@ -446,6 +461,7 @@ function checkOutcome(state: Battle, events: BattleEvent[]): void {
       state.units = state.units.filter((entry) => entry.team === 'allies')
       state.units.push(spawnEnemy(core))
       if (state.attempt.floodgate) state.flood = { waveAt: state.round + 1, rear: false, gateOpened: false }
+      if (state.attempt.cisternCover) state.cistern = { strikeAt: state.round + 1, protected: false }
       state.nucleus = true
       state.sealed = state.attempt.encounter === 'nest' || !!state.enemyScale.dungeon?.rules.barrier
       events.push({ kind: 'summon', target: 'nucleus', text: state.sealed ? 'Barreira erguida. Abra um Abismo para romper o selo.' : `${core.name} emergiu.` })
@@ -529,6 +545,36 @@ function releaseFlood(state: Battle, events: BattleEvent[]): void {
   state.flood = nextFlood(flood, state.round)
 }
 
+function resolveCisternStrike(state: Battle, events: BattleEvent[]): void {
+  const cistern = state.cistern
+  if (!cistern?.mark || cistern.strikeAt !== state.round || !state.units.some(({ id, hp }) => id === 'nucleus' && hp > 0)) return
+  const target = state.units.find(({ id, hp }) => id === (cistern.cover ?? cistern.mark) && hp > 0)
+  state.cistern = { strikeAt: state.round + cisternCover.interval, protected: cistern.protected }
+  if (!target) {
+    events.push({ kind: 'effect', actor: 'nucleus', text: 'A marca se desfez quando seu alvo caiu.' })
+    return
+  }
+  events.push({ kind: 'action', actor: 'nucleus', visual: 'hex', ability: 'Estouro de Escamas', targets: [target.id],
+    text: `As escamas explodiram sobre ${target.name}.` })
+  const multiplier = cistern.cover ? cisternCover.coveredDamage : 1
+  damage(state, target, Math.max(1, Math.round(target.maxHp * cisternCover.damageFraction * multiplier)), 'nucleus', events)
+  if (cistern.cover && target.hp > 0) {
+    state.cistern.protected = true
+    events.push({ kind: 'effect', target: target.id, text: 'Cobertura bem-sucedida.' })
+  }
+}
+
+function announceCisternStrike(state: Battle, events: BattleEvent[]): void {
+  const cistern = state.cistern
+  if (!cistern || cistern.strikeAt !== state.round) return
+  const boss = state.units.find(({ id, hp }) => id === 'nucleus' && hp > 0)
+  if (!boss) return
+  const target = targetsForNpc(state, boss)[0]
+  if (!target) return
+  state.cistern = { ...cistern, mark: target.id }
+  events.push({ kind: 'effect', actor: boss.id, target: target.id, text: `A Matriarca marcou ${target.name} para o Estouro de Escamas.` })
+}
+
 export function initiative(state: Battle): Unit[] {
   const leaderBonus = state.units.find((unit) => unit.id === 'hero')?.speedBonus ?? 0
   const cap = balance.equipment.percentScaling.speedBonus.totalCap
@@ -569,6 +615,9 @@ export function playerAction(previous: Battle, skillId: string, targetId: string
         { kind: 'marked', strength: galleryFlood.exposure, rounds: galleryFlood.exposureRounds }]
     }
     events.push({ kind: 'effect', actor: actor.id, target: boss.id, text: 'A água escoou pela comporta. O Patriarca ficou exposto.' })
+  } else if (skill.id === cisternCover.skill && state.cistern) {
+    state.cistern = { ...state.cistern, cover: target.id }
+    events.push({ kind: 'effect', actor: actor.id, target: target.id, text: `${target.name} se preparou para receber as escamas.` })
   } else if (skill.id === tunnelSignal.skill) {
     const count = (state.signalFrequencies ?? 0) + 1
     state.signalFrequencies = count
@@ -633,7 +682,8 @@ export function advanceBattle(previous: Battle): Transition {
   const actorId = state.queue.shift()
   if (actorId) {
     const actor = state.units.find((entry) => entry.id === actorId)
-    if (actor && actor.hp > 0) {
+    // The telegraphed strike replaces the Matriarch's regular action on marked rounds.
+    if (actor && actor.hp > 0 && !(actor.id === 'nucleus' && state.cistern?.mark && state.cistern.strikeAt === state.round)) {
       const targets = targetsForNpc(state, actor)
       const wounded = state.units.find((entry) => entry.team === actor.team && entry.id !== actor.id && entry.hp > 0 && entry.hp < entry.maxHp * 0.33)
       if (targets[0]?.id === quarantineEvacuation.civilianId && actor.id === quarantineEvacuation.focusId && state.evacuation === 'holding') {
@@ -669,6 +719,7 @@ export function advanceBattle(previous: Battle): Transition {
     checkOutcome(state, events)
     return { state, events }
   }
+  resolveCisternStrike(state, events)
   for (const entry of state.units) {
     if (entry.hp <= 0) continue
     for (const effect of entry.effects) {
@@ -726,6 +777,7 @@ export function advanceBattle(previous: Battle): Transition {
       if (wounded) heal(wounded, Math.max(1, wounded.maxHp * allyHeal), hero.id, events)
     }
     state.round++
+    announceCisternStrike(state, events)
     state.energy = Math.min(resources.energyCap, state.energy + resources.energyPerRound + (state.setEffects?.roundEnergy ?? 0))
     for (const key of Object.keys(state.cooldowns)) state.cooldowns[key] = Math.max(0, (state.cooldowns[key] ?? 0) - 1)
     state.phase = 'player'
