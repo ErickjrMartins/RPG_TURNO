@@ -1,7 +1,7 @@
 import { balance } from '../content/balance'
 import { abyssSpecs, effectNames, encounters, items, type Skill } from '../content/adventure'
 import { boundCurses, boundCurseIds } from '../content/bindings'
-import { quarantineEvacuation, regions, substationIsolation, tunnelSignal, zone } from '../content/campaign'
+import { galleryFlood, quarantineEvacuation, regions, substationIsolation, tunnelSignal, zone } from '../content/campaign'
 import { equipmentTier } from '../content/equipment-tiers'
 import { enemyCategoryNames } from '../content/enemy-categories'
 import { dungeonDifficultyNames } from '../content/dungeon-modes'
@@ -44,20 +44,22 @@ function healthBar(unit: Unit, shield: number): string {
       style="--hp:${life}%;--shield:${ward}%"><i></i>${shield ? '<em aria-hidden="true"></em>' : ''}</span>`
 }
 
-function unitLabel(unit: Unit, actionable: boolean, affected: boolean, aura: boolean): string {
+function unitLabel(unit: Unit, actionable: boolean, affected: boolean, aura: boolean, flooded: boolean): string {
   const point = pointFor(unit)
   const shield = shieldOf(unit)
   const effects = unit.effects.map((effect) => effectNames[effect.kind])
   const level = unit.bindingRank ?? (unit.boss ? undefined : unit.level)
   const tag = actionable ? 'button' : 'div'
+  const threat = flooded ? '<span class="condition flood-label">Na rota da água</span>' : ''
   const relay = substationIsolation.relays.some(({ id }) => id === unit.id)
   const control = actionable ? `type="button" data-action="target" data-value="${unit.id}" aria-label="Selecionar alvo: ${safe(unit.name)}, ${unit.hp} de ${unit.maxHp} de vida"` : ''
-  return `<${tag} ${control} class="unit-label ${unit.team} ${unit.hp === 0 ? 'fallen' : ''} ${actionable ? 'actionable' : ''} ${affected ? 'area-target' : ''} ${relay ? 'isolation-relay' : ''} ${aura ? 'abyss-unit' : ''}"
+  return `<${tag} ${control} class="unit-label ${unit.team} ${unit.hp === 0 ? 'fallen' : ''} ${actionable ? 'actionable' : ''} ${affected ? 'area-target' : ''} ${relay ? 'isolation-relay' : ''} ${flooded ? 'flood-target' : ''} ${aura ? 'abyss-unit' : ''}"
       style="--lane:${(unit.slot % 3) - 1};--x:${point.x / arenaWidth * 100}%;--y:${point.y / arenaHeight * 100}%">
     <strong${unit.boss ? ' class="visually-hidden"' : ''}>${safe(unit.name)}</strong>
     ${healthBar(unit, shield)}
     <small>${level ? `Nv. ${level} · ` : ''}${unit.category && unit.category !== 'common' && !unit.boss ? `${enemyCategoryNames[unit.category]} · ` : ''}${unit.hp} / ${unit.maxHp}${shield > 0 ? ` · ${shield} escudo` : ''}</small>
     ${effects.length ? `<span class="condition">${effects.join(' · ')}</span>` : ''}
+    ${threat}
   </${tag}>`
 }
 
@@ -101,6 +103,15 @@ export function battleView(display: BattleDisplay) {
     : battle.evacuation === 'rescued' ? 'Nara está a salvo. Conclua a purificação.' : 'A evacuação falhou. A purificação do Posto continua.'
   const signal = battle.signalFrequencies
   const tuning = selected.id === tunnelSignal.skill
+  const openingGate = selected.id === galleryFlood.skill
+  const flood = battle.flood
+  const imminentFlood = flood?.waveAt === battle.round
+  const floodedRow = flood?.rear ? 'retaguarda' : 'vanguarda'
+  const floodMessage = flood
+    ? `${imminentFlood ? 'Enchente nesta rodada' : `Próxima onda na rodada ${flood.waveAt}`} na ${floodedRow}. ${flood.gateOpened
+      ? 'Comporta já usada.' : 'Abra a comporta na rodada da enchente para desviar a água e expor o Patriarca.'}`
+    : 'Derrote os inimigos que bloqueiam as comportas. A água começa a subir quando o Patriarca emerge.'
+
   const signalMessage = signal === tunnelSignal.frequencies ? 'Transmissão entregue. Derrote o núcleo para concluir a operação.'
     : !battle.nucleus ? 'Desfaça os focos para ligar o rádio.'
       : relayWarning ? 'O Pulso Ritual bloqueia o rádio nesta rodada. Você pode romper o pulso com um Abismo.'
@@ -130,6 +141,9 @@ export function battleView(display: BattleDisplay) {
         : battle.dungeonPulseRound ? 'Pulso Ritual iminente. Abra um Abismo para interromper ou proteja a equipe.'
           : heroArriving ? `<q>${ownClass.entranceLine}</q>` : isGate && battle.reinforced ? 'O Custódio entrou na segunda fase. Atenção ao Corte do Véu.'
             : dungeon ? 'Derrote a primeira onda e vença o chefe da masmorra.' : location.intro}</p>
+      ${battle.attempt.floodgate ? `<p class="signal-progress" role="status">
+        <strong>${imminentFlood ? '⚠ Enchente anunciada' : 'Operação À Beira da Cheia'}</strong>
+        <span>${floodMessage}</span></p>` : ''}
       ${isolation ? `<p class="battle-warning" role="status">
         <strong>${isolation.phase === 'overload' ? '⚠ Sobrecarga da Subestação' : 'Operação Rede Contida'}</strong>
         <span>${isolationMessage}</span></p>` : ''}
@@ -147,7 +161,8 @@ export function battleView(display: BattleDisplay) {
   const arena = `
         <div class="arena-world ${opening && !skip ? 'abyss-opening' : ''}">
           <div class="arena-canvas" data-stage-slot aria-hidden="true"></div>
-          ${battle.units.map((unit) => unitLabel(unit, targets.some((target) => target.id === unit.id), area.has(unit.id), Boolean(affectedByAbyss(unit)))).join('')}
+          ${battle.units.map((unit) => unitLabel(unit, targets.some((target) => target.id === unit.id), area.has(unit.id), Boolean(affectedByAbyss(unit)),
+            imminentFlood && unit.team === 'allies' && unit.hp > 0 && (unit.slot >= 3) === flood?.rear)).join('')}
         </div>
         <div class="arena-badges"><span>CONTENÇÃO DE ALVOR</span><span>RODADA ${battle.round}</span><span class="arena-enemy-badge">MALDIÇÕES DO VÉU</span></div>
         ${active ? `<div class="abyss-banner" role="status"><b>${spec.name}</b><span>${active.rounds} ${active.rounds === 1 ? 'rodada restante' : 'rodadas restantes'}</span></div>` : ''}`
@@ -178,7 +193,7 @@ export function battleView(display: BattleDisplay) {
             ${canJura ? `<small>+${Math.round(oath.potencyBonus * 100)}% de potência · −${cost} Vida · +1 Corrosão (${oath.corrosionDamage} de dano por acúmulo no fim da rodada)</small>` : ''}
           </div>` : ''}
           <div class="target-list">
-            ${canAct && !selectedBlocked ? `<span class="field-label">${tuning ? 'Comando de campo' : selected.target === 'row' ? 'Escolha uma fileira' : selected.target === 'allies' ? 'Área aliada' : selected.target === 'lowest-ally' ? 'Aliado com menor porcentagem de Vida' : 'Escolha o alvo'}</span>${targets.map((target) => `<button class="small-button target" data-action="target" data-value="${target.id}" ${lesson?.target ? 'data-tutorial-highlight' : ''}>${tuning ? 'Ajustar frequência' : selected.target === 'allies' ? (selected.abyss ? 'Abrir Abismo' : 'Toda a formação') : safe(target.name)}</button>`).join('')}` : ''}
+            ${canAct && !selectedBlocked ? `<span class="field-label">${tuning || openingGate ? 'Comando de campo' : selected.target === 'row' ? 'Escolha uma fileira' : selected.target === 'allies' ? 'Área aliada' : selected.target === 'lowest-ally' ? 'Aliado com menor porcentagem de Vida' : 'Escolha o alvo'}</span>${targets.map((target) => `<button class="small-button target" data-action="target" data-value="${target.id}" ${lesson?.target ? 'data-tutorial-highlight' : ''}>${tuning ? 'Ajustar frequência' : openingGate ? 'Acionar a alavanca' : selected.target === 'allies' ? (selected.abyss ? 'Abrir Abismo' : 'Toda a formação') : safe(target.name)}</button>`).join('')}` : ''}
           </div>
           <p class="form-error" role="status">${safe(error)}</p>
           ${error && (battle.phase === 'victory' || battle.phase === 'defeat') ? '<button class="small-button" data-action="save-result">Tentar salvar novamente</button>' : ''}
@@ -194,7 +209,7 @@ export function battleView(display: BattleDisplay) {
 }
 
 export function resultView(battle: Battle, profile: Profile, earned: { gold: number; xp: number; dailyLoss: number; capacityLoss: number }): string {
-  const { attempt: { encounter, id: attemptId, tier: tierId, difficulty }, evacuation, signalFrequencies: signal, isolation } = battle
+  const { attempt: { encounter, id: attemptId, tier: tierId, difficulty }, evacuation, signalFrequencies: signal, isolation, flood } = battle
   const victory = battle.phase === 'victory'
   const reward = encounters[encounter].reward
   const brooch = victory && encounter === 'ruins' ? starterBrooch(profile) : undefined
@@ -225,6 +240,9 @@ export function resultView(battle: Battle, profile: Profile, earned: { gold: num
         }).join('')}</ul>` : ''}
         ${receipt ? `<details class="loot-details"><summary>Registro da recompensa</summary>${lootReceipt(receipt)}</details>` : ''}
         ${order && dungeon ? `<p>Arma por encomenda · ${rarityLabel(order.rarity)} · ${order.available}/${order.cost} ${safe(dungeon.material)}</p>` : ''}
+        ${victory && battle.attempt.floodgate ? `<p>${flood?.gateOpened
+          ? 'A comporta desviou a enchente. A Central confirmou a abertura da passagem e você recebeu um Prego de Defesa.'
+          : 'A Galeria foi purificada. Você pode voltar para testar a comporta na próxima operação.'}</p>` : ''}
         ${victory && isolation ? `<p>${isolation.phase === 'cut'
           ? 'Os relés foram isolados antes da descarga. A Central recuperou a rede e você recebeu uma Pedra de Fortalecimento.'
           : 'A Subestação foi purificada. Você pode voltar para isolar os dois relés antes da descarga.'}</p>` : ''}
@@ -246,7 +264,9 @@ export function resultView(battle: Battle, profile: Profile, earned: { gold: num
           ${victory && encounter === 'hollow' && !difficulty && !profile.campaign.zones.core?.clears ? `<button class="button secondary" data-action="substation-isolation">Ir à Subestação do Véu</button>
             <button class="small-button" data-action="relicary">Preparar equipamento</button>` : ''}
           ${victory && isolation?.phase === 'discharged' ? '<button class="button secondary" data-action="substation-isolation">Tentar isolar os relés</button>' : ''}
-          ${victory && encounter === 'core' && !difficulty && !profile.campaign.zones.drowned?.clears ? '<button class="button secondary" data-action="expedition" data-value="drowned">Ir à Galeria Submersa</button>' : ''}
+          ${victory && encounter === 'core' && !difficulty && !profile.campaign.zones.drowned?.clears ? '<button class="button secondary" data-action="gallery-floodgate">Ir à Galeria Submersa</button>' : ''}
+          ${victory && battle.attempt.floodgate && !flood?.gateOpened ? '<button class="button secondary" data-action="gallery-floodgate">Tentar abrir a comporta</button>' : ''}
+          ${victory && encounter === 'drowned' && !difficulty && !profile.campaign.zones.mothvault?.clears ? '<button class="button secondary" data-action="expedition" data-value="mothvault">Investigar a Cisterna das Mariposas</button>' : ''}
           ${order ? '<button class="button secondary" data-action="dungeon-commissions">Ver encomendas</button>' : ''}
           ${victory && earned.capacityLoss && encounter !== 'ruins' ? '<button class="button secondary" data-action="relicary">Abrir Relicário</button>' : ''}
           ${victory && encounter === 'ruins' ? '<button class="button secondary" data-action="relicary" data-value="dawn-brooch">Melhorar o Broche</button>' : ''}

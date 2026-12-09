@@ -118,6 +118,12 @@ Depois de vencer o Túnel do Silêncio, o jogador pode iniciar a operação Rede
 
 A vitória com os dois relés destruídos antes da descarga concede uma Pedra de Fortalecimento uma vez por campanha. A Central registra a restauração da rede e aponta a Galeria Submersa. É possível vencer a expedição e tentar o isolamento novamente. As modalidades normal, Romper Selo e as masmorras mantêm regras próprias.
 
+### À Beira da Cheia na Galeria Submersa
+
+Após a Subestação, a Central oferece a operação opcional da Galeria. Quando o Patriarca das Raízes emerge, a água passa pela vanguarda e pela retaguarda em ondas alternadas. O aviso mostra a rodada e a fileira atingida. Cada onda alcança apenas os aliados vivos na fileira anunciada.
+
+O comando **Abrir comporta** usa a ação da rodada para desviar uma onda anunciada, uma vez por combate. Abri-la deixa o Patriarca marcado até o próximo turno do jogador. Vencer após usar a comporta rende um Prego de Defesa uma vez por campanha. A Central aponta a Cisterna das Mariposas. As modalidades normal, Romper Selo e as masmorras mantêm suas regras.
+
 ## Sistemas
 
 ### Cidade e economia

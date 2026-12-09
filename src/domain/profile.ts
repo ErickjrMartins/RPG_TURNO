@@ -43,6 +43,7 @@ export interface Attempt {
   evacuation?: true
   signal?: true
   isolation?: true
+  floodgate?: true
   tier?: number
   teamSize?: number
   difficulty?: DungeonDifficulty
@@ -169,6 +170,8 @@ function isRecruit(value: unknown): value is Recruit {
 function isAttempt(value: unknown): value is Attempt {
   return isRecord(value) && isCount(value.id) && value.id > 0 && isEncounter(value.encounter)
     && isCount(value.seed) && value.seed <= 0xffffffff
+    && (value.floodgate === undefined || (value.floodgate === true && value.encounter === 'drowned'
+      && value.difficulty === undefined && value.challenge === undefined && value.tier === undefined))
     && (value.isolation === undefined || (value.isolation === true && value.encounter === 'core'
       && value.difficulty === undefined && value.challenge === undefined && value.tier === undefined))
     && (value.signal === undefined || (value.signal === true && value.encounter === 'hollow'
@@ -262,14 +265,18 @@ export function decodeProfile(value: unknown): Profile | null {
   return null
 }
 
-export function startAttempt(profile: Profile, encounter: EncounterId, seed: number, options: { challenge?: boolean; evacuation?: boolean; signal?: boolean; isolation?: boolean; teamSize?: number; tier?: number; difficulty?: DungeonDifficulty } = {}): Profile {
+export function startAttempt(profile: Profile, encounter: EncounterId, seed: number, options: { challenge?: boolean; evacuation?: boolean; signal?: boolean; isolation?: boolean; floodgate?: boolean; teamSize?: number; tier?: number; difficulty?: DungeonDifficulty } = {}): Profile {
   if (profile.pending) {
     if (profile.pending.encounter !== encounter || (options.signal === true && !profile.pending.signal)
-        || (options.isolation === true && !profile.pending.isolation) || (options.tier !== undefined && options.tier !== profile.pending.tier)
+        || (options.isolation === true && !profile.pending.isolation) || (options.floodgate === true && !profile.pending.floodgate) || (options.tier !== undefined && options.tier !== profile.pending.tier)
         || (options.difficulty !== undefined && options.difficulty !== profile.pending.difficulty)) {
       throw new Error('Conclua o encontro atual antes de abrir outro.')
     }
     return profile
+  }
+  if (options.floodgate && (encounter !== 'drowned' || options.difficulty || options.challenge || options.isolation
+    || options.evacuation || options.signal || options.tier !== undefined || profile.campaign.zones.drowned?.drained)) {
+    throw new Error('Esta operação das comportas está indisponível.')
   }
   if (options.isolation && (encounter !== 'core' || options.difficulty || options.challenge || options.signal || options.evacuation || options.tier !== undefined
     || profile.campaign.zones.core?.isolated)) throw new Error('Esta operação na Subestação está indisponível.')
@@ -295,6 +302,7 @@ export function startAttempt(profile: Profile, encounter: EncounterId, seed: num
   return {
     ...profile,
     pending: { id: profile.nextAttempt, encounter, seed,
+      ...(options.floodgate ? { floodgate: true as const } : {}),
       ...(options.isolation ? { isolation: true as const } : {}),
       ...(options.signal ? { signal: true as const } : {}),
       ...(options.evacuation ? { evacuation: true as const } : {}),

@@ -37,10 +37,19 @@ export function firstOperation(profile: Profile) {
   const watch = profile.campaign.zones.watch
   const hollow = profile.campaign.zones.hollow
   const core = profile.campaign.zones.core
-  if (core?.clears && !profile.campaign.zones.drowned?.clears) return `<section class="panel operation-guide">
+  const gallery = profile.campaign.zones.drowned
+  if (gallery?.clears && !profile.campaign.zones.mothvault?.clears) return `<section class="panel operation-guide">
+    <div><h2>${gallery.drained ? 'A Galeria voltou a escoar' : 'A Galeria foi purificada'}</h2>
+      <p>O caminho leva à Cisterna das Mariposas. A equipe de Alvor avistou escamas nas paredes da passagem.</p></div>
+    <button class="button primary" data-action="expedition" data-value="mothvault">Investigar a Cisterna das Mariposas</button>
+  </section>`
+  if (core?.clears && !gallery?.clears) return `<section class="panel operation-guide">
     <div><h2>${core.isolated ? 'A rede voltou a funcionar' : 'A Subestação foi purificada'}</h2>
-      <p>A Central detectou outro foco nas galerias de drenagem de Alvor.</p></div>
-    <button class="button primary" data-action="expedition" data-value="drowned">Ir à Galeria Submersa</button>
+      <p>A Central detectou outro foco nas galerias de drenagem. Equipe as recompensas da campanha antes de enfrentar a enchente.</p></div>
+    <div class="goal-actions">
+      <button class="button primary" data-action="gallery-floodgate">Ir à Galeria Submersa</button>
+      <button class="small-button" data-action="relicary">Preparar equipamento</button>
+    </div>
   </section>`
   if (hollow?.clears && !core?.clears) return `<section class="panel operation-guide">
     <div><h2>${hollow.signalRestored ? 'A Central recebeu o sinal' : 'A Subestação do Véu'}</h2>

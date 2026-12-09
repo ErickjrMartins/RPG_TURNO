@@ -94,7 +94,7 @@ root.innerHTML = `
     <main id="view" aria-busy="true"><p class="loading">Carregando Warjutsu…</p></main>
     <p class="visually-hidden" role="status" data-forge-status></p>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.40.0 · BALANCEAMENTO <span data-balance-revision>${balance.revision}</span></span><span data-save-mode>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.41.0 · BALANCEAMENTO <span data-balance-revision>${balance.revision}</span></span><span data-save-mode>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!
@@ -671,7 +671,7 @@ async function createHero(): Promise<void> {
 
 function begin(encounter: EncounterId, options?: Parameters<typeof startAttempt>[3]): void {
   if (account) {
-    void accountSave(accountAction('start', { encounter, challenge: options?.challenge, evacuation: options?.evacuation, signal: options?.signal, isolation: options?.isolation,
+    void accountSave(accountAction('start', { encounter, challenge: options?.challenge, evacuation: options?.evacuation, signal: options?.signal, isolation: options?.isolation, floodgate: options?.floodgate,
       difficulty: options?.difficulty, tier: options?.tier, teamSize: encounter === 'nest' ? options?.teamSize : undefined }),
     (state) => { if (state.battle) enterBattle(state.battle) })
     return
@@ -1354,6 +1354,7 @@ root.addEventListener('click', (event) => {
     case 'recharge-claim': void campaign((current) => claimRecharge(current, Number(value), Date.now())); return
     case 'challenge': challenge = !challenge; break
     case 'nest-size': partySize = Number(value); break
+    case 'gallery-floodgate': begin('drowned', { floodgate: true }); return
     case 'substation-isolation': begin('core', { isolation: true }); return
     case 'tunnel-signal': begin('hollow', { signal: true }); return
     case 'quarantine-rescue': begin('watch', { evacuation: true }); return
