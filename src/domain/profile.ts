@@ -45,6 +45,7 @@ export interface Attempt {
   isolation?: true
   floodgate?: true
   cisternCover?: true
+  frostAmbush?: true
   tier?: number
   teamSize?: number
   difficulty?: DungeonDifficulty
@@ -171,6 +172,8 @@ function isRecruit(value: unknown): value is Recruit {
 function isAttempt(value: unknown): value is Attempt {
   return isRecord(value) && isCount(value.id) && value.id > 0 && isEncounter(value.encounter)
     && isCount(value.seed) && value.seed <= 0xffffffff
+    && (value.frostAmbush === undefined || (value.frostAmbush === true && value.encounter === 'frostpath'
+      && value.difficulty === undefined && value.challenge === undefined && value.tier === undefined))
     && (value.cisternCover === undefined || (value.cisternCover === true && value.encounter === 'mothvault'
       && value.difficulty === undefined && value.challenge === undefined && value.tier === undefined))
     && (value.floodgate === undefined || (value.floodgate === true && value.encounter === 'drowned'
@@ -268,15 +271,20 @@ export function decodeProfile(value: unknown): Profile | null {
   return null
 }
 
-export function startAttempt(profile: Profile, encounter: EncounterId, seed: number, options: { challenge?: boolean; evacuation?: boolean; signal?: boolean; isolation?: boolean; floodgate?: boolean; cisternCover?: boolean; teamSize?: number; tier?: number; difficulty?: DungeonDifficulty } = {}): Profile {
+export function startAttempt(profile: Profile, encounter: EncounterId, seed: number, options: { challenge?: boolean; evacuation?: boolean; signal?: boolean; isolation?: boolean; floodgate?: boolean; cisternCover?: boolean; frostAmbush?: boolean; teamSize?: number; tier?: number; difficulty?: DungeonDifficulty } = {}): Profile {
   if (profile.pending) {
     if (profile.pending.encounter !== encounter || (options.signal === true && !profile.pending.signal)
         || (options.isolation === true && !profile.pending.isolation) || (options.floodgate === true && !profile.pending.floodgate)
-        || (options.cisternCover === true && !profile.pending.cisternCover) || (options.tier !== undefined && options.tier !== profile.pending.tier)
+        || (options.cisternCover === true && !profile.pending.cisternCover) || (options.frostAmbush === true && !profile.pending.frostAmbush)
+        || (options.tier !== undefined && options.tier !== profile.pending.tier)
         || (options.difficulty !== undefined && options.difficulty !== profile.pending.difficulty)) {
       throw new Error('Conclua o encontro atual antes de abrir outro.')
     }
     return profile
+  }
+  if (options.frostAmbush && (encounter !== 'frostpath' || options.difficulty || options.challenge || options.cisternCover
+    || options.floodgate || options.isolation || options.evacuation || options.signal || options.tier !== undefined || profile.campaign.zones.frostpath?.dodged)) {
+    throw new Error('Esta operação na Cobertura está indisponível.')
   }
   if (options.cisternCover && (encounter !== 'mothvault' || options.difficulty || options.challenge || options.floodgate
     || options.isolation || options.evacuation || options.signal || options.tier !== undefined || profile.campaign.zones.mothvault?.covered)) {
@@ -310,6 +318,7 @@ export function startAttempt(profile: Profile, encounter: EncounterId, seed: num
   return {
     ...profile,
     pending: { id: profile.nextAttempt, encounter, seed,
+      ...(options.frostAmbush ? { frostAmbush: true as const } : {}),
       ...(options.cisternCover ? { cisternCover: true as const } : {}),
       ...(options.floodgate ? { floodgate: true as const } : {}),
       ...(options.isolation ? { isolation: true as const } : {}),

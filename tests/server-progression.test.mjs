@@ -600,3 +600,60 @@ it('resolve a cobertura da Cisterna no servidor e reaproveita o recibo da recomp
     expect((await handle(command('start', state.revision, { encounter: 'mothvault', cisternCover: true }))).status).toBe(422)
   } finally { sqlite.close() }
 })
+
+it('calcula o salto da Cobertura e a recompensa de esquiva na campanha da conta', async () => {
+  const { handle, sqlite } = setup()
+  try {
+    let { state } = await tutorial(handle)
+    for (const encounter of ['gate', 'watch', 'hollow', 'core', 'drowned', 'mothvault']) {
+      const wanted = { gate: 'dawn-brooch', hollow: 'veil-edge', core: 'ash-mantle' }[encounter]
+      if (wanted) {
+        const gear = state.campaign.profile.relicary.relics.find(({ id }) => id === wanted)
+        const response = await handle(command('equip', state.revision, { key: gear.key }))
+        expect(response.status).toBe(200)
+        state = await response.json()
+      }
+      state = (await play(handle, state.revision, encounter)).state
+    }
+    const entered = await handle(command('start', state.revision, { encounter: 'frostpath', frostAmbush: true }))
+    expect(entered.status).toBe(200)
+    state = await entered.json()
+    const { id: attempt, frostAmbush } = state.campaign.profile.pending
+    expect(frostAmbush).toBe(true)
+    const reposition = (target) => command('turn', state.revision, { attempt, skill: 'reposition', target })
+    expect((await handle(reposition('hero'))).status).toBe(422)
+
+    let dodged = false
+    let final
+    for (let turn = 0; state.campaign.battle && turn < 26; turn++) {
+      const { skills, display } = state.campaign.battle
+      const ready = (id) => skills.find((skill) => skill.id === id && !skill.blocked && skill.targets.length)
+      if (!dodged && ready('reposition')) {
+        expect(display.ambush.slot).toBe(1)
+        expect((await handle(reposition('nucleus'))).status).toBe(422)
+        final = reposition('hero')
+      } else {
+        const attack = ready('charge') ?? ready('strike')
+        final = command('turn', state.revision, { attempt, skill: attack.id, target: attack.targets[0] })
+      }
+      const response = await handle(final)
+      expect(response.status).toBe(200)
+      state = await response.json()
+      if (final.args.skill === 'reposition') {
+        expect(state.campaign.battle.display.ambush.dodged).toBe(true)
+        expect(state.campaign.battle.units.find(({ id }) => id === 'hero').slot).toBe(4)
+        dodged = true
+      }
+    }
+    expect(dodged).toBe(true)
+    expect(state.receipt.outcome.phase).toBe('victory')
+    expect(state.campaign.profile.campaign.zones.frostpath.dodged).toBe(true)
+    expect(state.campaign.profile.loot.history[0].awards).toContainEqual({
+      kind: 'stock', item: 'pin-power', amount: 1, source: 'mission:frost-ambush',
+    })
+    const replay = await (await handle(final)).json()
+    expect(replay.replayed).toBe(true)
+    expect(replay.campaign.profile.relicary.stock['pin-power']).toBe(state.campaign.profile.relicary.stock['pin-power'])
+    expect((await handle(command('start', state.revision, { encounter: 'frostpath', frostAmbush: true }))).status).toBe(422)
+  } finally { sqlite.close() }
+})

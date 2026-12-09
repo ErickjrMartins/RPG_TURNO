@@ -46,12 +46,14 @@ export function missionsView(profile: Profile, challenge: boolean, size: number,
           ${enemyPreview({ encounter: id, challenge: challenge ? true : undefined })}
           ${expeditionLootOdds(profile, id, challenge)}
           ${id === 'watch' && current?.rescued ? '<p>Nara foi evacuada para a Central.</p>' : ''}
+          ${id === 'frostpath' && current?.dodged ? '<p>A equipe evitou a emboscada do Lince do Degelo.</p>' : ''}
           ${id === 'mothvault' && current?.covered ? '<p>A equipe interceptou o Estouro de Escamas.</p>' : ''}
           ${id === 'drowned' && current?.drained ? '<p>Comporta operada e passagem drenada.</p>' : ''}
           ${id === 'core' && current?.isolated ? '<p>Relés isolados. A rede voltou a funcionar.</p>' : ''}
           ${id === 'hollow' && current?.signalRestored ? '<p>Sinal recuperado. A Central recebeu as coordenadas da Subestação.</p>' : ''}
           <div class="detail-actions">
             ${id === 'watch' && open && !current?.rescued ? '<button class="small-button" data-action="quarantine-rescue">Resgatar socorrista</button>' : ''}
+            ${id === 'frostpath' && open && !current?.dodged ? '<button class="small-button" data-action="frost-ambush">Operação Passos na Geada</button>' : ''}
             ${id === 'mothvault' && open && !current?.covered ? '<button class="small-button" data-action="cistern-cover">Operação Escamas do Véu</button>' : ''}
             ${id === 'drowned' && open && !current?.drained ? '<button class="small-button" data-action="gallery-floodgate">Operar as comportas</button>' : ''}
             ${id === 'core' && open && !current?.isolated ? '<button class="small-button" data-action="substation-isolation">Isolar os relés</button>' : ''}

@@ -142,12 +142,59 @@ try {
     await page.getByRole('heading', { name: 'A formação atravessou a Cisterna' }).waitFor()
     await page.reload()
     await page.getByRole('button', { name: /^Continuar/ }).click()
+    if (width === 1366) await page.emulateMedia({ reducedMotion: 'no-preference' })
     await page.getByRole('button', { name: 'Investigar a Cobertura da Geada' }).click()
     await page.getByRole('heading', { name: 'Cobertura da Geada' }).waitFor()
+    await page.getByText('Operação Passos na Geada', { exact: true }).waitFor()
+    let dodged = false
+    for (let turn = 0; turn < 26; turn++) {
+      await page.locator('.target, .result-panel').first().waitFor()
+      if (await page.locator('.result-panel').count()) break
+      if (!dodged && await ready('reposition').count()) {
+        await page.getByText('⚠ Salto de Emboscada nesta rodada', { exact: true }).waitFor()
+        await page.locator('.frost-impact').waitFor()
+        await page.locator('.frost-target').getByText('Na rota do salto').waitFor()
+        const ally = await page.locator('.frost-target strong').textContent()
+        const position = await page.locator('.frost-target').getAttribute('style')
+        await ready('reposition').click()
+        await page.locator('.target').first().click()
+        await page.getByText('Emboscada evitada. O Lince ficou exposto.', { exact: true }).first().waitFor()
+        await ready('reposition').waitFor({ state: 'hidden' })
+        const unit = page.locator('.unit-label.allies').filter({ has: page.getByText(ally, { exact: true }) })
+        const moved = await unit.getAttribute('style')
+        assert.notEqual(moved, position)
+        await page.waitForFunction(({ before, after }) => {
+          const canvas = document.querySelector('.arena-canvas canvas')
+          const context = canvas?.getContext('2d')
+          if (!context) return false
+          const at = (style) => {
+            const x = Math.round(Number(/--x:([\d.]+)%/.exec(style)[1]) * canvas.width / 100)
+            const y = Math.round(Number(/--y:([\d.]+)%/.exec(style)[1]) * canvas.height / 100)
+            const pixels = context.getImageData(x - 22, y - 103, 44, 52).data
+            return pixels.filter((value, index) => index % 4 === 3 && value > 180).length
+          }
+          return at(before) < 25 && at(after) > 100
+        }, { before: position, after: moved })
+        dodged = true
+      } else {
+        if (await ready('charge').count()) await ready('charge').click()
+        else await ready('strike').click()
+        await page.locator('.target').first().click()
+      }
+    }
+    await page.getByRole('heading', { name: 'Vitória', exact: true }).waitFor()
+    assert.ok(dodged)
+    await page.getByText(/Você recebeu um Prego de Ataque/).waitFor()
+    await page.getByRole('button', { name: /Seguir para Alvor/ }).click()
+    await page.getByRole('heading', { name: 'Rota pelas coberturas aberta' }).waitFor()
+    await page.reload()
+    await page.getByRole('button', { name: /^Continuar/ }).click()
+    await page.getByRole('button', { name: 'Investigar a Torre das Cinzas' }).click()
+    await page.getByRole('heading', { name: 'Torre das Cinzas' }).waitFor()
     assert.deepEqual(errors, [])
     await page.close()
   }
-  console.log('Do resgate de Nara à Cobertura da Geada, em desktop e celular.')
+  console.log('Do resgate de Nara à Torre das Cinzas, em desktop e celular.')
 } finally {
   await vite.close()
   await browser.close()

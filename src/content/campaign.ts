@@ -6,6 +6,12 @@ import type { RelicId, StockId } from './relics'
 export const regions = { fields: 'Distrito Interditado', marsh: 'Galerias Subterrâneas', ridge: 'Coberturas de Alvor' } as const
 export type Region = keyof typeof regions
 
+export const frostAmbush = {
+  skill: 'reposition', interval: 3, leapPower: 1.32, exposure: .24, exposureRounds: 2,
+  openingWave: ['frostcat', 'glacier'],
+  reward: 'pin-power',
+} as const
+
 export const cisternCover = {
   skill: 'cover-ally', interval: 3, damageFraction: .22, coveredDamage: .4,
   reward: 'pin-aim',

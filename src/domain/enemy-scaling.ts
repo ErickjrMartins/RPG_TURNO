@@ -1,7 +1,7 @@
 import { encounters, type EncounterId } from '../content/adventure'
 import { balance } from '../content/balance'
 import { bossCategory, bosses, miniBosses, type BossId } from '../content/bosses'
-import { zone, zones, type Region, type ZoneId } from '../content/campaign'
+import { frostAmbush, zone, zones, type Region, type ZoneId } from '../content/campaign'
 import type { Attributes } from '../content/classes'
 import type { EnemyCategory, EnemyContent } from '../content/enemy-categories'
 import { equipmentTier, tierChallengeZone } from '../content/equipment-tiers'
@@ -10,7 +10,7 @@ import { powerFromAttributes } from './power-weights'
 import { dungeonSelection } from './dungeons'
 import type { Attempt } from './profile'
 
-type EncounterSelection = Pick<Attempt, 'encounter' | 'challenge' | 'tier' | 'teamSize' | 'difficulty'>
+type EncounterSelection = Pick<Attempt, 'encounter' | 'challenge' | 'tier' | 'teamSize' | 'difficulty' | 'frostAmbush'>
 type EnemyArt = MonsterId | CoreArt | 'crawler' | 'wisp' | 'warden'
 type EnemyModel = MonsterId | 'crawler' | 'wisp'
 type EnemyStats = Attributes & { resistance: number; damageReduction: number }
@@ -44,6 +44,7 @@ export interface EncounterScale {
   baseLevel: number
   level: number
   dungeon?: NonNullable<ReturnType<typeof dungeonSelection>>
+  frostAmbush?: true
 }
 
 const { stationLevel, commonLevelsBelowBoss } = balance.experience.rewards
@@ -64,6 +65,7 @@ export function encounterScale(attempt: EncounterSelection): EncounterScale {
     participants: encounter === 'nest' ? Math.min(4, Math.max(1, attempt.teamSize ?? 1)) : 1,
     level: dungeon?.level ?? tier?.minLevel ?? (tower ? Math.max(baseLevel, balance.enemies.towerLevel) : baseLevel),
     ...(dungeon ? { dungeon } : {}),
+    ...(attempt.frostAmbush ? { frostAmbush: true as const } : {}),
   }
 }
 
@@ -146,8 +148,8 @@ export function startingEnemies(scale: EncounterScale): EnemyDefinition[] {
   })
   const stage = zone(encounter)
   const mini = encounter === 'frostpath' || encounter === 'observatory' ? miniBosses[encounter] : undefined
-  const wave = scale.dungeon?.route.enemies ?? stage.monsters
-  const length = scale.dungeon?.route.enemies.length ?? stage.focus
+  const wave = scale.dungeon?.route.enemies ?? (scale.frostAmbush ? frostAmbush.openingWave : stage.monsters)
+  const length = scale.dungeon?.route.enemies.length ?? (scale.frostAmbush ? frostAmbush.openingWave.length : stage.focus)
   return Array.from({ length }, (_, index) => {
     const native = wave?.[index]
     const defaultArt = index % 2 ? 'wisp' : 'crawler'
@@ -156,7 +158,8 @@ export function startingEnemies(scale: EncounterScale): EnemyDefinition[] {
     }
     const last = index === length - 1
     const category = last ? mini ? 'miniBoss' : 'elite' : 'common'
+    const slot = last && scale.frostAmbush ? 0 : [1, 4, 0][index]!
     return definition({ ...monster, name: last && mini ? mini.name : monster.name }, scale,
-      `focus-${index}`, [1, 4, 0][index]!, category, last ? mini?.id : undefined, native ?? defaultArt)
+      `focus-${index}`, slot, category, last ? mini?.id : undefined, native ?? defaultArt)
   })
 }
