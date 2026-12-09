@@ -112,6 +112,12 @@ O Posto da Quarentena libera a busca pelo sinal no Túnel do Silêncio. O chamad
 
 Vencer depois de recuperar as duas frequências concede um Prego de Resistência uma vez por campanha. A Central recebe o sinal e indica a Subestação do Véu. É possível concluir a purificação e voltar depois para recuperar o sinal. O contrato semanal em Romper Selo e o Túnel normal permanecem disponíveis.
 
+### Rede Contida na Subestação do Véu
+
+Depois de vencer o Túnel do Silêncio, o jogador pode iniciar a operação Rede Contida na Central ou nas Expedições. Quando a Calamidade do Véu chega à metade da Vida, dois relés entram em sobrecarga. O jogador tem duas rodadas completas para destruir os dois. Os relés mantêm a carga mesmo se a Calamidade cair primeiro. Se houver carga ao fim do prazo, cada relé restante causa uma descarga contra a formação.
+
+A vitória com os dois relés destruídos antes da descarga concede uma Pedra de Fortalecimento uma vez por campanha. A Central registra a restauração da rede e aponta a Galeria Submersa. É possível vencer a expedição e tentar o isolamento novamente. As modalidades normal, Romper Selo e as masmorras mantêm regras próprias.
+
 ## Sistemas
 
 ### Cidade e economia

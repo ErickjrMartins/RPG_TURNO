@@ -893,3 +893,8 @@ img { max-width: 100%; }
   border-inline-start: 3px solid #80c6ac;
 }
 .signal-progress progress { width: min(100%, 160px); height: 8px; accent-color: #80c6ac; }
+
+.unit-label.isolation-relay:not(.fallen) {
+  outline: 1px solid #eeb36b;
+  outline-offset: 2px;
+}

@@ -1,4 +1,4 @@
-import { quarantineEvacuation, tunnelSignal } from '../content/campaign'
+import { quarantineEvacuation, substationIsolation, tunnelSignal } from '../content/campaign'
 import { balance } from '../content/balance'
 import { abyssSpecs, effectNames, troops, type EffectKind, type Skill, type Visual } from '../content/adventure'
 import { bossMoves, bosses, type BossId } from '../content/bosses'
@@ -9,7 +9,7 @@ import { bindingAttributes, bindingRank } from './bindings'
 import type { Attributes, ClassId } from '../content/classes'
 import type { EquipmentRates } from '../content/relics'
 import type { SetCombatEffects } from '../content/equipment-sets'
-import { isZone } from './campaign'
+import { isZone, type BattleScore } from './campaign'
 import { criticalChanceFor, criticalMultiplierFor, heroCombatPreparation, heroSkillsFor, masteryMilestones, skillPotencyFor } from './hero-combat'
 import type { Mastery } from './relicary'
 import { attributesFor, recruitAttributes, type Attempt, type Profile } from './profile'
@@ -51,6 +51,8 @@ export interface Abyss {
   rear: boolean
 }
 
+type Isolation = { phase: 'waiting' | 'cut' | 'discharged' } | { phase: 'overload'; deadline: number }
+
 export interface Battle {
   attempt: Attempt
   enemyScale: EncounterScale
@@ -76,6 +78,7 @@ export interface Battle {
   magePulse: number
   mageHealing: number
   sealed: boolean
+  isolation?: Isolation
   signalFrequencies?: number
   evacuation?: 'holding' | 'rescued' | 'failed'
   dungeonPulseRound?: number
@@ -187,6 +190,7 @@ export function startBattle(profile: Profile): Battle {
     magePulse: arcana.pulse,
     mageHealing: 1 + arcana.healing,
     sealed: false,
+    isolation: attempt.isolation ? { phase: 'waiting' } : undefined,
     signalFrequencies: attempt.signal ? 0 : undefined,
     evacuation: rescueSlot === undefined ? undefined : 'holding',
     setEffects,
@@ -371,13 +375,56 @@ function finishEvacuation(state: Battle, events: BattleEvent[]): void {
   events.push({ kind: 'effect', text: 'Nara entrou no carro de evacuação. O resgate está seguro.' })
 }
 
+const relayIds = new Set<string>(substationIsolation.relays.map(({ id }) => id))
+
+function checkIsolation(state: Battle, events: BattleEvent[]): void {
+  if (state.isolation?.phase === 'waiting') {
+    const boss = state.units.find(({ id }) => id === 'nucleus')
+    if (!boss || boss.hp * 2 > boss.maxHp) return
+    state.isolation = { phase: 'overload', deadline: state.round + substationIsolation.rounds }
+    for (const { id, name, slot } of substationIsolation.relays) {
+      state.units.push(unit(id, name, 'wisp', 'enemies', slot, substationIsolation.stats))
+      events.push({ kind: 'summon', target: id, text: `${name} entrou em sobrecarga.` })
+    }
+  } else if (state.isolation?.phase === 'overload' && state.units.every(({ id, hp }) => !relayIds.has(id) || hp === 0)) {
+    state.isolation = { phase: 'cut' }
+    events.push({ kind: 'effect', text: 'Circuito isolado. Os relés ficaram sem carga.' })
+  }
+}
+
+function dischargeRelays(state: Battle, events: BattleEvent[]): void {
+  const relays = state.units.filter(({ id, hp }) => hp > 0 && relayIds.has(id))
+  const actor = relays[0]!
+  const targets = state.units.filter(({ team, hp }) => team === 'allies' && hp > 0)
+  events.push({ kind: 'action', actor: actor.id, ability: 'Descarga da Subestação', visual: 'blast',
+    targets: targets.map(({ id }) => id), text: 'Os relés descarregaram na formação.' })
+  for (const target of targets) {
+    damage(state, target, Math.max(1, Math.round(target.maxHp * substationIsolation.dischargePerRelay * relays.length)), actor.id, events)
+  }
+  for (const relay of relays) relay.hp = 0
+  state.isolation = { phase: 'discharged' }
+}
+
+export function battleScore(battle: Battle): BattleScore {
+  return {
+    rounds: battle.round, corrosion: battle.corrosion, reinforced: battle.reinforced,
+    fallen: battle.units.filter(({ id, team, hp }) => id !== quarantineEvacuation.civilianId && team === 'allies' && hp === 0).length,
+    rescued: battle.evacuation === 'rescued', signalRestored: battle.signalFrequencies === tunnelSignal.frequencies,
+    isolated: battle.isolation?.phase === 'cut',
+  }
+}
+
 function checkOutcome(state: Battle, events: BattleEvent[]): void {
   if (state.evacuation === 'holding' && state.units.find(({ id }) => id === quarantineEvacuation.civilianId)?.hp === 0) {
     state.evacuation = 'failed'
     events.push({ kind: 'effect', text: 'O resgate falhou. Ainda é possível purificar o Posto.' })
   }
-  if (state.units.find((entry) => entry.id === 'hero')?.hp === 0) state.phase = 'defeat'
-  else if (state.units.every((entry) => entry.team === 'allies' || entry.hp === 0) && (state.nucleus || !isZone(state.attempt.encounter))) {
+  if (state.units.find((entry) => entry.id === 'hero')?.hp === 0) {
+    state.phase = 'defeat'
+    return
+  }
+  checkIsolation(state, events)
+  if (state.units.every((entry) => entry.team === 'allies' || entry.hp === 0) && (state.nucleus || !isZone(state.attempt.encounter))) {
     state.phase = 'victory'
     finishEvacuation(state, events)
   } else {
@@ -463,7 +510,7 @@ export function initiative(state: Battle): Unit[] {
       && (unit.slot >= 3) === state.abyss.rear ? abyssConfig.circleInitiativePenalty : 0
     return unit.speed * (1 + speedBonus) - penalty
   }
-  return state.units.filter((entry) => entry.id !== 'hero' && entry.id !== quarantineEvacuation.civilianId && entry.hp > 0)
+  return state.units.filter((entry) => entry.id !== 'hero' && entry.id !== quarantineEvacuation.civilianId && !relayIds.has(entry.id) && entry.hp > 0)
     .sort((first, second) => effective(second) - effective(first) || first.id.localeCompare(second.id, 'en'))
 }
 
@@ -628,6 +675,10 @@ export function advanceBattle(previous: Battle): Transition {
     }
   }
   checkOutcome(state, events)
+  if (state.phase === 'resolution' && state.isolation?.phase === 'overload' && state.round >= state.isolation.deadline) {
+    dischargeRelays(state, events)
+    checkOutcome(state, events)
+  }
   if (state.phase === 'resolution') {
     if (state.round >= quarantineEvacuation.rounds) finishEvacuation(state, events)
     const allyHeal = state.setEffects?.allyHeal

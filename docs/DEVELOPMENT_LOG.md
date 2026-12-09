@@ -1,5 +1,12 @@
 # Registro de desenvolvimento
 
+## Rede Contida na Subestação do Véu · 0.40.0
+
+- O Túnel leva à operação opcional da Subestação. A Calamidade ativa os relés na metade da Vida e abre duas rodadas para interromper a sobrecarga. O prazo é mostrado na arena. Relés restantes descarregam contra a formação. [Combate](../src/domain/battle.ts)
+- Isolar os relés e vencer rende uma Pedra de Fortalecimento uma vez por campanha. A Central registra a retomada da rede e indica a Galeria Submersa. São destacadas a Lâmina do Limiar e o Manto de Vigília na preparação. [Recompensa](../src/domain/campaign.ts) · [Rota](../src/ui/tutorial.ts)
+- Nas simulações com essas peças equipadas, cada classe venceu 20 de 20 combates. O isolamento foi concluído em 20 de 20 com Vanguarda e Atirador e em 12 de 20 com Canalizador. São execuções automatizadas com uma estratégia por classe.
+- Passaram lint, TypeScript, build de Sites e 238 testes. O Chromium verificou resgate, rádio e Subestação em 390 e 1366 px. A API confirmou a recompensa única e os testes cobriram relés ativos após a queda da Calamidade, prazo e descarga.
+
 ## Frequência Perdida no Túnel do Silêncio · 0.39.0
 
 - A operação opcional liga a pista de Nara ao Túnel do Silêncio. Depois de enfrentar os focos, o jogador recupera duas frequências enquanto enfrenta o núcleo. O Pulso Ritual bloqueia a sintonia por uma rodada e pode ser interrompido pelo Abismo. A cobertura do painel reduz a exposição durante a sintonia. [Combate](../src/domain/battle.ts)

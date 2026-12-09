@@ -1,10 +1,10 @@
 import { balance } from '../content/balance'
-import { abyssSpecs, effectNames, encounters, items, type EncounterId, type Skill } from '../content/adventure'
+import { abyssSpecs, effectNames, encounters, items, type Skill } from '../content/adventure'
 import { boundCurses, boundCurseIds } from '../content/bindings'
-import { quarantineEvacuation, regions, tunnelSignal, zone } from '../content/campaign'
+import { quarantineEvacuation, regions, substationIsolation, tunnelSignal, zone } from '../content/campaign'
 import { equipmentTier } from '../content/equipment-tiers'
 import { enemyCategoryNames } from '../content/enemy-categories'
-import { dungeonDifficultyNames, type DungeonDifficulty } from '../content/dungeon-modes'
+import { dungeonDifficultyNames } from '../content/dungeon-modes'
 import { dungeonRoute } from '../content/dungeons'
 import { mageIcon } from '../content/mage'
 import { isZone } from '../domain/campaign'
@@ -50,8 +50,9 @@ function unitLabel(unit: Unit, actionable: boolean, affected: boolean, aura: boo
   const effects = unit.effects.map((effect) => effectNames[effect.kind])
   const level = unit.bindingRank ?? (unit.boss ? undefined : unit.level)
   const tag = actionable ? 'button' : 'div'
+  const relay = substationIsolation.relays.some(({ id }) => id === unit.id)
   const control = actionable ? `type="button" data-action="target" data-value="${unit.id}" aria-label="Selecionar alvo: ${safe(unit.name)}, ${unit.hp} de ${unit.maxHp} de vida"` : ''
-  return `<${tag} ${control} class="unit-label ${unit.team} ${unit.hp === 0 ? 'fallen' : ''} ${actionable ? 'actionable' : ''} ${affected ? 'area-target' : ''} ${aura ? 'abyss-unit' : ''}"
+  return `<${tag} ${control} class="unit-label ${unit.team} ${unit.hp === 0 ? 'fallen' : ''} ${actionable ? 'actionable' : ''} ${affected ? 'area-target' : ''} ${relay ? 'isolation-relay' : ''} ${aura ? 'abyss-unit' : ''}"
       style="--lane:${(unit.slot % 3) - 1};--x:${point.x / arenaWidth * 100}%;--y:${point.y / arenaHeight * 100}%">
     <strong${unit.boss ? ' class="visually-hidden"' : ''}>${safe(unit.name)}</strong>
     ${healthBar(unit, shield)}
@@ -104,6 +105,13 @@ export function battleView(display: BattleDisplay) {
     : !battle.nucleus ? 'Desfaça os focos para ligar o rádio.'
       : relayWarning ? 'O Pulso Ritual bloqueia o rádio nesta rodada. Você pode romper o pulso com um Abismo.'
         : 'Use Sintonizar rádio entre os pulsos para estabilizar a próxima frequência.'
+  const isolation = battle.isolation
+  const relays = battle.units.filter((unit) => unit.hp > 0 && substationIsolation.relays.some(({ id }) => id === unit.id)).length
+  const isolationMessage = isolation?.phase === 'overload'
+    ? `Relés ativos ${relays}/${substationIsolation.relays.length}. Destrua os dois antes da descarga no fim da rodada ${isolation.deadline}.`
+    : isolation?.phase === 'cut' ? 'Circuito isolado. Termine o combate para religar a rede.'
+      : isolation?.phase === 'discharged' ? 'Houve descarga. A purificação pode continuar.'
+        : 'Quando a Calamidade chegar à metade da Vida, os relés vão entrar em sobrecarga.'
   const heading = `
       <header class="battle-head">
         <div>
@@ -122,6 +130,9 @@ export function battleView(display: BattleDisplay) {
         : battle.dungeonPulseRound ? 'Pulso Ritual iminente. Abra um Abismo para interromper ou proteja a equipe.'
           : heroArriving ? `<q>${ownClass.entranceLine}</q>` : isGate && battle.reinforced ? 'O Custódio entrou na segunda fase. Atenção ao Corte do Véu.'
             : dungeon ? 'Derrote a primeira onda e vença o chefe da masmorra.' : location.intro}</p>
+      ${isolation ? `<p class="battle-warning" role="status">
+        <strong>${isolation.phase === 'overload' ? '⚠ Sobrecarga da Subestação' : 'Operação Rede Contida'}</strong>
+        <span>${isolationMessage}</span></p>` : ''}
       ${signal !== undefined ? `<div class="signal-progress" role="status">
         <strong>Frequência Perdida · ${signal}/${tunnelSignal.frequencies}</strong>
         <progress value="${signal}" max="${tunnelSignal.frequencies}" aria-label="Frequências recuperadas"></progress>
@@ -182,7 +193,9 @@ export function battleView(display: BattleDisplay) {
   return { heading, arenaClass, arenaStyle, arena, body }
 }
 
-export function resultView(encounter: EncounterId, victory: boolean, profile: Profile, earned: { gold: number; xp: number; dailyLoss: number; capacityLoss: number }, attemptId: number, tierId?: number, difficulty?: DungeonDifficulty, evacuation?: Battle['evacuation'], signal?: number): string {
+export function resultView(battle: Battle, profile: Profile, earned: { gold: number; xp: number; dailyLoss: number; capacityLoss: number }): string {
+  const { attempt: { encounter, id: attemptId, tier: tierId, difficulty }, evacuation, signalFrequencies: signal, isolation } = battle
+  const victory = battle.phase === 'victory'
   const reward = encounters[encounter].reward
   const brooch = victory && encounter === 'ruins' ? starterBrooch(profile) : undefined
   const drill = encounter === 'drill'
@@ -212,6 +225,9 @@ export function resultView(encounter: EncounterId, victory: boolean, profile: Pr
         }).join('')}</ul>` : ''}
         ${receipt ? `<details class="loot-details"><summary>Registro da recompensa</summary>${lootReceipt(receipt)}</details>` : ''}
         ${order && dungeon ? `<p>Arma por encomenda · ${rarityLabel(order.rarity)} · ${order.available}/${order.cost} ${safe(dungeon.material)}</p>` : ''}
+        ${victory && isolation ? `<p>${isolation.phase === 'cut'
+          ? 'Os relés foram isolados antes da descarga. A Central recuperou a rede e você recebeu uma Pedra de Fortalecimento.'
+          : 'A Subestação foi purificada. Você pode voltar para isolar os dois relés antes da descarga.'}</p>` : ''}
         ${victory && signal !== undefined ? `<p>${signal === tunnelSignal.frequencies
           ? 'A Central recebeu o sinal e confirmou a rota para a Subestação do Véu. Você ganhou um Prego de Resistência.'
           : 'A área foi purificada. Você pode voltar ao Túnel para terminar de restaurar o sinal.'}</p>` : ''}
@@ -227,7 +243,10 @@ export function resultView(encounter: EncounterId, victory: boolean, profile: Pr
           ${victory && evacuation === 'failed' ? '<button class="button secondary" data-action="quarantine-rescue">Tentar o resgate novamente</button>' : ''}
           ${victory && encounter === 'watch' && !difficulty && !profile.campaign.zones.hollow?.signalRestored ? '<button class="button secondary" data-action="tunnel-signal">Investigar o Túnel do Silêncio</button>' : ''}
           ${victory && signal !== undefined && signal < tunnelSignal.frequencies ? '<button class="button secondary" data-action="tunnel-signal">Tentar recuperar o sinal</button>' : ''}
-          ${victory && encounter === 'hollow' && !difficulty && !profile.campaign.zones.core?.clears ? '<button class="button secondary" data-action="expedition" data-value="core">Ir à Subestação do Véu</button>' : ''}
+          ${victory && encounter === 'hollow' && !difficulty && !profile.campaign.zones.core?.clears ? `<button class="button secondary" data-action="substation-isolation">Ir à Subestação do Véu</button>
+            <button class="small-button" data-action="relicary">Preparar equipamento</button>` : ''}
+          ${victory && isolation?.phase === 'discharged' ? '<button class="button secondary" data-action="substation-isolation">Tentar isolar os relés</button>' : ''}
+          ${victory && encounter === 'core' && !difficulty && !profile.campaign.zones.drowned?.clears ? '<button class="button secondary" data-action="expedition" data-value="drowned">Ir à Galeria Submersa</button>' : ''}
           ${order ? '<button class="button secondary" data-action="dungeon-commissions">Ver encomendas</button>' : ''}
           ${victory && earned.capacityLoss && encounter !== 'ruins' ? '<button class="button secondary" data-action="relicary">Abrir Relicário</button>' : ''}
           ${victory && encounter === 'ruins' ? '<button class="button secondary" data-action="relicary" data-value="dawn-brooch">Melhorar o Broche</button>' : ''}
