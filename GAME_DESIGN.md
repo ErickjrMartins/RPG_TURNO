@@ -124,6 +124,14 @@ Após a Subestação, a Central oferece a operação opcional da Galeria. Quando
 
 O comando **Abrir comporta** usa a ação da rodada para desviar uma onda anunciada, uma vez por combate. Abri-la deixa o Patriarca marcado até o próximo turno do jogador. Vencer após usar a comporta rende um Prego de Defesa uma vez por campanha. A Central aponta a Cisterna das Mariposas. As modalidades normal, Romper Selo e as masmorras mantêm suas regras.
 
+### Escamas do Véu na Cisterna das Mariposas
+
+Após a Galeria, a Central e as Expedições oferecem a operação opcional da Cisterna. A Matriarca anuncia o Estouro de Escamas, que substitui sua ação naquela rodada. A marca destaca na arena o aliado vivo com menor Defesa. O golpe acontece no fim da rodada, antes de os escudos expirarem, e volta a cada três rodadas.
+
+**Cobrir aliado** usa a ação da rodada para escolher quem intercepta o golpe. Se só houver um integrante vivo, ele pode se proteger. O impacto causa 22% da Vida máxima do alvo antes das reduções e a cobertura reduz esse dano em 60%. Se o alvo cair antes do ataque, a marca se desfaz.
+
+Intercepte o impacto, sobreviva e vença para receber um Prego de Precisão uma vez por campanha. A operação pode ser repetida enquanto o bônus estiver disponível. Qualquer vitória da campanha na Cisterna abre a rota para a Cobertura da Geada.
+
 ## Sistemas
 
 ### Cidade e economia

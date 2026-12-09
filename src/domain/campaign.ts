@@ -1,6 +1,6 @@
 import { balance } from '../content/balance'
 import { bosses } from '../content/bosses'
-import { challengeBonus, coreExchange, dailyEnergy, galleryFlood, quarantineEvacuation, substationIsolation, sweepCost, tunnelSignal, zones, type ZoneId } from '../content/campaign'
+import { challengeBonus, cisternCover, coreExchange, dailyEnergy, galleryFlood, quarantineEvacuation, substationIsolation, sweepCost, tunnelSignal, zones, type ZoneId } from '../content/campaign'
 import { equipmentTier, tierChallengeZone } from '../content/equipment-tiers'
 import { isDungeonDifficulty, type DungeonDifficulty } from '../content/dungeon-modes'
 import { dungeonModeKey, dungeonRoute, type DungeonProgressKey } from '../content/dungeons'
@@ -13,7 +13,7 @@ import type { dungeonRewardQuote } from './dungeons'
 import { appendLoot, battleLootTables, gearOdds, gearStreak, isLootAward, lootRandom, rollEnemyEquipment, rollEquipment, rollStock, stockAwards, stockFromAwards,
   dungeonGearOdds, rollDungeonEquipment, type GearAward, type LootAward } from './loot'
 
-interface RecordOfZone { clears: number; stars: number; rescued?: true; signalRestored?: true; isolated?: true; drained?: true }
+interface RecordOfZone { clears: number; stars: number; rescued?: true; signalRestored?: true; isolated?: true; drained?: true; covered?: true }
 export interface Spoil {
   seat: number
   rewards: Partial<Record<StockId, number>>
@@ -39,6 +39,7 @@ export interface BattleScore {
   signalRestored?: boolean
   isolated?: boolean
   drained?: boolean
+  covered?: boolean
 }
 
 export function newCampaign(): Campaign {
@@ -62,6 +63,7 @@ export function isCampaign(value: unknown): value is Campaign {
     && (entry.rescued === undefined || entry.rescued === true)
     && (entry.signalRestored === undefined || entry.signalRestored === true)
     && (entry.isolated === undefined || entry.isolated === true)
+    && (entry.covered === undefined || entry.covered === true)
     && (entry.drained === undefined || entry.drained === true)
   const valid = Object.entries(value.zones).every(([id, zone]) => isZone(id) && progress(zone))
     && (value.dungeons === undefined || (record(value.dungeons) && Object.entries(value.dungeons).every(([key, entry]) => {
@@ -159,6 +161,12 @@ export function rewardExpedition(profile: Profile, attempt: Attempt, zone: ZoneI
   const resolved = resolveSpoils(attempt, zone, first, heroLevel, misses)
   const spoils = resolved.map(({ spoil }) => spoil)
   const own = resolved[0]!
+  const covered = attempt.cisternCover && score?.covered && !previous?.covered
+  if (covered) {
+    const item = cisternCover.reward
+    own.spoil.rewards[item] = (own.spoil.rewards[item] ?? 0) + 1
+    own.awards.push(...stockAwards({ [item]: 1 }, 'mission:cistern-cover'))
+  }
   const drained = attempt.floodgate && score?.drained && !previous?.drained
   if (drained) {
     const item = galleryFlood.reward
@@ -218,6 +226,7 @@ export function rewardExpedition(profile: Profile, attempt: Attempt, zone: ZoneI
         ...(rescued || previous?.rescued ? { rescued: true as const } : {}),
         ...(signalRestored || previous?.signalRestored ? { signalRestored: true as const } : {}),
         ...(isolated || previous?.isolated ? { isolated: true as const } : {}),
+        ...(covered || previous?.covered ? { covered: true as const } : {}),
         ...(drained || previous?.drained ? { drained: true as const } : {}) } },
       last: { attempt: attempt.id, zone, stars, first, spoils },
     },

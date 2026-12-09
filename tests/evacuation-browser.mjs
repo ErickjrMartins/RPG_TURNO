@@ -116,11 +116,38 @@ try {
     await page.getByText(/A comporta desviou a enchente/).waitFor()
     await page.getByRole('button', { name: /Seguir para Alvor/ }).click()
     await page.getByRole('heading', { name: 'A Galeria voltou a escoar' }).waitFor()
-    await page.getByRole('button', { name: 'Investigar a Cisterna das Mariposas' }).waitFor()
+    await page.getByRole('button', { name: 'Investigar a Cisterna das Mariposas' }).click()
+    await page.getByText('Operação Escamas do Véu', { exact: true }).waitFor()
+    let covered = false
+    for (let turn = 0; turn < 26; turn++) {
+      await page.locator('.target, .result-panel').first().waitFor()
+      if (await page.locator('.result-panel').count()) break
+      if (!covered && await ready('cover-ally').count()) {
+        await page.getByText('⚠ Estouro de Escamas nesta rodada', { exact: true }).waitFor()
+        await page.locator('.moth-target').getByText('Alvo das escamas').waitFor()
+        await ready('cover-ally').click()
+        await page.locator('.target').first().click()
+        await page.getByText('Cobertura bem-sucedida.', { exact: true }).first().waitFor()
+        covered = true
+      } else {
+        if (await ready('charge').count()) await ready('charge').click()
+        else await ready('strike').click()
+        await page.locator('.target').first().click()
+      }
+    }
+    await page.getByRole('heading', { name: 'Vitória', exact: true }).waitFor()
+    assert.ok(covered)
+    await page.getByText(/Você recebeu um Prego de Precisão/).waitFor()
+    await page.getByRole('button', { name: /Seguir para Alvor/ }).click()
+    await page.getByRole('heading', { name: 'A formação atravessou a Cisterna' }).waitFor()
+    await page.reload()
+    await page.getByRole('button', { name: /^Continuar/ }).click()
+    await page.getByRole('button', { name: 'Investigar a Cobertura da Geada' }).click()
+    await page.getByRole('heading', { name: 'Cobertura da Geada' }).waitFor()
     assert.deepEqual(errors, [])
     await page.close()
   }
-  console.log('Do resgate de Nara à comporta da Galeria, em desktop e celular.')
+  console.log('Do resgate de Nara à Cobertura da Geada, em desktop e celular.')
 } finally {
   await vite.close()
   await browser.close()

@@ -38,10 +38,16 @@ export function firstOperation(profile: Profile) {
   const hollow = profile.campaign.zones.hollow
   const core = profile.campaign.zones.core
   const gallery = profile.campaign.zones.drowned
-  if (gallery?.clears && !profile.campaign.zones.mothvault?.clears) return `<section class="panel operation-guide">
+  const cistern = profile.campaign.zones.mothvault
+  if (cistern?.clears && !profile.campaign.zones.frostpath?.clears) return `<section class="panel operation-guide">
+    <div><h2>${cistern.covered ? 'A formação atravessou a Cisterna' : 'A Cisterna foi purificada'}</h2>
+      <p>A Central rastreou as maldições até as coberturas de Alvor. Lá, os linces atacam pela retaguarda.</p></div>
+    <button class="button primary" data-action="expedition" data-value="frostpath">Investigar a Cobertura da Geada</button>
+  </section>`
+  if (gallery?.clears && !cistern?.clears) return `<section class="panel operation-guide">
     <div><h2>${gallery.drained ? 'A Galeria voltou a escoar' : 'A Galeria foi purificada'}</h2>
       <p>O caminho leva à Cisterna das Mariposas. A equipe de Alvor avistou escamas nas paredes da passagem.</p></div>
-    <button class="button primary" data-action="expedition" data-value="mothvault">Investigar a Cisterna das Mariposas</button>
+    <button class="button primary" data-action="cistern-cover">Investigar a Cisterna das Mariposas</button>
   </section>`
   if (core?.clears && !gallery?.clears) return `<section class="panel operation-guide">
     <div><h2>${core.isolated ? 'A rede voltou a funcionar' : 'A Subestação foi purificada'}</h2>

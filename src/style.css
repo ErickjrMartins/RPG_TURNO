@@ -904,3 +904,9 @@ img { max-width: 100%; }
   outline-offset: 2px;
 }
 .unit-label .flood-label { color: #a4edf1; }
+
+.unit-label.moth-target:not(.fallen) {
+  outline: 2px solid #de9cfa;
+  outline-offset: 2px;
+}
+.unit-label .moth-mark { color: #edc3ff; }

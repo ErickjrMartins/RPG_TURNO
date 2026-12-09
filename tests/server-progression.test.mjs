@@ -549,3 +549,54 @@ it('valida a comporta na campanha da conta e só entrega o bônus uma vez', asyn
   expect(replay.replayed).toBe(true)
   expect(replay.campaign.profile.relicary.stock['pin-guard']).toBe(state.campaign.profile.relicary.stock['pin-guard'])
 })
+
+it('resolve a cobertura da Cisterna no servidor e reaproveita o recibo da recompensa', async () => {
+  const { handle, sqlite } = setup()
+  try {
+    let { state } = await tutorial(handle)
+    for (const encounter of ['gate', 'watch', 'hollow', 'core', 'drowned']) {
+      const wanted = { gate: 'dawn-brooch', hollow: 'veil-edge', core: 'ash-mantle' }[encounter]
+      if (wanted) {
+        const gear = state.campaign.profile.relicary.relics.find(({ id }) => id === wanted)
+        const equipped = await handle(command('equip', state.revision, { key: gear.key }))
+        expect(equipped.status).toBe(200)
+        state = await equipped.json()
+      }
+      state = (await play(handle, state.revision, encounter)).state
+    }
+    const entered = await handle(command('start', state.revision, { encounter: 'mothvault', cisternCover: true }))
+    expect(entered.status).toBe(200)
+    state = await entered.json()
+    const { id: attempt, cisternCover } = state.campaign.profile.pending
+    expect(cisternCover).toBe(true)
+    const cover = () => command('turn', state.revision, { attempt, skill: 'cover-ally', target: 'hero' })
+    expect((await handle(cover())).status).toBe(422)
+
+    let protectedAlly = false
+    let final
+    for (let turn = 0; state.campaign.battle && turn < 26; turn++) {
+      const { skills, display } = state.campaign.battle
+      const ready = (id) => skills.find((skill) => skill.id === id && !skill.blocked && skill.targets.length)
+      const selected = (!protectedAlly && ready('cover-ally')) || ready('charge') || ready('strike')
+      final = command('turn', state.revision, { attempt, skill: selected.id, target: selected.targets[0] })
+      if (selected.id === 'cover-ally') {
+        expect(display.cistern.mark).toBe('hero')
+        expect((await handle(command('turn', state.revision, { attempt, skill: 'cover-ally', target: 'nucleus' }))).status).toBe(422)
+      }
+      const response = await handle(final)
+      expect(response.status).toBe(200)
+      state = await response.json()
+      protectedAlly ||= !!state.campaign.battle?.display.cistern?.protected
+    }
+    expect(protectedAlly).toBe(true)
+    expect(state.receipt.outcome.phase).toBe('victory')
+    expect(state.campaign.profile.campaign.zones.mothvault.covered).toBe(true)
+    expect(state.campaign.profile.loot.history[0].awards).toContainEqual({
+      kind: 'stock', item: 'pin-aim', amount: 1, source: 'mission:cistern-cover',
+    })
+    const replay = await (await handle(final)).json()
+    expect(replay.replayed).toBe(true)
+    expect(replay.campaign.profile.relicary.stock['pin-aim']).toBe(state.campaign.profile.relicary.stock['pin-aim'])
+    expect((await handle(command('start', state.revision, { encounter: 'mothvault', cisternCover: true }))).status).toBe(422)
+  } finally { sqlite.close() }
+})
