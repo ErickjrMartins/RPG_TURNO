@@ -78,11 +78,26 @@ try {
     await page.getByText(/A Central recebeu o sinal e confirmou a rota/).waitFor()
     await page.getByRole('button', { name: /Seguir para Alvor/ }).click()
     await page.getByRole('heading', { name: 'A Central recebeu o sinal' }).waitFor()
-    await page.getByRole('button', { name: 'Ir à Subestação do Véu' }).waitFor()
+    await page.getByRole('button', { name: 'Ir à Subestação do Véu' }).click()
+    await page.getByText('Operação Rede Contida', { exact: true }).waitFor()
+    for (let turn = 0; turn < 25; turn++) {
+      await page.locator('.target, .result-panel').first().waitFor()
+      if (await page.locator('.result-panel').count()) break
+      if (await ready('charge').count()) await ready('charge').click()
+      else await ready('strike').click()
+      const relay = page.locator('.target[data-value^="relay-"]').first()
+      if (await relay.count()) await relay.click()
+      else await page.locator('.target').first().click()
+    }
+    await page.getByRole('heading', { name: 'Vitória', exact: true }).waitFor()
+    await page.getByText(/Os relés foram isolados antes da descarga/).waitFor()
+    await page.getByRole('button', { name: /Seguir para Alvor/ }).click()
+    await page.getByRole('heading', { name: 'A rede voltou a funcionar' }).waitFor()
+    await page.getByRole('button', { name: 'Ir à Galeria Submersa' }).waitFor()
     assert.deepEqual(errors, [])
     await page.close()
   }
-  console.log('Evacuação, retomada na Central e duas frequências recuperadas no Túnel em desktop e celular.')
+  console.log('Resgate, duas frequências e isolamento da Subestação verificados em desktop e celular.')
 } finally {
   await vite.close()
   await browser.close()

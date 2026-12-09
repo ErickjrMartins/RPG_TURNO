@@ -6,6 +6,15 @@ import type { RelicId, StockId } from './relics'
 export const regions = { fields: 'Distrito Interditado', marsh: 'Galerias Subterrâneas', ridge: 'Coberturas de Alvor' } as const
 export type Region = keyof typeof regions
 
+export const substationIsolation = {
+  rounds: 2, dischargePerRelay: .07, reward: 'refinement-stone',
+  stats: { hp: 22, power: 0, defense: 3, speed: 0 },
+  relays: [
+    { id: 'relay-west', name: 'Relé Oeste', slot: 0 },
+    { id: 'relay-east', name: 'Relé Leste', slot: 2 },
+  ],
+} as const
+
 export const tunnelSignal = { frequencies: 2, skill: 'tune-radio', coverShield: 16, reward: 'pin-resist' } as const
 
 export const quarantineEvacuation = {

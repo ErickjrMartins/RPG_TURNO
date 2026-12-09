@@ -1,4 +1,3 @@
-import { quarantineEvacuation, tunnelSignal } from '../content/campaign'
 import { encounters, skillsByClass, type EncounterId } from '../content/adventure'
 import { balance } from '../content/balance'
 import { isBoundCurse } from '../content/bindings'
@@ -6,7 +5,7 @@ import { classIds } from '../content/classes'
 import { isDungeonDifficulty } from '../content/dungeon-modes'
 import { isEquipmentSet } from '../content/equipment-sets'
 import { isEquipmentRate } from '../content/rarities'
-import { advanceBattle, availableTargets, playerAction, skillBlocked, startBattle, type Battle, type BattleEvent } from '../domain/battle'
+import { advanceBattle, availableTargets, battleScore, playerAction, skillBlocked, startBattle, type Battle, type BattleEvent } from '../domain/battle'
 import { bindCurse } from '../domain/bindings'
 import { exchangeCore, isZone, redeemEnergy, sweepZone } from '../domain/campaign'
 import { harvestFarm, improveBuilding, isBuildingId, updateCity } from '../domain/city'
@@ -86,7 +85,7 @@ function attemptOptions(args: ProgressionCommand['args']) {
   const tier = args.tier === undefined ? undefined : integer(args.tier, 1, balance.equipment.tiers.length)
   const teamSize = args.teamSize === undefined ? undefined : integer(args.teamSize, 2, 4)
   if ((teamSize !== undefined && encounter !== 'nest') || (challenge && !isZone(encounter))) return missing('Opção de encontro inválida.')
-  return { encounter: encounter as EncounterId, options: { challenge, evacuation: flag(args.evacuation), signal: flag(args.signal), difficulty, tier, teamSize } }
+  return { encounter: encounter as EncounterId, options: { challenge, evacuation: flag(args.evacuation), signal: flag(args.signal), isolation: flag(args.isolation), difficulty, tier, teamSize } }
 }
 
 export function applyProgression(current: CampaignState | null, command: ProgressionCommand, now: number, random: () => number, coopReward?: CoopReward) {
@@ -145,18 +144,13 @@ export function applyProgression(current: CampaignState | null, command: Progres
         outcome.phase = battle.phase
         outcome.events = events.slice(-45)
         if (battle.phase === 'victory' || battle.phase === 'defeat') {
-          const { round, corrosion, units, reinforced } = battle
           if (battle.phase === 'victory') {
             const { nominal, budget } = battleCreditTerms(profile, battle.attempt)
             const { dailyLoss, capacityLoss } = creditQuote(profile, nominal, now, budget)
             Object.assign(outcome, { dailyLoss, capacityLoss })
           }
           outcome.finalBattle = battleDisplay(battle)
-          const result = settleAttempt(profile, battle.attempt, battle.phase, now, {
-            rounds: round, corrosion, reinforced, rescued: battle.evacuation === 'rescued',
-            signalRestored: battle.signalFrequencies === tunnelSignal.frequencies,
-            fallen: units.filter(({ id, team, hp }) => id !== quarantineEvacuation.civilianId && team === 'allies' && hp === 0).length,
-          })
+          const result = settleAttempt(profile, battle.attempt, battle.phase, now, battleScore(battle))
           outcome.gold = result.gold - profile.gold
           outcome.xp = result.hero.xp - profile.hero.xp
           profile = result
@@ -285,7 +279,7 @@ export function viewCampaign(state: CampaignState) {
     ...receipt, context: { heroLevel: context.heroLevel, tier: context.tier, difficulty: context.difficulty, first: context.first },
   })) }
   return { rules, profile: { ...profile, loot, pending: pending && {
-    id: pending.id, encounter: pending.encounter, tier: pending.tier, difficulty: pending.difficulty, challenge: pending.challenge, evacuation: pending.evacuation, signal: pending.signal, teamSize: pending.teamSize,
+    id: pending.id, encounter: pending.encounter, tier: pending.tier, difficulty: pending.difficulty, challenge: pending.challenge, evacuation: pending.evacuation, signal: pending.signal, isolation: pending.isolation, teamSize: pending.teamSize,
   } }, battle: battle && { round: battle.round, energy: battle.energy, macula: battle.macula, sealed: battle.sealed,
     units: battle.units.map(({ id, team, name, hp, maxHp, slot, art, effects }) => ({ id, team, name, hp, maxHp, slot, art, effects })),
     display: battleDisplay(battle),

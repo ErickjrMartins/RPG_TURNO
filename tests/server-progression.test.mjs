@@ -460,3 +460,43 @@ it('bloqueia a sintonia antecipada e registra as duas frequências no servidor',
   expect(replay.replayed).toBe(true)
   expect(replay.campaign.profile.relicary.stock['pin-resist']).toBe(state.campaign.profile.relicary.stock['pin-resist'])
 })
+
+it('resolve a sobrecarga na campanha da conta e entrega o bônus uma vez', async () => {
+  const { handle } = setup()
+  let { state } = await tutorial(handle)
+  for (const encounter of ['gate', 'watch', 'hollow']) {
+    const wanted = encounter === 'gate' ? 'dawn-brooch' : encounter === 'hollow' ? 'veil-edge' : undefined
+    if (wanted) {
+      const gear = state.campaign.profile.relicary.relics.find(({ id }) => id === wanted)
+      const equipped = await handle(command('equip', state.revision, { key: gear.key }))
+      expect(equipped.status).toBe(200)
+      state = await equipped.json()
+    }
+    state = (await play(handle, state.revision, encounter)).state
+  }
+  const entered = await handle(command('start', state.revision, { encounter: 'core', isolation: true }))
+  expect(entered.status).toBe(200)
+  state = await entered.json()
+  expect(state.campaign.profile.pending.isolation).toBe(true)
+  const attempt = state.campaign.profile.pending.id
+  let sawOverload = false
+  let final
+  for (let turn = 0; state.campaign.battle && turn < 24; turn++) {
+    const { display, skills } = state.campaign.battle
+    if (display.isolation.phase === 'overload') sawOverload = true
+    const skill = skills.find(({ id, blocked }) => id === 'charge' && !blocked) ?? skills.find(({ id }) => id === 'strike')
+    const target = skill.targets.find((id) => id.startsWith('relay-')) ?? skill.targets[0]
+    final = command('turn', state.revision, { attempt, skill: skill.id, target })
+    const response = await handle(final)
+    expect(response.status).toBe(200)
+    state = await response.json()
+  }
+  expect(sawOverload).toBe(true)
+  expect(state.receipt.outcome.phase).toBe('victory')
+  expect(state.campaign.profile.campaign.zones.core.isolated).toBe(true)
+  expect(state.campaign.profile.loot.history[0].awards).toContainEqual({
+    kind: 'stock', item: 'refinement-stone', amount: 1, source: 'mission:substation-isolation',
+  })
+  expect((await (await handle(final)).json()).replayed).toBe(true)
+  expect((await handle(command('start', state.revision, { encounter: 'core', isolation: true }))).status).toBe(422)
+})

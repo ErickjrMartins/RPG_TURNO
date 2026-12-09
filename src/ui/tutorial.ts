@@ -36,9 +36,20 @@ export function firstOperation(profile: Profile) {
   const brooch = starterBrooch(profile)
   const watch = profile.campaign.zones.watch
   const hollow = profile.campaign.zones.hollow
-  if (hollow?.signalRestored && !profile.campaign.zones.core?.clears) return `<section class="panel operation-guide">
-    <div><h2>A Central recebeu o sinal</h2><p>A transmissão indicou que a interferência vinha da Subestação do Véu.</p></div>
-    <button class="button primary" data-action="expedition" data-value="core">Ir à Subestação do Véu</button>
+  const core = profile.campaign.zones.core
+  if (core?.clears && !profile.campaign.zones.drowned?.clears) return `<section class="panel operation-guide">
+    <div><h2>${core.isolated ? 'A rede voltou a funcionar' : 'A Subestação foi purificada'}</h2>
+      <p>A Central detectou outro foco nas galerias de drenagem de Alvor.</p></div>
+    <button class="button primary" data-action="expedition" data-value="drowned">Ir à Galeria Submersa</button>
+  </section>`
+  if (hollow?.clears && !core?.clears) return `<section class="panel operation-guide">
+    <div><h2>${hollow.signalRestored ? 'A Central recebeu o sinal' : 'A Subestação do Véu'}</h2>
+      <p>A interferência vem da rede elétrica. Isole os relés e derrote a Calamidade do Véu.</p>
+      <p>Equipe ${safe(relicSpec('veil-edge').name)} e ${safe(relicSpec('ash-mantle').name)} para preparar a formação.</p></div>
+    <div class="goal-actions">
+      <button class="button primary" data-action="substation-isolation">Ir à Subestação do Véu</button>
+      <button class="small-button" data-action="relicary">Preparar equipamento</button>
+    </div>
   </section>`
   if (hollow?.clears) return ''
   if (watch?.rescued) return `<section class="panel operation-guide">
