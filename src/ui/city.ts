@@ -1,36 +1,16 @@
-import { encounters, troops, type TroopId } from '../content/adventure'
+import { encounters } from '../content/adventure'
 import { baseName, buildingIds, buildings, goldLimits, lobbyName, maxBuildingLevel, plazaName, type BuildingId } from '../content/city'
 import { className } from '../content/classes'
 import { farmRate, goldLimit, upgradeBlocked, updateCity } from '../domain/city'
 import { relicSpec } from '../content/relics'
 import { equipped, relicBonuses } from '../domain/relicary'
-import { attributesFor, levelFor, recruitAttributes, trainingCost, type Profile } from '../domain/profile'
+import { attributesFor, levelFor, type Profile } from '../domain/profile'
 import { styledHero } from './events'
 import { enemyPreview } from './enemy-preview'
 import { safe } from './html'
 import { firstOperation, starterBrooch } from './tutorial'
 import { hudIcon } from './game-icons'
-
-const slotLabels = ['Frente · esquerda', 'Frente · centro', 'Frente · direita', 'Retaguarda · esquerda', 'Retaguarda · centro', 'Retaguarda · direita']
-
-function troopsPanel(profile: Profile): string {
-  return (Object.keys(troops) as TroopId[]).map((id) => {
-    const troop = troops[id]
-    const recruit = profile.recruits.find((entry) => entry.id === id)
-    if (!recruit) {
-      return `<div class="management-row"><div><strong>${troop.name}</strong><span>${troop.role}</span></div>
-        <button class="small-button" data-action="hire" data-value="${id}" ${profile.gold < troop.gold || profile.supplies < troop.supplies ? 'disabled title="Recursos insuficientes"' : ''}>Recrutar · ${troop.gold} créditos + ${troop.supplies} prov.</button></div>`
-    }
-    const { hp, power, defense } = recruitAttributes(recruit, profile.relicary)
-    const train = recruit.level < profile.city.buildings.barracks.level
-    const cost = trainingCost(recruit.level)
-    return `<div class="troop-card">
-      <div class="management-row"><div><strong>${troop.name} · Nv. ${recruit.level}</strong><span>${hp} Vida · ${power} Poder · ${defense} Defesa</span></div>
-      <label class="visually-hidden" for="formation-${id}">Posição de ${troop.name}</label><select id="formation-${id}" data-troop="${id}">${slotLabels.map((label, slot) => `<option value="${slot}" ${slot === recruit.slot ? 'selected' : ''} ${slot === 1 || profile.recruits.some((entry) => entry.id !== id && entry.slot === slot) ? 'disabled' : ''}>${label}</option>`).join('')}</select></div>
-      ${train ? `<button class="small-button" data-action="train" data-value="${id}" ${profile.gold < cost.gold || profile.supplies < cost.supplies ? 'disabled title="Recursos insuficientes"' : ''}>Treinar ${troop.name} · ${cost.gold} créditos + ${cost.supplies} prov.</button>` : ''}
-    </div>`
-  }).join('')
-}
+import { formationView, type FormationViewState } from './formation'
 
 function buildingEffect(id: BuildingId, level: number): string {
   switch (id) {
@@ -46,15 +26,15 @@ function countdown(ms: number): string {
   return seconds >= 60 ? `${Math.floor(seconds / 60)}m ${seconds % 60}s` : `${seconds}s`
 }
 
-function inspector(profile: Profile, id: BuildingId, now: number): string {
+function inspector(profile: Profile, id: BuildingId, now: number, formation: FormationViewState): string {
   const building = profile.city.buildings[id]
   const spec = buildings[id]
   const next = spec.upgrades[building.level - 1]
   const blocked = upgradeBlocked(profile, id)
-  return `<section class="panel city-inspector" aria-labelledby="building-title">
+  return `<section class="panel city-inspector ${id === 'barracks' ? 'city-formation' : ''}" aria-labelledby="building-title">
     <div class="city-inspector-top"><span>Nível ${building.level}</span><button class="small-button" data-action="city-inspector-close">Fechar</button></div>
     <h2 id="building-title">${spec.name}</h2>
-    <p>${spec.description}</p>
+    ${id === 'barracks' ? formationView(profile, formation) : `<p>${spec.description}</p>`}
     <dl class="building-effects">
       <div><dt>Atual</dt><dd>${buildingEffect(id, building.level)}</dd></div>
       ${building.level < maxBuildingLevel ? `<div><dt>Nível ${building.level + 1}</dt><dd>${buildingEffect(id, building.level + 1)}</dd></div>` : ''}
@@ -66,7 +46,6 @@ function inspector(profile: Profile, id: BuildingId, now: number): string {
           <button class="small-button" data-action="improve" data-value="${id}" ${blocked ? 'disabled' : ''}>Melhorar</button>
           ${blocked ? `<p>${blocked}</p>` : ''}`}
     </div>` : '<p>Nível máximo.</p>'}
-    ${id === 'barracks' ? `<div class="building-operation"><h3>Abominações Domadas</h3>${troopsPanel(profile)}</div>` : ''}
     ${id === 'farm' ? `<div class="building-operation">
       <h3>Produção de provisões</h3>
       <p data-farm-status>${farmStatus(profile, now)}</p>
@@ -96,7 +75,7 @@ export function updateCityView(view: HTMLElement, profile: Profile, id: Building
   return true
 }
 
-export function campView(saved: Profile, error: string, selected: BuildingId, now: number, open: boolean): string {
+export function campView(saved: Profile, error: string, selected: BuildingId, now: number, open: boolean, formation: FormationViewState): string {
   const profile = updateCity(saved, now)
   const attributes = attributesFor(profile)
   const gateCleared = profile.completed.includes('gate')
@@ -110,7 +89,7 @@ export function campView(saved: Profile, error: string, selected: BuildingId, no
     </header>
     <p class="form-error" role="status">${safe(error)}</p>
     ${profile.gold >= goldLimit(profile.city) ? '<p class="battle-warning">Tesouraria cheia. Gaste Créditos ou aumente a capacidade antes da próxima operação.</p>' : ''}
-    <div class="city-layout ${open ? 'inspecting' : ''}">
+    <div class="city-layout ${open ? selected === 'barracks' ? 'inspecting inspecting-formation' : 'inspecting' : ''}">
       <div class="panel city-map" aria-label="Instalações da Central de Contenção">
         <div class="field-hud" data-scene-hud></div>
         <div class="city-hero-marker" aria-hidden="true">${styledHero(profile)}</div>
@@ -123,11 +102,11 @@ export function campView(saved: Profile, error: string, selected: BuildingId, no
         }).join('')}
         ${firstOperation(profile)}
       </div>
-      ${open ? inspector(profile, selected, now) : ''}
+      ${open ? inspector(profile, selected, now, formation) : ''}
     </div>
     <nav class="city-dock" aria-label="Atalhos da Central">
       <button data-action="relicary">${hudIcon('bag')}<span>Bolsa</span></button>
-      <button data-action="building" data-value="barracks">${hudIcon('formation')}<span>Formação</span></button>
+      <button data-action="building" data-value="barracks" aria-pressed="${open && selected === 'barracks'}">${hudIcon('formation')}<span>Formação</span></button>
       <button data-action="sky-vinculos">${hudIcon('curse')}<span>Maldições</span></button>
       <button data-action="city-forge">${hudIcon('forge')}<span>Ferreiro</span></button>
       <button data-action="missions">${hudIcon('map')}<span>Expedições</span></button>

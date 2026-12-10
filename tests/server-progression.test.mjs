@@ -657,3 +657,30 @@ it('calcula o salto da Cobertura e a recompensa de esquiva na campanha da conta'
     expect((await handle(command('start', state.revision, { encounter: 'frostpath', frostAmbush: true }))).status).toBe(422)
   } finally { sqlite.close() }
 })
+
+it('persiste a formação da conta e posiciona o vínculo na próxima vaga livre', async () => {
+  const { handle, sqlite } = setup()
+  try {
+    let { state } = await tutorial(handle)
+    for (const [kind, args] of [['hire', { troop: 'sentry' }], ['hire', { troop: 'bowman' }], ['bind-curse', { curse: 'bound-cinder' }]]) {
+      const response = await handle(command(kind, state.revision, args))
+      expect(response.status).toBe(200)
+      state = await response.json()
+    }
+    for (const slot of [0, 1]) {
+      const occupied = await handle(command('move', state.revision, { troop: 'bowman', slot }))
+      expect(occupied.status).toBe(422)
+    }
+    const move = command('move', state.revision, { troop: 'bowman', slot: 3 })
+    const moved = await handle(move)
+    expect(moved.status).toBe(200)
+    state = await moved.json()
+    expect(state.campaign.profile.recruits.find(({ id }) => id === 'bowman').slot).toBe(3)
+    expect((await (await handle(move)).json()).replayed).toBe(true)
+    const started = await handle(command('start', state.revision, { encounter: 'gate' }))
+    expect(started.status).toBe(200)
+    const { campaign } = await started.json()
+    const allies = campaign.battle.units.filter(({ team }) => team === 'allies').map(({ id, slot }) => [id, slot])
+    expect(allies).toEqual([['hero', 1], ['sentry', 0], ['bowman', 3], ['bound-curse', 4]])
+  } finally { sqlite.close() }
+})

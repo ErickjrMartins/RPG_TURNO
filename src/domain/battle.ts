@@ -1,3 +1,4 @@
+import { curseFormationSlot, heroFormationSlot } from './formation'
 import { cisternCover, frostAmbush, galleryFlood, quarantineEvacuation, substationIsolation, tunnelSignal } from '../content/campaign'
 import { balance } from '../content/balance'
 import { abyssSpecs, effectNames, troops, type EffectKind, type Skill, type Visual } from '../content/adventure'
@@ -153,7 +154,7 @@ export function startBattle(profile: Profile): Battle {
   if (!attempt) throw new Error('Não há um encontro em andamento.')
   const heroStats = attributesFor(profile)
   const enemyScale = encounterScale(attempt)
-  const hero = unit('hero', profile.hero.name, 'hero', 'allies', 1, heroStats)
+  const hero = unit('hero', profile.hero.name, 'hero', 'allies', heroFormationSlot, heroStats)
   const { arcana, glyph, setEffects, energy, abyssRank } = heroCombatPreparation(profile)
   if (setEffects.openingShield) {
     hero.effects.push({ kind: 'shield', strength: Math.max(1, Math.round(hero.maxHp * setEffects.openingShield)), rounds: setRules.shieldRounds, source: 'opening-set' })
@@ -223,7 +224,7 @@ export function startBattle(profile: Profile): Battle {
 function addBinding(units: Unit[], profile: Profile): void {
   const id = profile.bindings.active
   if (!id) return
-  const slot = [4, 3, 5, 2, 0].find((position) => units.every((entry) => entry.slot !== position))
+  const slot = curseFormationSlot(units)
   if (slot === undefined) return
   const rank = bindingRank(profile.bindings, id)
   units.push({ ...unit('bound-curse', boundCurses[id].name, id, 'allies', slot, bindingAttributes(id, rank)), bindingRank: rank })

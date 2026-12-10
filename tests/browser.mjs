@@ -15,7 +15,7 @@ const apps = [
 
 async function recruit(page, id) {
   await page.locator(`[data-action="hire"][data-value="${id}"]`).click()
-  await page.locator(`#formation-${id}`).waitFor()
+  await page.locator(`.formation-spot[data-recruit="${id}"]`).waitFor()
 }
 
 async function fast(page) {
@@ -285,13 +285,16 @@ async function testCampaign(browser, setup) {
     await page.getByRole('button', { name: 'Formação', exact: true }).click()
     await recruit(page, 'sentry')
     await recruit(page, 'bowman')
-    await page.locator('#formation-bowman').selectOption('5')
+    const bowman = page.locator('.formation-spot[data-recruit="bowman"]')
+    await bowman.click()
+    await page.getByRole('button', { name: 'Mover Besteiro para Retaguarda · direita' }).click()
+    await page.locator('.formation-hint').getByText('Besteiro reposicionado.').waitFor()
     await page.waitForFunction(() => document.querySelector('#view')?.getAttribute('aria-busy') === 'false')
     await page.reload()
     await page.getByRole('button', { name: 'Continuar' }).click()
     await page.getByRole('heading', { name: 'Central de Contenção' }).waitFor()
     await page.getByRole('button', { name: 'Formação', exact: true }).click()
-    assert.equal(await page.locator('#formation-bowman').inputValue(), '5')
+    assert.equal(await bowman.getAttribute('data-formation-slot'), '5')
     await page.getByText('Equipado', { exact: true }).waitFor()
     assert.equal(Number(await power.getAttribute('data-power')), initialPower + 65)
     await page.getByRole('button', { name: 'Ir ao Bloqueio' }).click()

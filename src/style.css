@@ -528,8 +528,6 @@ img { max-width: 100%; }
 .building-operation { border-top: 1px solid var(--line); margin-top: 15px; padding-top: 13px; }
 .building-operation h3 { font-size: 18px; }
 .building-operation .button { margin-top: 9px; }
-.troop-card + .troop-card { border-top: 1px solid var(--line); margin-top: 9px; }
-.troop-card > button { margin-top: 5px; }
 .city-summary { margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .city-route p { margin: 7px 0 12px; }
 .city > .back { margin-top: 9px; }

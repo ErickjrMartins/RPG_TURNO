@@ -146,6 +146,8 @@ A arena é o centro da tela de combate. O HUD do personagem fica no canto superi
 
 A Central de Contenção mostra a próxima operação no mapa. As instalações abrem as fichas quando selecionadas e a barra inferior dá acesso à Bolsa, Formação, Maldições, Ferreiro e Expedições. O Ferreiro usa a bancada existente sobre o cenário da Central.
 
+O Quartel mostra as seis posições da equipe em duas fileiras. Selecione uma tropa e depois uma vaga destacada para movê-la. O líder ocupa o centro da linha de frente. A Maldição vinculada usa uma posição automática e pode ceder espaço para a tropa, mudando para a próxima vaga. O tabuleiro prevê a entrada nas expedições da campanha. Encontros com convidados e regras especiais podem ocupar outras vagas.
+
 O Relicário usa a cor da raridade na moldura e mostra a quantidade dos materiais no canto. A prévia de equipamento compara a mudança no Poder total. No computador, passar o mouse exibe a prévia e dois cliques equipam. Em telas de toque, a ficha rápida oferece Equipar e Ver ficha.
 
 ## Sistemas
