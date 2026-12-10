@@ -1,5 +1,11 @@
 # Registro de desenvolvimento
 
+## Formação tática no Quartel · 0.45.0
+
+- A Formação exibe os sprites do líder, das tropas e do vínculo em duas fileiras. Clique, toque ou use o teclado para escolher a tropa e a vaga. As cartas do Quartel mantêm recrutamento, treinamento e atributos. [Formação](../src/ui/formation.ts)
+- A Central e o combate usam a mesma ordem de vagas para a Maldição vinculada. O tabuleiro prevê o reposicionamento automático e usa a operação existente de movimentação na campanha local e na conta. [Posições](../src/domain/formation.ts) · [Combate](../src/domain/battle.ts)
+- Passaram lint, TypeScript, build Sites e 254 testes. Chromium em 360, 390 e 1366 px verificou a seleção, o encaixe por toque e teclado e as posições na arena. A campanha autenticada confirmou rejeição de vagas ocupadas, persistência e reenvio seguro do pedido.
+
 ## Interface de jogo · 0.44.0
 
 - A arena reúne HUD do personagem, Chefes e barra de habilidades. Recargas aparecem sobre os ícones e as ações de campo se destacam quando disponíveis. O registro completo fica a um botão de distância. A vitória mostra ícones de materiais e equipamentos obtidos. [Combate](../src/ui/combat.ts)

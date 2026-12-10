@@ -31,7 +31,7 @@ import './ui/player-hud.css'
 import './ui/forge.css'
 import './ui/lobby.css'
 import './ui/game-interface.css'
-import { skillsByClass, type EncounterId } from './content/adventure'
+import { skillsByClass, troops, type EncounterId } from './content/adventure'
 import { classes, classIds, type ClassId, type Presentation } from './content/classes'
 import { styleSlotsIds, type StyleSlot } from './content/wardrobe'
 import type { BuildingId } from './content/city'
@@ -65,6 +65,7 @@ import { PlayerHud } from './ui/player-hud'
 import { eventsView, wardrobeView } from './ui/events'
 import { missionsView } from './ui/campaign'
 import { campView, updateCityView } from './ui/city'
+import type { FormationViewState } from './ui/formation'
 import { filters, paintRelicSelection, relicaryView, relicSelection, type RelicFilter } from './ui/relicary'
 import type { CraftAchievement, RelicSmithViewState } from './ui/smithing'
 import { InventoryPreview } from './ui/inventory-preview'
@@ -96,7 +97,7 @@ root.innerHTML = `
     <main id="view" aria-busy="true"><p class="loading">Carregando Warjutsu…</p></main>
     <p class="visually-hidden" role="status" data-forge-status></p>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.44.0 · BALANCEAMENTO <span data-balance-revision>${balance.revision}</span></span><span data-save-mode>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.45.0 · BALANCEAMENTO <span data-balance-revision>${balance.revision}</span></span><span data-save-mode>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!
@@ -150,6 +151,7 @@ let attackFinishing = false
 let timer: number | undefined
 let building: BuildingId = 'barracks'
 let cityInspectorOpen = false
+let formation: FormationViewState = { notice: '' }
 let battleLogOpen = false
 let skillInfoOpen = false
 let earned = { gold: 0, xp: 0, dailyLoss: 0, capacityLoss: 0 }
@@ -443,7 +445,7 @@ function render(focusHeading = false, events: readonly BattleEvent[] = []): void
     for (const recipe of view.querySelectorAll<HTMLDetailsElement>('details[data-forge-recipe]')) recipe.open = openRecipes.has(recipe.dataset.forgeRecipe)
   } else if (screen === 'camp' && profile) {
     defaultHud.append(playerHudHost)
-    view.innerHTML = campView(profile, error, building, Date.now(), cityInspectorOpen)
+    view.innerHTML = campView(profile, error, building, Date.now(), cityInspectorOpen, formation)
   } else {
     view.innerHTML = titleView(profile, error, import.meta.env.MODE !== 'portable', roomInvite)
   }
@@ -1133,11 +1135,6 @@ root.addEventListener('change', (event) => {
     render()
     return
   }
-  if (screen !== 'camp') return
-  const { troop } = event.target.dataset
-  if (!isTroop(troop)) return
-  const slot = Number(event.target.value)
-  void campaign((current) => moveRecruit(current, troop, slot), undefined, accountAction('move', { troop, slot }))
 })
 
 view.addEventListener('dblclick', (event) => {
@@ -1459,9 +1456,30 @@ root.addEventListener('click', (event) => {
     case 'core': if (isLineage(value)) void campaign((current) => exchangeCore(current, value), undefined, accountAction('exchange-core', { lineage: value })); return
     case 'jura': overcharge = !overcharge; break
     case 'building':
-      if (isBuildingId(value)) { building = value; cityInspectorOpen = true }
+      if (isBuildingId(value)) {
+        building = value
+        cityInspectorOpen = true
+        formation = { notice: '' }
+      }
       break
-    case 'city-inspector-close': cityInspectorOpen = false; break
+    case 'city-inspector-close':
+      cityInspectorOpen = false
+      formation = { notice: '' }
+      break
+    case 'formation-spot': {
+      if (screen !== 'camp' || !cityInspectorOpen || building !== 'barracks' || !profile || profile.pending) return
+      const slot = Number(value)
+      const current = profile.recruits.find((unit) => unit.slot === slot)
+      if (current) {
+        formation = { recruit: current.id === formation.recruit ? undefined : current.id, notice: '' }
+        break
+      }
+      const troop = formation.recruit
+      if (troop) void campaign((profile) => moveRecruit(profile, troop, slot), () => {
+        formation = { notice: `${troops[troop].name} reposicionado.` }
+      }, accountAction('move', { troop, slot }))
+      return
+    }
     case 'city-forge': {
       if (screen !== 'camp') return
       relicAction('relicary', undefined)
@@ -1506,7 +1524,7 @@ root.addEventListener('click', (event) => {
     default: return
   }
   audio.play('select')
-  const sameView = ['class', 'presentation', 'tutorial-toggle', 'speed', 'skip', 'pause', 'building', 'city-inspector-close', 'combat-log', 'combat-skill-info', 'jura', 'challenge', 'nest-size', 'dungeon-mode', 'style-slot', 'mage-node', 'sky-bonds'].includes(action)
+  const sameView = ['class', 'presentation', 'tutorial-toggle', 'speed', 'skip', 'pause', 'building', 'city-inspector-close', 'formation-spot', 'combat-log', 'combat-skill-info', 'jura', 'challenge', 'nest-size', 'dungeon-mode', 'style-slot', 'mage-node', 'sky-bonds'].includes(action)
   render(!sameView)
   if (action === 'building' && cityInspectorOpen) {
     const inspector = view.querySelector<HTMLElement>('#building-title')
@@ -1534,6 +1552,15 @@ document.addEventListener('keydown', (event) => {
   const key = event.key.toLowerCase()
   if (key === 'escape' && screen === 'relicary' && relicState.quick) {
     relicAction('bag-dismiss', undefined)
+    event.preventDefault()
+    return
+  }
+  if (key === 'escape' && !busy && screen === 'camp' && cityInspectorOpen) {
+    const close = view.querySelector<HTMLButtonElement>('[data-action="city-inspector-close"]')
+    if (formation.recruit) {
+      formation = { notice: '' }
+      render()
+    } else close?.click()
     event.preventDefault()
     return
   }

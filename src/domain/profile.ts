@@ -1,3 +1,4 @@
+import { heroFormationSlot } from './formation'
 import type { RelicId } from '../content/relics'
 import { balance } from '../content/balance'
 import { encounters, troops, type EncounterId, type TroopId } from '../content/adventure'
@@ -161,7 +162,7 @@ export function isTroop(value: unknown): value is TroopId {
 }
 
 function validSlot(value: unknown): value is number {
-  return isCount(value) && value < 6 && value !== 1
+  return isCount(value) && value < 6 && value !== heroFormationSlot
 }
 
 function isRecruit(value: unknown): value is Recruit {

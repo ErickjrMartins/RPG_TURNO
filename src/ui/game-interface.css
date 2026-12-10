@@ -342,3 +342,91 @@
   .battle .arena-world { height: min(100%, 220px); }
   .battle .field-hud { width: 36%; }
 }
+
+.field-formation { display: grid; gap: 7px; margin: 10px 0 14px; }
+.formation-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+.formation-head h3 { color: #ffeacf; font-size: 15px; }
+.formation-head > span { color: #d8c5e0; font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.formation-board {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid #786276;
+  border-radius: 8px;
+  background:
+    radial-gradient(ellipse at top, #554068c7, transparent 65%),
+    repeating-linear-gradient(150deg, transparent 0 18px, #61524134 19px 20px, transparent 21px 40px),
+    #150f1e;
+  box-shadow: inset 0 0 0 2px #21172a;
+}
+
+.formation-row { min-width: 0; margin: 0; padding: 0; border: 0; }
+.formation-row legend { width: 100%; margin-bottom: 4px; color: #edccaa; font-size: 11px; font-weight: 730; letter-spacing: .05em; }
+.formation-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+
+.formation-spot {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(38px, auto) auto auto;
+  place-items: center;
+  gap: 1px;
+  min-width: 0;
+  min-height: 94px;
+  padding: 4px 2px;
+  overflow: hidden;
+  border: 1px solid #79607e;
+  border-radius: 5px;
+  background: radial-gradient(ellipse at 50% 58%, #6c4c723f, #1d1526 72%);
+  color: #f6e2d2;
+  text-align: center;
+  line-height: 1.08;
+}
+
+.formation-spot img {
+  width: min(100%, 63px);
+  height: 52px;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 4px 2px #07040abf);
+}
+
+.formation-spot strong { max-width: 100%; font-size: 11px; font-weight: 720; overflow-wrap: anywhere; }
+.formation-spot small { color: #d8c8df; font-size: 10px; }
+.formation-spot:disabled { opacity: 1; }
+.formation-leader { border-color: #bb9772; background: radial-gradient(ellipse at 50% 57%, #8b653b6e, #211724 70%); }
+.formation-curse { border-color: #9370bd; background: radial-gradient(ellipse at 50% 58%, #9255a564, #1e1428 72%); }
+.formation-empty { border-style: dashed; background: #271e2aa8; color: #bfb1c7; }
+.formation-empty i { width: 15px; height: 15px; rotate: 45deg; border: 1px solid currentColor; border-radius: 3px; opacity: .6; }
+.formation-recruit:hover, .formation-recruit[aria-pressed="true"] { border-color: #ffdb99; background-color: #392719; box-shadow: inset 0 0 0 1px #d5ac78, 0 0 9px #f9c36d55; }
+.formation-spot[data-destination="true"] { border-color: #91dccd; background-color: #1d3a3a; color: #c8ffed; }
+.formation-spot[data-destination="true"]:hover { box-shadow: inset 0 0 0 1px #abe0d3, 0 0 10px #93dfce66; }
+.formation-spot:focus-visible { outline: 2px solid #fbeab8; outline-offset: -3px; }
+
+.city-formation .formation-hint, .city-formation .formation-note { font-size: 11px; line-height: 1.3; }
+.city-formation .formation-hint { color: #f9debb; min-height: 15px; }
+.city-formation .formation-note { color: #c5abdc; }
+.formation-roster { display: grid; gap: 5px; }
+.formation-roster-card {
+  display: grid;
+  grid-template-columns: 39px minmax(0, 1fr);
+  align-items: center;
+  gap: 3px 6px;
+  padding: 4px 6px;
+  border: 1px solid #604b64;
+  border-radius: 5px;
+  background: #201826;
+}
+.formation-roster-card img { width: 38px; height: 38px; object-fit: contain; }
+.formation-roster-card strong, .formation-roster-card small { display: block; }
+.formation-roster-card strong { color: #f3e3d5; font-size: 12px; }
+.formation-roster-card small { color: #d8c7df; font-size: 10px; }
+.formation-roster-card button { grid-column: 2; justify-self: start; min-height: 36px; padding: 3px 6px; font-size: 10px; }
+.city-dock button[aria-pressed="true"] { border-color: #ebc491; background: #3a2a44; }
+
+@media (min-width: 941px) {
+  .city-layout.inspecting-formation { grid-template-columns: minmax(0, 1fr) clamp(320px, 34vw, 465px); }
+}
+@media (max-width: 680px) {
+  .city-formation { padding: 10px; scroll-margin-bottom: 78px; }
+}

@@ -25,13 +25,16 @@ async function load(page, profile) {
 }
 
 try {
-  const { newProfile, startAttempt, settleAttempt, equip } = await vite.ssrLoadModule('/src/domain/profile.ts')
+  const { newProfile, startAttempt, settleAttempt, equip, hire } = await vite.ssrLoadModule('/src/domain/profile.ts')
   let profile = newProfile('Iara de Alvor', 'warrior', 'feminine')
   for (const encounter of ['ruins', 'gate', 'watch', 'hollow', 'core', 'drowned', 'mothvault']) {
     profile = startAttempt(profile, encounter, 35)
     profile = settleAttempt(profile, profile.pending, 'victory')
   }
   for (const id of ['veil-edge', 'ash-mantle']) profile = equip(profile, profile.relicary.relics.find((item) => item.id === id).key)
+
+  const { bindCurse } = await vite.ssrLoadModule('/src/domain/bindings.ts')
+  profile = bindCurse(hire(hire(profile, 'sentry'), 'bowman'), 'bound-cinder')
 
   for (const [width, height] of [[360, 640], [390, 844], [1366, 768]]) {
     const touch = width < 500
@@ -49,9 +52,26 @@ try {
     assert(mission.y + mission.height < dockBox.y, 'A missão do mapa aparece acima dos atalhos')
     await dock.getByRole('button', { name: 'Formação' }).click()
     await page.getByRole('heading', { name: 'Quartel das Maldições' }).waitFor()
+    const board = page.getByRole('region', { name: 'Formação', exact: true })
+    const bowman = board.locator('[data-recruit="bowman"]')
+    const curse = board.locator('.formation-curse')
+    assert.equal(await board.locator('.formation-leader').getAttribute('data-formation-slot'), '1')
+    assert.equal(await bowman.getAttribute('data-formation-slot'), '4')
+    assert.equal(await curse.getAttribute('data-formation-slot'), '3')
+    assert(await board.locator('.formation-empty').first().isDisabled())
+    await (touch ? bowman.tap() : bowman.press('Enter'))
+    assert.equal(await bowman.getAttribute('aria-pressed'), 'true')
+    assert.equal(await board.locator('.formation-recruit[data-destination]').count(), 0)
+    assert(await curse.isEnabled(), 'A vaga automática do vínculo pode receber uma tropa')
+    if (process.env.AURORA_SCREENSHOTS) await board.screenshot({ path: `/workspace/work/warjutsu-045-formacao-${width}.png` })
+    await (touch ? curse.tap() : curse.press('Enter'))
+    await board.getByText('Besteiro reposicionado.', { exact: true }).waitFor()
+    assert.equal(await bowman.getAttribute('data-formation-slot'), '3')
+    assert.equal(await curse.getAttribute('data-formation-slot'), '4')
+    assert.equal(await board.locator('[data-destination]').count(), 0)
     await page.locator('.city-inspector').getByRole('button', { name: 'Fechar' }).click()
     await page.locator('.city-inspector').waitFor({ state: 'hidden' })
-    if (process.env.AURORA_SCREENSHOTS) await page.screenshot({ path: `/workspace/work/warjutsu-044-city-${width}.png` })
+    if (process.env.AURORA_SCREENSHOTS) await page.screenshot({ path: `/workspace/work/warjutsu-045-city-${width}.png` })
 
     await dock.getByRole('button', { name: 'Bolsa', exact: true }).click()
     const brooch = page.locator('.relic-cell[data-value="dawn-brooch"]')
@@ -61,7 +81,7 @@ try {
       await brooch.tap()
       const quick = page.getByRole('complementary', { name: 'Ficha rápida do item' })
       await quick.getByText(/\+\d+ Poder/).waitFor()
-      if (process.env.AURORA_SCREENSHOTS) await page.screenshot({ path: `/workspace/work/warjutsu-044-bag-${width}.png` })
+      if (process.env.AURORA_SCREENSHOTS) await page.screenshot({ path: `/workspace/work/warjutsu-045-bag-${width}.png` })
       await quick.getByRole('button', { name: 'Equipar', exact: true }).tap()
     } else {
       await brooch.hover()
@@ -79,6 +99,9 @@ try {
 
     const skill = (id) => page.locator(`[data-action="skill"][data-value="${id}"][aria-disabled="false"]`)
     await page.locator('.arena-frame .player-hud').waitFor()
+    const landed = (name) => page.locator('.unit-label.allies').filter({ has: page.getByText(name, { exact: true }) })
+    assert.match(await landed('Besteiro').getAttribute('style'), /--lane:-1/)
+    assert.match(await landed('Braseiro').getAttribute('style'), /--lane:0/)
     await skill('strike').locator('img').evaluate((image) => image.decode())
     const logToggle = page.getByRole('button', { name: 'Registro', exact: true })
     await logToggle.click()
@@ -101,7 +124,7 @@ try {
         assert(player.x + player.width <= boss.x, 'HUDs separados')
         assert(arena.width <= viewport.width)
         assert(skillBox.y >= 0 && skillBox.y + skillBox.height <= viewport.height, 'A habilidade contextual cabe sem rolar')
-        if (process.env.AURORA_SCREENSHOTS) await page.screenshot({ path: `/workspace/work/warjutsu-044-battle-${width}.png` })
+        if (process.env.AURORA_SCREENSHOTS) await page.screenshot({ path: `/workspace/work/warjutsu-045-battle-${width}.png` })
         await (touch ? reposition.tap() : reposition.click())
         const threatened = page.locator('.unit-label.frost-target.actionable')
         await threatened.waitFor()
@@ -121,7 +144,7 @@ try {
     assert.deepEqual(errors, [])
     await page.close()
   }
-  console.log('Central, HUD, alvos, gestos da Bolsa, Ferreiro e recompensa em 360, 390 e 1366 px.')
+  console.log('Formação, alvos, Bolsa, Ferreiro e recompensa em 360, 390 e 1366 px.')
 } finally {
   await browser.close()
   await vite.close()
