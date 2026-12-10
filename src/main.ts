@@ -30,6 +30,7 @@ import './ui/boss-hud.css'
 import './ui/player-hud.css'
 import './ui/forge.css'
 import './ui/lobby.css'
+import './ui/game-interface.css'
 import { skillsByClass, type EncounterId } from './content/adventure'
 import { classes, classIds, type ClassId, type Presentation } from './content/classes'
 import { styleSlotsIds, type StyleSlot } from './content/wardrobe'
@@ -72,8 +73,9 @@ import { message, sigil } from './ui/html'
 import { mountPortraitMotion } from './ui/portrait-motion'
 import { testAdminView } from './ui/test-admin'
 
-const root = document.querySelector<HTMLDivElement>('#app')
-if (!root) throw new Error('A interface do jogo está indisponível.')
+const app = document.querySelector<HTMLDivElement>('#app')
+if (!app) throw new Error('A interface do jogo está indisponível.')
+const root = app
 
 root.innerHTML = `
   <div class="game-shell">
@@ -90,11 +92,11 @@ root.innerHTML = `
         </div>
       </div>
     </header>
-    <div class="view-width player-hud-slot" data-player-hud hidden></div>
+    <div data-default-hud><div class="view-width player-hud-slot" data-player-hud hidden></div></div>
     <main id="view" aria-busy="true"><p class="loading">Carregando Warjutsu…</p></main>
     <p class="visually-hidden" role="status" data-forge-status></p>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.43.0 · BALANCEAMENTO <span data-balance-revision>${balance.revision}</span></span><span data-save-mode>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.44.0 · BALANCEAMENTO <span data-balance-revision>${balance.revision}</span></span><span data-save-mode>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!
@@ -105,6 +107,8 @@ const forgeStatus = root.querySelector<HTMLElement>('[data-forge-status]')!
 const audioButton = root.querySelector<HTMLButtonElement>('[data-action="audio"]')!
 const audioText = root.querySelector<HTMLElement>('#audio-text')!
 const testAdminButton = root.querySelector<HTMLButtonElement>('[data-action="test-admin-open"]')!
+const defaultHud = root.querySelector<HTMLElement>('[data-default-hud]')!
+const playerHudHost = root.querySelector<HTMLElement>('[data-player-hud]')!
 const stageStorage = root.querySelector<HTMLElement>('.stage-storage')!
 const stageHost = root.querySelector<HTMLElement>('#phaser-stage')!
 const audio = new GameAudio()
@@ -133,7 +137,7 @@ let error = ''
 let busy = false
 let battle: Battle | undefined
 const bossHud = new BossHud()
-const playerHud = new PlayerHud(root.querySelector('[data-player-hud]')!, reducedMotion)
+const playerHud = new PlayerHud(playerHudHost, reducedMotion)
 let selected = ''
 let overcharge = false
 let history: string[] = []
@@ -145,6 +149,9 @@ let attackImpact: (() => void) | undefined
 let attackFinishing = false
 let timer: number | undefined
 let building: BuildingId = 'barracks'
+let cityInspectorOpen = false
+let battleLogOpen = false
+let skillInfoOpen = false
 let earned = { gold: 0, xp: 0, dailyLoss: 0, capacityLoss: 0 }
 let challenge = false
 let partySize = 2
@@ -164,11 +171,13 @@ window.addEventListener('pagehide', () => {
   stopLobbyKeyboard()
 })
 const relicState = {
+  quick: '',
   filter: 'Tudo' as RelicFilter, chosen: '', bulk: false, family: 1, crafted: undefined as CraftAchievement | undefined,
   workshop: { tier: 1, selected: '', message: '' },
   smith: {} as RelicSmithViewState,
 }
 let relicFromSky = false
+let relicFromCamp = false
 let sky: SkyState = { position: skySpawn, step: false, showBindings: false }
 const inviteUrl = new URL(location.href)
 const inviteParam = inviteUrl.searchParams.get('sala') ?? ''
@@ -355,6 +364,9 @@ document.addEventListener('visibilitychange', syncBattleMusic)
 
 function render(focusHeading = false, events: readonly BattleEvent[] = []): void {
   inventoryPreview.hide()
+  root.dataset.screen = screen
+  root.dataset.cityWorkspace = String(screen === 'relicary' && relicFromCamp)
+  if (screen !== 'battle' && screen !== 'camp') defaultHud.append(playerHudHost)
   syncBattleMusic()
   if (walkingMap && screen !== walkingMap) {
     if (walkingMap === 'lobby') stopLobbyKeyboard()
@@ -386,7 +398,7 @@ function render(focusHeading = false, events: readonly BattleEvent[] = []): void
       view.innerHTML = `<section class="view-width battle" aria-labelledby="battle-title">
         <div data-battle-heading></div>
         <div data-battle-arena>
-          <div data-arena-content></div><div class="boss-hud-slot" data-boss-hud></div>
+          <div data-arena-content></div><div class="field-hud" data-scene-hud></div><div class="boss-hud-slot" data-boss-hud></div>
         </div>
         <div data-battle-body></div>
       </section>`
@@ -395,7 +407,7 @@ function render(focusHeading = false, events: readonly BattleEvent[] = []): void
     paintBattle(events)
     const arriving = arrivalActive()
     const display = battleView({ battle, profile, selected: skill, history, error, speed, skip, paused, saving: busy,
-      overcharge, tutorial, skillsUsed, arriving, heroArriving: arriving && (stageLoading || !!arena?.heroEntering),
+      overcharge, tutorial, skillsUsed, battleLogOpen, skillInfoOpen, arriving, heroArriving: arriving && (stageLoading || !!arena?.heroEntering),
       opening: events.some((event) => event.kind === 'abyss-start') })
     view.querySelector<HTMLElement>('[data-battle-heading]')!.innerHTML = display.heading
     const frame = view.querySelector<HTMLElement>('[data-battle-arena]')!
@@ -430,10 +442,13 @@ function render(focusHeading = false, events: readonly BattleEvent[] = []): void
     view.innerHTML = relicaryView(profile, relicState, error, relicFromSky)
     for (const recipe of view.querySelectorAll<HTMLDetailsElement>('details[data-forge-recipe]')) recipe.open = openRecipes.has(recipe.dataset.forgeRecipe)
   } else if (screen === 'camp' && profile) {
-    view.innerHTML = campView(profile, error, building, Date.now())
+    defaultHud.append(playerHudHost)
+    view.innerHTML = campView(profile, error, building, Date.now(), cityInspectorOpen)
   } else {
     view.innerHTML = titleView(profile, error, import.meta.env.MODE !== 'portable', roomInvite)
   }
+  const hudDestination = view.querySelector('[data-scene-hud]')
+  if (hudDestination && playerHudHost.parentElement !== hudDestination) hudDestination.append(playerHudHost)
   if (screen !== 'battle') {
     bossHud.clear()
     attackImpact = undefined
@@ -648,6 +663,8 @@ function enterBattle(serverBattle?: Battle): void {
   selected = battle.skills[0]!.id
   skillsUsed.clear()
   overcharge = false
+  battleLogOpen = false
+  skillInfoOpen = false
   history = [`${profile.hero.name}: “${classes[profile.hero.classId].entranceLine}”`, 'Rodada 1. Escolha sua habilidade.']
   paused = false
   screen = 'battle'
@@ -714,6 +731,7 @@ async function continueGame(): Promise<void> {
 }
 
 function prepareBase(): void {
+  cityInspectorOpen = false
   screen = roomInvite ? 'lobby' : 'camp'
   if (roomInvite) {
     lobbyPosition = lobbySpawns[0]
@@ -880,6 +898,8 @@ function relicAction(action: string, value: string | undefined): boolean {
   switch (action) {
     case 'relicary':
       relicFromSky = screen === 'sky'
+      relicFromCamp = screen === 'camp'
+      relicState.quick = ''
       if (value && profile?.relicary.relics.some(({ key }) => key === value)) {
         relicState.chosen = value
         relicState.smith = {}
@@ -890,6 +910,7 @@ function relicAction(action: string, value: string | undefined): boolean {
       const next = filters.find((id) => id === value)
       if (next && next !== relicState.filter) {
         relicState.filter = next
+        relicState.quick = ''
         relicState.chosen = ''
         relicState.smith = {}
       }
@@ -899,7 +920,21 @@ function relicAction(action: string, value: string | undefined): boolean {
       if (screen === 'relicary' && profile && value) {
         relicState.chosen = value
         relicState.smith = {}
-        paintRelicSelection(view, profile, value, relicState.smith)
+        relicState.quick = matchMedia('(pointer: coarse)').matches ? value : ''
+        paintRelicSelection(view, profile, value, relicState.smith, relicState.quick)
+      }
+      return true
+    case 'bag-dismiss':
+    case 'bag-details':
+      relicState.quick = ''
+      view.querySelector<HTMLElement>('[data-bag-quick]')?.setAttribute('hidden', '')
+      if (action === 'bag-details') document.getElementById('relic-details')?.scrollIntoView({ block: 'start' })
+      else view.querySelector<HTMLElement>('.inventory-cell[aria-pressed="true"]')?.focus({ preventScroll: true })
+      return true
+    case 'bag-equip':
+      if (screen === 'relicary' && item && item.key === value) {
+        relicState.quick = ''
+        void campaign((current) => equip(current, item.key), undefined, accountAction('equip', { key: item.key }))
       }
       return true
     case 'relic-bulk': relicState.bulk = !relicState.bulk; break
@@ -1423,7 +1458,21 @@ root.addEventListener('click', (event) => {
     case 'energy': void campaign((current) => redeemEnergy(current, Date.now()), undefined, accountAction('energy')); return
     case 'core': if (isLineage(value)) void campaign((current) => exchangeCore(current, value), undefined, accountAction('exchange-core', { lineage: value })); return
     case 'jura': overcharge = !overcharge; break
-    case 'building': if (isBuildingId(value)) building = value; break
+    case 'building':
+      if (isBuildingId(value)) { building = value; cityInspectorOpen = true }
+      break
+    case 'city-inspector-close': cityInspectorOpen = false; break
+    case 'city-forge': {
+      if (screen !== 'camp') return
+      relicAction('relicary', undefined)
+      const heading = view.querySelector<HTMLElement>('#tier-forge-title')!
+      heading.tabIndex = -1
+      heading.focus({ preventScroll: true })
+      heading.scrollIntoView({ block: 'start' })
+      return
+    }
+    case 'combat-log': battleLogOpen = !battleLogOpen; break
+    case 'combat-skill-info': skillInfoOpen = !skillInfoOpen; break
     case 'improve': if (isBuildingId(value)) void campaign((current) => improveBuilding(current, value, Date.now()), undefined, accountAction('improve', { building: value })); return
     case 'harvest': void campaign((current) => harvestFarm(current, Date.now()), undefined, accountAction('harvest')); return
     case 'train': if (isTroop(value)) void campaign((current) => trainRecruit(current, value), undefined, accountAction('train', { troop: value })); return
@@ -1435,7 +1484,10 @@ root.addEventListener('click', (event) => {
       }
       return
     case 'equip': if (value) void campaign((current) => equip(current, value), undefined, accountAction('equip', { key: value })); return
-    case 'camp': if (screen === 'result') prepareBase(); else screen = 'camp'; break
+    case 'camp':
+      if (screen === 'result') prepareBase()
+      else { cityInspectorOpen = false; screen = 'camp' }
+      break
     case 'return-from-defeat': screen = profile?.completed.includes('ruins') ? 'camp' : 'title'; break
     case 'retry': if (battle) begin(battle.attempt.encounter, battle.attempt); return
     case 'skill': if (value) selectSkill(value); return
@@ -1454,8 +1506,15 @@ root.addEventListener('click', (event) => {
     default: return
   }
   audio.play('select')
-  const sameView = ['class', 'presentation', 'tutorial-toggle', 'speed', 'skip', 'pause', 'building', 'jura', 'challenge', 'nest-size', 'dungeon-mode', 'style-slot', 'mage-node', 'sky-bonds'].includes(action)
+  const sameView = ['class', 'presentation', 'tutorial-toggle', 'speed', 'skip', 'pause', 'building', 'city-inspector-close', 'combat-log', 'combat-skill-info', 'jura', 'challenge', 'nest-size', 'dungeon-mode', 'style-slot', 'mage-node', 'sky-bonds'].includes(action)
   render(!sameView)
+  if (action === 'building' && cityInspectorOpen) {
+    const inspector = view.querySelector<HTMLElement>('#building-title')
+    inspector?.setAttribute('tabindex', '-1')
+    inspector?.focus({ preventScroll: true })
+    inspector?.scrollIntoView({ block: 'nearest' })
+  }
+  if (action === 'city-inspector-close') view.querySelector<HTMLElement>(`.city-marker[data-value="${building}"]`)?.focus()
   if (action === 'lobby' && screen === 'lobby' && profile) lobby.resume(lobbyHeroFor(profile))
   if (action === 'dungeon-commissions' || action === 'show-commission') document.getElementById(`dungeon-tier-${commissionTier}`)?.scrollIntoView({ block: 'start' })
   if (action === 'tier-missions') {
@@ -1473,6 +1532,11 @@ root.addEventListener('click', (event) => {
 
 document.addEventListener('keydown', (event) => {
   const key = event.key.toLowerCase()
+  if (key === 'escape' && screen === 'relicary' && relicState.quick) {
+    relicAction('bag-dismiss', undefined)
+    event.preventDefault()
+    return
+  }
   const modified = event.altKey || event.ctrlKey || event.metaKey
   if (screen === 'lobby') {
     if (busy || modified || document.activeElement?.closest(textControl)) {
@@ -1511,7 +1575,7 @@ document.addEventListener('keydown', (event) => {
     return
   }
   if (screen !== 'battle' || !battle || busy || paused || event.altKey || event.ctrlKey || event.metaKey) return
-  if (!/^[1-7]$/.test(event.key)) return
+  if (!/^[1-9]$/.test(event.key)) return
   const skill = battle.skills[Number(event.key) - 1]
   if (skill) {
     event.preventDefault()

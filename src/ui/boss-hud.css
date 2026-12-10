@@ -355,40 +355,10 @@
 
 @media (max-width: 680px) {
   .boss-hud-slot { inset: 4px 5px auto auto; width: 55%; }
-  .arena-frame:has(.boss-hud) {
-    display: grid;
-    grid-template: minmax(58px, auto) auto / minmax(0, 1fr);
-    aspect-ratio: auto;
-    background-position: center bottom;
-  }
-  .arena-frame:has(.boss-hud) [data-arena-content] { display: contents; }
-  .arena-frame:has(.boss-hud) .arena-world {
-    position: relative;
-    inset: auto;
-    grid-row: 2;
-    aspect-ratio: 1120 / 420;
-  }
-  .arena-frame:has(.boss-hud) .boss-hud-slot {
-    position: relative;
-    inset: auto;
-    grid-row: 1;
-    align-self: start;
-    justify-self: end;
-    margin: 4px 5px 3px 0;
-  }
-  .arena-frame:has(.boss-hud:not([hidden], .defeated:not(.dissolve))) .arena-badges { justify-content: flex-start; }
   .boss-hud { --boss-medallion: 40px; --boss-seal: 27px; }
   .boss-nameplate { padding: 2px 5px 3px; }
   .boss-chain { display: none; }
   .boss-effect { font-size: 10px; }
-}
-
-@media (max-width: 360px) {
-  .arena-frame:has(.boss-hud:not([hidden], .defeated:not(.dissolve))) .arena-badges {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 3px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,5 +1,12 @@
 # Registro de desenvolvimento
 
+## Interface de jogo · 0.44.0
+
+- A arena reúne HUD do personagem, Chefes e barra de habilidades. Recargas aparecem sobre os ícones e as ações de campo se destacam quando disponíveis. O registro completo fica a um botão de distância. A vitória mostra ícones de materiais e equipamentos obtidos. [Combate](../src/ui/combat.ts)
+- A Central prioriza o mapa e a próxima operação, com atalhos para Bolsa, Formação, Maldições, Ferreiro e Expedições. A forja reutiliza as ações e receitas existentes. [Central](../src/ui/city.ts)
+- A Bolsa mostra raridade, quantidade e diferença do Poder total. O mouse mantém a prévia e o clique duplo, e o toque abre a ficha rápida. Os 16 ícones originais foram exportados em WebP. [Bolsa](../src/ui/relicary.ts) · [Ícones](../src/ui/game-icons.ts)
+- Passaram lint, TypeScript, build Sites e 253 testes. O Chromium validou as três classes, o ferreiro, a rota de Nara à Torre das Cinzas e o fluxo da nova interface em 360, 390 e 1366 px, incluindo a ação do Lince com o alvo e o comando visíveis.
+
 ## Passos na Geada na Cobertura da Geada · 0.43.0
 
 - O Lince do Degelo avisa onde vai saltar. Reposicionar tira o aliado ameaçado da área de impacto e deixa o Lince exposto quando ele erra. O sprite e a sombra acompanham a nova posição. [Combate](../src/domain/battle.ts) · [Arena](../src/game/stage.ts)

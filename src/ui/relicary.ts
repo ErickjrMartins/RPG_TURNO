@@ -50,7 +50,12 @@ export function relicSelection(profile: Profile, key: string, filter: RelicFilte
   if (filter === 'Tudo' || filter === 'Relíquias') return relicary.relics[0]
 }
 
-export function itemPreview(profile: Profile, key: string): string {
+function equipPowerChange(profile: Profile, item: Relic, current = combatPowerFor(profile)): number {
+  const next = equipRelic(profile.relicary, item.key, quickEquipSlot(profile.relicary, item))
+  return combatPowerFor({ ...profile, relicary: next }) - current
+}
+
+export function itemPreview(profile: Profile, key: string, touch = false): string {
   const id = stockKey(key)
   if (id) {
     const item = materialSpec(id)
@@ -63,9 +68,12 @@ export function itemPreview(profile: Profile, key: string): string {
   const slot = quickEquipSlot(profile.relicary, item)
   const equippedItem = profile.relicary.slots[slot]
   const blocked = reserveEquipBlock(profile.relicary, key) ?? equipmentBlock(item, heroGearWearer(profile.hero))
-  const status = blocked ?? (equippedItem === key ? 'Equipada' : `Dois cliques · ${gearSlots[slot]}`)
+  const status = blocked ?? (equippedItem === key ? 'Equipada' : `${touch ? 'Slot' : 'Dois cliques'} · ${gearSlots[slot]}`)
+  const delta = !blocked && equippedItem !== key ? equipPowerChange(profile, item) : undefined
   return `${itemIcon(icon)}<div><strong>${name}</strong><small>${rarityLabel(rarity)} · ${tier.label} · Nv. ${requiredLevel} · Grau ${item.grade} · Refino +${item.refine}</small><span>${bonusText(item)}</span>
-    ${item.setMark ? `<small>${equipmentSets[item.setMark].name}</small>` : ''}<small>${status}</small></div>`
+    ${item.setMark ? `<small>${equipmentSets[item.setMark].name}</small>` : ''}
+    ${delta !== undefined ? `<span class="power-delta ${delta > 0 ? 'gain' : delta < 0 ? 'loss' : ''}">${delta > 0 ? '+' : ''}${integer.format(delta)} Poder</span>` : ''}
+    <small>${status}</small></div>`
 }
 
 function detail(profile: Profile, item: Relic, smith: RelicSmithViewState): string {
@@ -106,6 +114,7 @@ function detail(profile: Profile, item: Relic, smith: RelicSmithViewState): stri
   if (recipe?.credits) ingredients.push(`${recipe.credits} créditos`)
   const selectedPins = (Object.keys(pins) as PinId[]).filter((id) => (relicary.stock[id] ?? 0) > 0)
   const sale = saleDetails(profile, item, Date.now())
+  const powerDelta = blocked ? undefined : equipPowerChange(profile, item)
   return `<section class="panel detail-panel" aria-labelledby="relic-details">
     <div class="eyebrow">${rarityLabel(spec.rarity)} · GRAU ${item.grade} · REFINO +${item.refine}</div>
     <h2 id="relic-details" class="relic-heading">${itemIcon(spec.icon)}${spec.name}</h2>
@@ -123,6 +132,7 @@ function detail(profile: Profile, item: Relic, smith: RelicSmithViewState): stri
       <div><small>Selecionada</small><b>${spec.name}</b><span>${bonusText(item)}</span></div>
       <div><small>${gearSlots[slot]}</small><b>${current ? relicSpec(current.id).name : 'Slot vazio'}</b><span>${current ? bonusText(current) : 'Sem bônus'}</span></div>
     </div>
+    ${powerDelta !== undefined ? `<p class="power-delta ${powerDelta > 0 ? 'gain' : powerDelta < 0 ? 'loss' : ''}">${powerDelta > 0 ? '+' : ''}${integer.format(powerDelta)} Poder ao equipar</p>` : ''}
     <p class="relic-delta">${deltas.length ? deltas.map(({ name, amount, text }) => `<span class="${amount > 0 ? 'gain' : 'loss'}">${amount > 0 ? '+' : ''}${text} ${name}</span>`).join('') : 'Atributos equivalentes.'}</p>
     ${next.affinity ? `<p>Efeito de Jura: reduz o custo de Vida em ${next.affinity}.</p>` : ''}
     <div class="detail-actions">
@@ -166,12 +176,30 @@ function selectedDetail(profile: Profile, item: Relic | undefined, id: StockId |
   </section>`
 }
 
-export function paintRelicSelection(view: HTMLElement, profile: Profile, key: string, smith: RelicSmithViewState = {}): void {
+function bagQuickView(profile: Profile, key: string): string {
+  if (!key) return ''
+  const preview = itemPreview(profile, key, true)
+  if (!preview) return ''
+  const item = profile.relicary.relics.find((entry) => entry.key === key)
+  const canEquip = item && !reserveEquipBlock(profile.relicary, key) && !equipmentBlock(item, heroGearWearer(profile.hero))
+    && !equipped(profile.relicary, key)
+  return `<div class="bag-preview-card">${preview}</div>
+    <div class="detail-actions">
+      ${canEquip ? `<button class="button primary" data-action="bag-equip" data-value="${safe(key)}">Equipar</button>` : ''}
+      <button class="small-button" data-action="bag-details">Ver ficha</button>
+      <button class="small-button" data-action="bag-dismiss">Fechar</button>
+    </div>`
+}
+
+export function paintRelicSelection(view: HTMLElement, profile: Profile, key: string, smith: RelicSmithViewState = {}, quick = ''): void {
   const item = profile.relicary.relics.find((entry) => entry.key === key)
   view.querySelector<HTMLElement>('[data-relic-detail]')!.innerHTML = selectedDetail(profile, item, stockKey(key), smith)
   for (const cell of view.querySelectorAll<HTMLButtonElement>('.inventory-cell[data-value]')) {
     cell.setAttribute('aria-pressed', String(cell.dataset.value === key))
   }
+  const pane = view.querySelector<HTMLElement>('[data-bag-quick]')!
+  pane.innerHTML = bagQuickView(profile, quick)
+  pane.hidden = !pane.innerHTML
   const forge = view.querySelector<HTMLButtonElement>('[data-action="relic-forge"]')!
   forge.disabled = !item
   view.querySelector<HTMLElement>('.form-error')!.textContent = ''
@@ -207,7 +235,7 @@ function systems(profile: Profile): string {
   </section>`
 }
 
-export function relicaryView(profile: Profile, state: { chosen: string; filter: RelicFilter; bulk: boolean; family: number; crafted?: CraftAchievement; workshop?: MaterialWorkshopState; smith?: RelicSmithViewState }, error: string, fromSky = false): string {
+export function relicaryView(profile: Profile, state: { chosen: string; quick?: string; filter: RelicFilter; bulk: boolean; family: number; crafted?: CraftAchievement; workshop?: MaterialWorkshopState; smith?: RelicSmithViewState }, error: string, fromSky = false): string {
   const { relicary, hero } = profile
   const wearer = heroGearWearer(hero)
   const attr = attributesFor(profile)
@@ -222,9 +250,11 @@ export function relicaryView(profile: Profile, state: { chosen: string; filter: 
   const strength = combatPowerFor(profile, attr)
   const activeSets = activeGearSets(relicary, wearer)
   const eligible = dismantleSelection(relicary)
-  return `<section class="view-width base-screen" aria-labelledby="relic-title">
-    <button class="back" data-action="${fromSky ? 'sky' : 'camp'}">← &nbsp; ${fromSky ? 'Reino dos Céus' : baseName}</button>
-    <div class="base-head"><div><div class="eyebrow"><span></span> RELÍQUIAS PROFANAS</div><h1 id="relic-title">Relicário</h1></div><span class="resource-chip" data-relic-capacity>${used}/${relicary.capacity} espaços de relíquia · ${profile.gold} créditos</span></div>
+  return `<section class="view-width base-screen relicary-window" aria-labelledby="relic-title">
+    <header class="relicary-header">
+      <button class="back" data-action="${fromSky ? 'sky' : 'camp'}">← &nbsp; ${fromSky ? 'Reino dos Céus' : baseName}</button>
+      <div class="base-head"><h1 id="relic-title">Relicário</h1><span class="resource-chip" data-relic-capacity>${used}/${relicary.capacity} espaços de relíquia · ${profile.gold} créditos</span></div>
+    </header>
     <p class="form-error" role="status">${safe(error)}</p>
     ${gearGoalView(profile)}
     <div class="relic-layout">
@@ -239,20 +269,22 @@ export function relicaryView(profile: Profile, state: { chosen: string; filter: 
         }).join('')}</div>
         ${equipmentSetsView(profile)}
       </section>
-      <section class="panel detail-panel">
+      <section class="panel detail-panel vault-grid">
         <div class="inventory-filters" aria-label="Filtros do Relicário">${filters.map((id) => `<button class="small-button" data-action="relic-filter" data-value="${id}" aria-pressed="${id === filter}">${id}${id === 'Reserva' ? ` (${reserved})` : ''}</button>`).join('')}</div>
         ${showRelics ? `<section class="inventory-section" aria-label="${inReserve ? 'Relíquias na reserva' : 'Relíquias na Bolsa'}">
         <div class="inventory-grid">
           ${shownRelics.map((item) => {
             const spec = relicSpec(item.id)
-            const slot = quickEquipSlot(relicary, item)
             const worn = equipped(relicary, item.key)
             const blocked = equipmentBlock(item, wearer)
             const better = !inReserve && !worn && !blocked && !item.locked
-              && combatPowerFor({ ...profile, relicary: equipRelic(relicary, item.key, slot) }) > strength
+              && equipPowerChange(profile, item, strength) > 0
             const status = worn ? (item.locked ? 'Equipada · Bloqueada' : 'Equipada')
               : item.locked ? 'Bloqueada' : inReserve ? 'Na reserva' : blocked ?? (better ? '<em>↑ Melhora</em>' : '')
-            return `<button class="inventory-cell relic-cell" data-action="relic-select" data-value="${item.key}" aria-pressed="${entry?.key === item.key && !stockItem}">${itemIcon(spec.icon)}<b>${spec.name}</b><small>T${spec.family ?? 1} · ${rarityLabel(rarityFor(item))}</small>${status ? `<small>${status}</small>` : ''}</button>`
+            const rarity = rarityFor(item)
+            return `<button class="inventory-cell relic-cell" style="--cell-tone:${balance.equipment.rarities[rarity].color}" data-action="relic-select" data-value="${safe(item.key)}" aria-pressed="${entry?.key === item.key && !stockItem}">
+              <span class="inventory-art">${itemIcon(spec.icon)}${item.refine ? `<span class="cell-count">+${item.refine}</span>` : ''}</span><b>${spec.name}</b>
+              <small>${rarityLabel(rarity)}</small>${status ? `<small>${status}</small>` : ''}</button>`
           }).join('')}
         </div>
         ${inReserve && reserved ? '<p>Ao liberar ou expandir espaços, as peças entram na Bolsa por ordem de chegada.</p>' : ''}
@@ -260,7 +292,12 @@ export function relicaryView(profile: Profile, state: { chosen: string; filter: 
         </section>` : ''}
         ${supplies.length ? `<section class="inventory-section" aria-labelledby="inventory-stock-title">
           <h3 id="inventory-stock-title">Suprimentos</h3>
-          <div class="inventory-grid">${supplies.map(({ id, amount }) => `<button class="inventory-cell" data-action="relic-select" data-value="stock:${id}" aria-pressed="${stockItem === id}">${itemIcon(materialSpec(id).icon)}<b>${materialSpec(id).name}</b><small>×${integer.format(amount)}</small></button>`).join('')}</div>
+          <div class="inventory-grid">${supplies.map(({ id, amount }) => {
+            const { icon, name } = materialSpec(id)
+            const rarity = familyMaterial(id)?.rarity
+            return `<button class="inventory-cell" ${rarity ? `style="--cell-tone:${balance.equipment.rarities[rarity].color}"` : ''} data-action="relic-select" data-value="stock:${id}" aria-pressed="${stockItem === id}">
+              <span class="inventory-art">${itemIcon(icon)}<span class="cell-count">×${integer.format(amount)}</span></span><b>${name}</b></button>`
+          }).join('')}</div>
         </section>` : !showRelics ? '<p>Nenhum item nesta categoria.</p>' : ''}
         <div class="detail-actions inventory-footer">
           <button class="small-button" data-action="relic-organize">Organizar</button>
@@ -277,6 +314,7 @@ export function relicaryView(profile: Profile, state: { chosen: string; filter: 
           <button class="small-button" data-action="relic-bulk">Cancelar</button></div>` : ''}
       </section>
     </div>
+    <aside class="panel bag-quick" data-bag-quick aria-label="Ficha rápida do item" ${state.quick ? '' : 'hidden'}>${bagQuickView(profile, state.quick ?? '')}</aside>
     <div data-relic-detail>${selectedDetail(profile, entry, stockItem, state.smith ?? {})}</div>
     ${forgeView(profile, state.family, strength, state.crafted)}
     ${materialWorkshop(profile, state.workshop ?? { tier: 1, selected: '', message: '' })}
