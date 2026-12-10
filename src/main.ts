@@ -7,7 +7,7 @@ import { accountView, rewardNotice } from './ui/account'
 import { isEquipmentRate } from './content/rarities'
 import { equipmentTier, tierChallengeZone } from './content/equipment-tiers'
 import { familyMaterial } from './content/materials'
-import { relicSpec } from './content/relics'
+import { relicSpec, type RelicId } from './content/relics'
 import { Plaza } from './game/plaza'
 import { Lobby } from './game/lobby'
 import { lobbyCodePattern } from './game/lobby-protocol'
@@ -68,6 +68,7 @@ import { campView, updateCityView } from './ui/city'
 import type { FormationViewState } from './ui/formation'
 import { filters, paintRelicSelection, relicaryView, relicSelection, type RelicFilter } from './ui/relicary'
 import type { CraftAchievement, RelicSmithViewState } from './ui/smithing'
+import { workbenchPiece, workbenchTabs, workbenchView, type WorkbenchTab } from './ui/workbench'
 import { InventoryPreview } from './ui/inventory-preview'
 import { createView, titleView } from './ui/foundation'
 import { message, sigil } from './ui/html'
@@ -97,7 +98,7 @@ root.innerHTML = `
     <main id="view" aria-busy="true"><p class="loading">Carregando Warjutsu…</p></main>
     <p class="visually-hidden" role="status" data-forge-status></p>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.45.0 · BALANCEAMENTO <span data-balance-revision>${balance.revision}</span></span><span data-save-mode>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.46.0 · BALANCEAMENTO <span data-balance-revision>${balance.revision}</span></span><span data-save-mode>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!
@@ -116,7 +117,7 @@ const audio = new GameAudio()
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 const draft = { name: '', classId: 'warrior' as ClassId, presentation: 'masculine' as Presentation }
 type MapSurface = 'plaza' | 'sky' | 'lobby'
-type GameScreen = 'title' | 'account' | 'create' | 'camp' | 'battle' | 'result' | 'relicary' | 'missions' | 'wardrobe' | 'events' | 'mage' | 'test-admin' | MapSurface
+type GameScreen = 'title' | 'account' | 'create' | 'camp' | 'battle' | 'result' | 'relicary' | 'forge' | 'missions' | 'wardrobe' | 'events' | 'mage' | 'test-admin' | MapSurface
 let screen: GameScreen = 'title'
 let account: AccountCampaign | undefined
 let accountOverview: AccountOverview | undefined
@@ -173,6 +174,7 @@ window.addEventListener('pagehide', () => {
   stopLobbyKeyboard()
 })
 const relicState = {
+  tab: 'recipes' as WorkbenchTab, recipe: undefined as RelicId | undefined,
   quick: '',
   filter: 'Tudo' as RelicFilter, chosen: '', bulk: false, family: 1, crafted: undefined as CraftAchievement | undefined,
   workshop: { tier: 1, selected: '', message: '' },
@@ -180,6 +182,7 @@ const relicState = {
 }
 let relicFromSky = false
 let relicFromCamp = false
+let forgeReturn: 'camp' | 'relicary' = 'camp'
 let sky: SkyState = { position: skySpawn, step: false, showBindings: false }
 const inviteUrl = new URL(location.href)
 const inviteParam = inviteUrl.searchParams.get('sala') ?? ''
@@ -440,8 +443,25 @@ function render(focusHeading = false, events: readonly BattleEvent[] = []): void
   } else if (screen === 'missions' && profile) {
     view.innerHTML = missionsView(profile, challenge, partySize, error, dungeonMode, dungeonMessage, commissionTier)
   } else if (screen === 'relicary' && profile) {
-    const openRecipes = new Set([...view.querySelectorAll<HTMLDetailsElement>('details[data-forge-recipe][open]')].map(({ dataset }) => dataset.forgeRecipe))
     view.innerHTML = relicaryView(profile, relicState, error, relicFromSky)
+  } else if (screen === 'forge' && profile) {
+    const openRecipes = new Set([...view.querySelectorAll<HTMLDetailsElement>('details[data-forge-recipe][open]')].map(({ dataset }) => dataset.forgeRecipe))
+    const scrollables = '[data-workbench-scroll]'
+    const positions = new Map([...view.querySelectorAll<HTMLElement>(scrollables)].map((element) =>
+      [element.dataset.workbenchScroll, { left: element.scrollLeft, top: element.scrollTop }]))
+    view.innerHTML = workbenchView(profile, relicState, forgeReturn, error)
+    for (const element of view.querySelectorAll<HTMLElement>(scrollables)) {
+      const position = positions.get(element.dataset.workbenchScroll)
+      if (position) {
+        element.scrollTo(position)
+      } else {
+        const selected = element.querySelector('[aria-pressed="true"]')?.getBoundingClientRect()
+        if (selected) {
+          const bounds = element.getBoundingClientRect()
+          element.scrollBy(Math.max(0, selected.right - bounds.right + 6), Math.max(0, selected.bottom - bounds.bottom + 6))
+        }
+      }
+    }
     for (const recipe of view.querySelectorAll<HTMLDetailsElement>('details[data-forge-recipe]')) recipe.open = openRecipes.has(recipe.dataset.forgeRecipe)
   } else if (screen === 'camp' && profile) {
     defaultHud.append(playerHudHost)
@@ -885,7 +905,7 @@ function presentForgeResult(text: string, celebration?: 'craft' | 'strengthen'):
   forgeStatus.textContent = ''
   requestAnimationFrame(() => {
     forgeStatus.textContent = text
-    if (!celebration || screen !== 'relicary') return
+    if (!celebration || (screen !== 'relicary' && screen !== 'forge')) return
     const result = view.querySelector<HTMLElement>(`[data-forge-achievement="${celebration}"]`)
     if (!result) return
     const details = result.closest('details')
@@ -895,8 +915,16 @@ function presentForgeResult(text: string, celebration?: 'craft' | 'strengthen'):
   })
 }
 
+function openWorkbench(tab: WorkbenchTab): void {
+  if (screen !== 'forge') forgeReturn = screen === 'relicary' ? 'relicary' : 'camp'
+  relicState.tab = tab
+  relicState.quick = ''
+  screen = 'forge'
+}
+
 function relicAction(action: string, value: string | undefined): boolean {
-  const item = profile && relicSelection(profile, relicState.chosen, relicState.filter)
+  const previousScreen = screen
+  const item = profile && (screen === 'forge' ? workbenchPiece(profile, relicState.chosen) : relicSelection(profile, relicState.chosen, relicState.filter))
   switch (action) {
     case 'relicary':
       relicFromSky = screen === 'sky'
@@ -940,19 +968,28 @@ function relicAction(action: string, value: string | undefined): boolean {
       }
       return true
     case 'relic-bulk': relicState.bulk = !relicState.bulk; break
-    case 'relic-forge': {
-      document.getElementById('relic-details')?.scrollIntoView({ block: 'start' })
-      return true
-    }
-    case 'smith-equipment': {
-      const piece = item ?? profile?.relicary.relics[0]
-      if (profile && piece) {
-        relicState.chosen = piece.key
-        paintRelicSelection(view, profile, relicState.chosen, relicState.smith)
-        document.getElementById('smith-upgrades')?.scrollIntoView({ block: 'start' })
-      } else document.querySelector('.inventory-grid')?.scrollIntoView({ block: 'start' })
-      return true
-    }
+    case 'relic-forge':
+      if (profile && item && reserveEquipBlock(profile.relicary, item.key)) {
+        document.getElementById('relic-details')?.scrollIntoView({ block: 'start' })
+        return true
+      }
+      if (item) relicState.chosen = item.key
+      openWorkbench('upgrades')
+      break
+    case 'forge-tab':
+      if (screen !== 'forge' || !value || !Object.hasOwn(workbenchTabs, value)) return true
+      relicState.tab = value as WorkbenchTab
+      break
+    case 'forge-return':
+      if (screen !== 'forge') return true
+      screen = forgeReturn
+      if (screen === 'camp') cityInspectorOpen = false
+      break
+    case 'forge-item':
+      if (screen !== 'forge' || !profile || !value || workbenchPiece(profile, value)?.key !== value) return true
+      relicState.chosen = value
+      relicState.smith = {}
+      break
     case 'smith-work': {
       const operation = smithingAction(value)
       if (operation && item) {
@@ -989,12 +1026,16 @@ function relicAction(action: string, value: string | undefined): boolean {
       }
       return true
     }
+    case 'city-forge':
+      if (screen !== 'camp') return true
+      openWorkbench('recipes')
+      break
     case 'forge-recipes':
-      document.getElementById('tier-forge-title')?.scrollIntoView({ block: 'start' })
-      return true
+      openWorkbench('recipes')
+      break
     case 'material-catalog':
-      document.getElementById('material-workshop-title')?.scrollIntoView({ block: 'start' })
-      return true
+      openWorkbench('materials')
+      break
     case 'material-tier': {
       const tier = equipmentTier(Number(value))
       if (tier) relicState.workshop = { tier: tier.id, selected: '', message: '' }
@@ -1003,7 +1044,10 @@ function relicAction(action: string, value: string | undefined): boolean {
     case 'material-inspect':
     case 'material-pick': {
       const material = familyMaterial(value)
-      if (material) relicState.workshop = { tier: material.tier, selected: material.id, message: '' }
+      if (material) {
+        relicState.workshop = { tier: material.tier, selected: material.id, message: '' }
+        if (action === 'material-inspect') openWorkbench('materials')
+      }
       break
     }
     case 'material-work': {
@@ -1021,10 +1065,16 @@ function relicAction(action: string, value: string | undefined): boolean {
     }
     case 'forge-family': {
       const tier = equipmentTier(Number(value))
-      if (tier) relicState.family = tier.id
-      relicState.crafted = undefined
+      if (tier) {
+        relicState.family = tier.id
+        relicState.recipe = undefined
+        relicState.crafted = undefined
+      }
       break
     }
+    case 'forge-pick':
+      if (screen === 'forge' && isRelicId(value)) relicState.recipe = value
+      break
     case 'forge-reassemble':
     case 'forge-regional':
     case 'forge-signature':
@@ -1117,8 +1167,8 @@ function relicAction(action: string, value: string | undefined): boolean {
     }
     default: return false
   }
-  render(action === 'relicary')
-  if (action === 'material-inspect') document.getElementById('material-workshop-title')?.scrollIntoView({ block: 'start' })
+  render(action === 'relicary' || screen !== previousScreen)
+  if (action === 'forge-tab') view.querySelector('.workbench-nav')?.scrollIntoView({ block: 'nearest' })
   return true
 }
 
@@ -1128,9 +1178,9 @@ root.addEventListener('input', (event) => {
 
 root.addEventListener('change', (event) => {
   if (!(event.target instanceof HTMLSelectElement) || busy) return
-  if (screen === 'relicary' && event.target.id === 'relic-transfer') {
+  if ((screen === 'relicary' || screen === 'forge') && event.target.id === 'relic-transfer') {
     relicState.smith.transferTarget = event.target.value
-    const item = profile && relicSelection(profile, relicState.chosen, relicState.filter)
+    const item = profile && (screen === 'forge' ? workbenchPiece(profile, relicState.chosen) : relicSelection(profile, relicState.chosen, relicState.filter))
     if (item) relicState.smith.migration = { key: item.key, kind: 'transfer' }
     render()
     return
@@ -1478,15 +1528,6 @@ root.addEventListener('click', (event) => {
       if (troop) void campaign((profile) => moveRecruit(profile, troop, slot), () => {
         formation = { notice: `${troops[troop].name} reposicionado.` }
       }, accountAction('move', { troop, slot }))
-      return
-    }
-    case 'city-forge': {
-      if (screen !== 'camp') return
-      relicAction('relicary', undefined)
-      const heading = view.querySelector<HTMLElement>('#tier-forge-title')!
-      heading.tabIndex = -1
-      heading.focus({ preventScroll: true })
-      heading.scrollIntoView({ block: 'start' })
       return
     }
     case 'combat-log': battleLogOpen = !battleLogOpen; break

@@ -26,7 +26,7 @@ async function fixture() {
   return { profile: equip(profile, 'test-blade'), blade }
 }
 
-async function openForge(page, profile) {
+async function loadCampaign(page, profile) {
   page.setDefaultTimeout(12_000)
   await page.goto(url)
   await page.getByRole('button', { name: 'Novo jogo' }).waitFor()
@@ -43,7 +43,7 @@ async function openForge(page, profile) {
   }), profile)
   await page.reload()
   await page.getByRole('button', { name: 'Continuar' }).click()
-  await page.getByRole('button', { name: 'Abrir Relicário' }).click()
+  await page.getByRole('heading', { name: 'Central de Contenção' }).waitFor()
   assert.equal(await page.locator('[data-level]').textContent(), '30')
   assert.match(await page.locator('[data-gauge="xp"]').getAttribute('aria-valuetext'), /^25 \/ /)
 }
@@ -55,9 +55,12 @@ const waiting = (locator) => locator.waitFor({ state: 'visible' })
 try {
   const { profile, blade } = await fixture()
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'no-preference' })
-  await openForge(page, profile)
+  await loadCampaign(page, profile)
+  await page.getByRole('button', { name: 'Ferreiro', exact: true }).click()
+  await page.getByRole('heading', { name: 'Ferreiro de Selamento' }).waitFor()
+  await page.getByRole('button', { name: 'Melhorias', exact: true }).click()
   const strengthening = page.locator('.strengthening-panel')
-  await page.locator('.relic-cell[data-value="test-blade"]').click()
+  await page.locator('[data-action="forge-item"][data-value="test-blade"]').click()
   const initial = await score(page)
   const expected = await strengthening.locator('[data-power-after]').getAttribute('data-power-after')
   assert.equal(await strengthening.locator('[data-power-before]').getAttribute('data-power-before'), initial)
@@ -81,6 +84,7 @@ try {
   await waiting(strengthening.locator('.forge-celebrate[data-forge-achievement="strengthen"]'))
   assert.equal(await score(page), expected)
 
+  await page.getByRole('button', { name: 'Fabricação', exact: true }).click()
   await page.locator('[data-action="forge-family"][data-value="4"]').click()
   const signature = page.locator('.forge-signature')
   const legendaryPower = await signature.locator('[data-power-after]').getAttribute('data-power-after')
@@ -91,13 +95,16 @@ try {
   assert.equal(await result.evaluate((el) => getComputedStyle(el).animationName), 'forge-ignite')
   assert.equal(await score(page), expected, 'A peça fabricada só muda o poder ao equipar')
   if (process.env.AURORA_SCREENSHOTS) await signature.screenshot({ path: 'work/forge-legendary.png', animations: 'disabled' })
-  await page.locator(`.relic-cell[data-value^="forge-${blade}-"]`).click()
+  await page.getByRole('button', { name: 'Melhorias', exact: true }).click()
+  await page.locator(`[data-action="forge-item"][data-value^="forge-${blade}-"]`).click()
   await page.locator('[data-action="equip-slot"][data-value="weapon"]').click()
   await page.locator(`.player-hud [data-power="${legendaryPower}"]`).waitFor()
   await page.close()
 
   const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' })
-  await openForge(mobile, profile)
+  await loadCampaign(mobile, profile)
+  await mobile.getByRole('button', { name: 'Ferreiro', exact: true }).tap()
+  await mobile.locator('[data-action="forge-pick"][data-value="ash-mantle"]').tap()
   const regional = mobile.locator('details[data-forge-recipe="ash-mantle-regional"]')
   await regional.locator('summary').tap()
   assert.match(await regional.locator('[data-forge-chance]').textContent(), /100%/)
@@ -113,12 +120,13 @@ try {
   await mobile.setViewportSize({ width: 320, height: 750 })
   const overflow = await mobile.locator('.forge-panel').evaluate((el) => {
     const { right } = el.getBoundingClientRect()
-    return Array.from(el.querySelectorAll('button, table, details, .chapter')).filter((node) => node.getBoundingClientRect().right > right + 1)
+    return Array.from(el.querySelectorAll('button, table, details, .chapter')).filter((node) => !node.closest('.workbench-catalog, .workbench-tiers') && node.getBoundingClientRect().right > right + 1)
       .map((node) => `${node.tagName} ${node.textContent.trim().slice(0, 45)}`)
   })
   assert.deepEqual(overflow, [], 'A Forja cabe em 320 px')
   await mobile.setViewportSize({ width: 390, height: 844 })
-  await mobile.locator('.relic-cell[data-value^="forge-ash-mantle-"]').tap()
+  await mobile.getByRole('button', { name: 'Melhorias', exact: true }).tap()
+  await mobile.locator('[data-action="forge-item"][data-value^="forge-ash-mantle-"]').tap()
   await mobile.locator('[data-action="equip-slot"][data-value="mantle"]').tap()
   await mobile.locator(`.player-hud [data-power="${mantlePower}"]`).waitFor()
   assert(Number(await mobile.locator('[data-gauge="life"]').getAttribute('aria-valuemax')) > oldLife)
@@ -131,11 +139,25 @@ try {
   const { capacity } = profile.relicary
   const fillers = Array.from({ length: capacity - 1 }, (_, index) => createRelic('veil-edge', `occupied-${index}`))
   const backlog = [createRelic('ash-mantle', 'oldest-drop', 'watch', 'Raro'), createRelic('veil-edge', 'latest-drop', 'watch', 'Divino')]
-  await openForge(fullBag, { ...profile, relicary: { ...profile.relicary,
+  await loadCampaign(fullBag, { ...profile, relicary: { ...profile.relicary,
     relics: [...profile.relicary.relics, ...fillers, ...backlog], stock: { ...profile.relicary.stock, 'material-10-ore': 125_000 } } })
+  await fullBag.getByRole('button', { name: 'Abrir Relicário' }).tap()
   assert.match(await fullBag.locator('[data-relic-capacity]').textContent(), new RegExp(`^${capacity}/${capacity} espaços de relíquia`))
   await waiting(fullBag.locator('.inventory-cell[data-value="stock:material-10-ore"]').getByText('×125.000', { exact: true }))
+  await fullBag.getByRole('button', { name: 'Ferreiro e receitas' }).tap()
+  await fullBag.locator('[data-action="forge-pick"][data-value="dawn-brooch"]').tap()
   assert(await fullBag.locator('[data-action="forge-craft"][data-value="dawn-brooch"]').isDisabled())
+  await fullBag.getByRole('button', { name: 'Voltar para a Bolsa' }).tap()
+  await fullBag.locator('.inventory-cell[data-value="stock:material-10-ore"]').tap()
+  await fullBag.getByRole('button', { name: 'Ver ficha', exact: true }).tap()
+  await fullBag.getByRole('button', { name: 'Abrir na Oficina', exact: true }).tap()
+  await fullBag.getByRole('heading', { name: 'Oficina de Materiais' }).waitFor()
+  const inspected = fullBag.locator('[data-action="material-pick"][aria-pressed="true"]')
+  assert.equal(await inspected.getAttribute('data-value'), 'material-10-ore')
+  assert(await fullBag.locator('[data-workbench-scroll="material-tiers"]').evaluate((bar) => bar.scrollLeft > 0))
+  await fullBag.locator('[data-action="material-work"][data-value="material-10-ore:convert"]').tap()
+  await fullBag.locator('.material-workshop-detail').getByText(/^Recebido: /).waitFor()
+  await fullBag.getByRole('button', { name: 'Voltar para a Bolsa' }).tap()
 
   await fullBag.getByRole('button', { name: 'Reserva (2)', exact: true }).tap()
   const reserved = fullBag.getByRole('region', { name: 'Relíquias na reserva', exact: true })

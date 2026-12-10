@@ -1,23 +1,23 @@
-#app:is([data-screen="battle"], [data-screen="camp"]) {
+#app:is([data-screen="battle"], [data-screen="camp"], [data-screen="forge"]) {
   --hud-border: #8e758b;
   --hud-base: #141119;
   background: radial-gradient(ellipse at 50% 40%, #25202f, #0e0c14 72%);
 }
 
-#app:is([data-screen="battle"], [data-screen="camp"]) .topbar {
+#app:is([data-screen="battle"], [data-screen="camp"], [data-screen="forge"]) .topbar {
   background: #100e16;
   border-color: #4f394a;
 }
 
-#app:is([data-screen="battle"], [data-screen="camp"]) .topbar-inner {
+#app:is([data-screen="battle"], [data-screen="camp"], [data-screen="forge"]) .topbar-inner {
   width: min(96%, 1600px);
   min-height: 40px;
 }
 
-#app:is([data-screen="battle"], [data-screen="camp"]) .brand { gap: 7px; font-size: 13px; }
-#app:is([data-screen="battle"], [data-screen="camp"]) .brand svg { width: 26px; height: 26px; }
-#app:is([data-screen="battle"], [data-screen="camp"]) .topbar-actions .audio-button { min-height: 36px; padding: 4px 8px; font-size: 11px; }
-#app:is([data-screen="battle"], [data-screen="camp"]) .game-footer { display: none; }
+#app:is([data-screen="battle"], [data-screen="camp"], [data-screen="forge"]) .brand { gap: 7px; font-size: 13px; }
+#app:is([data-screen="battle"], [data-screen="camp"], [data-screen="forge"]) .brand svg { width: 26px; height: 26px; }
+#app:is([data-screen="battle"], [data-screen="camp"], [data-screen="forge"]) .topbar-actions .audio-button { min-height: 36px; padding: 4px 8px; font-size: 11px; }
+#app:is([data-screen="battle"], [data-screen="camp"], [data-screen="forge"]) .game-footer { display: none; }
 
 .field-hud {
   position: absolute;
@@ -429,4 +429,111 @@
 }
 @media (max-width: 680px) {
   .city-formation { padding: 10px; scroll-margin-bottom: 78px; }
+}
+
+.forge-workbench {
+  width: min(calc(100% - 26px), 1260px);
+  min-width: 0;
+  padding: 8px 0 30px;
+}
+.workbench-banner {
+  position: relative;
+  display: grid;
+  align-items: end;
+  min-height: clamp(155px, 20vw, 240px);
+  padding: clamp(10px, 2.5vw, 24px);
+  border: 1px solid #976d60;
+  border-radius: 8px 8px 0 0;
+  background: linear-gradient(0deg, #140914e8, #160f2459 58%, #10091565), url('/assets/forge-bench.webp') center 49% / cover;
+  box-shadow: inset 0 0 25px #26152185, 0 7px 26px #09060cd6;
+}
+.workbench-heading { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 5px 12px; }
+.workbench-heading .resource-chip { padding: 4px 7px; font-size: 11px; }
+.workbench-banner h1 {
+  color: #ffe7c0;
+  font-size: clamp(21px, 4vw, 42px);
+  font-weight: 760;
+  line-height: 1.12;
+  text-shadow: 0 2px 1px #190812, 0 0 14px #6c160a;
+}
+.workbench-nav {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid #84626f;
+  border-top: 0;
+  border-radius: 0 0 8px 8px;
+  background: linear-gradient(#35242e, #1a131e);
+  box-shadow: 0 6px 20px #0b070dd4;
+}
+.workbench-nav .small-button { min-height: 40px; border-color: #8e6b68; background: #251b29; }
+.workbench-nav .small-button[aria-pressed="true"] { color: #ffe3af; border-color: #e3ad76; background: #563225; box-shadow: inset 0 -2px #ba7348; }
+.workbench-return { margin-inline-start: auto; }
+.forge-workbench > .form-error:empty { display: none; }
+.workbench-body { margin-top: 8px; }
+.workbench-body .panel { background: #211722; border-color: #815f6f; }
+.workbench-body :is(.forge-achievement, #relic-details, #material-workshop-title, #smith-upgrades) { scroll-margin-top: 68px; }
+.workbench-body .forge-heading { flex-wrap: wrap; }
+.workbench-body .forge-heading .small-button { margin-inline-start: auto; }
+.workbench-layout { display: grid; grid-template-columns: minmax(170px, 24%) minmax(0, 1fr); gap: 10px; align-items: start; }
+.workbench-recipes { min-width: 0; display: grid; gap: 8px; }
+.workbench-recipes .chapter { border-color: #80585e; background: #211829; }
+.workbench-catalog {
+  display: grid;
+  gap: 5px;
+  max-height: 60svh;
+  overflow: auto;
+  padding: 5px;
+  border: 1px solid #654b64;
+  border-radius: 6px;
+  background: #160f1c;
+}
+.workbench-item {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 54px;
+  padding: 4px 5px;
+  text-align: left;
+  border: 1px solid #7c5f78;
+  border-radius: 5px;
+  background: radial-gradient(ellipse at 3% 50%, #593e5950, #271d2d 65%);
+}
+.workbench-item:is(:hover, [aria-pressed="true"]) { border-color: #e0a874; box-shadow: inset 0 0 0 1px #af70496b; background-color: #452b2e; }
+.workbench-item img { width: 44px; height: 44px; object-fit: contain; }
+.workbench-item strong, .workbench-item small { display: block; overflow-wrap: anywhere; }
+.workbench-item strong { color: #f9e6d3; font-size: 12px; }
+.workbench-item small { color: #d9c5d9; font-size: 11px; }
+.workbench-body button[data-action="relic-refine"]:not(:disabled),
+.workbench-body :is([data-action="forge-craft"], [data-action="forge-signature"], [data-action="forge-regional"], [data-action="forge-reassemble"]):not(:disabled) {
+  color: #1e0e13;
+  border-color: #ffe0ae;
+  background: linear-gradient(#f3be84, #ceb079);
+  box-shadow: inset 0 0 0 1px #5e382d55;
+}
+
+@media (max-width: 720px) {
+  .forge-workbench { width: calc(100% - 14px); }
+  .workbench-banner { background-position: 76% 49%; }
+  .workbench-banner .field-hud { width: min(75%, 270px); }
+  .workbench-nav { gap: 3px; }
+  .workbench-nav .small-button { padding-inline: 5px; font-size: clamp(10px, 2.9vw, 12px); }
+  .workbench-layout { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .workbench-catalog { grid-auto-flow: column; grid-auto-columns: clamp(93px, 28vw, 145px); max-width: 100%; overflow-x: auto; }
+  .workbench-item { grid-template-columns: minmax(0, 1fr); gap: 3px; justify-items: center; text-align: center; }
+  .workbench-item strong { font-size: 11px; }
+  .workbench-item small { font-size: 10px; }
+  .workbench-body .forge-heading { display: grid; grid-template-columns: 1fr; gap: 4px; padding-bottom: 6px; }
+  .workbench-body .forge-heading .forge-mark { display: none; }
+  .workbench-body .forge-heading h2 { font-size: 18px; }
+  .workbench-body .forge-heading .small-button { margin-inline-start: 0; justify-self: start; }
+  .workbench-tiers { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; padding: 2px 2px 4px; }
+  .workbench-tiers .small-button { flex: 0 0 auto; min-height: 38px; padding: 4px 7px; font-size: 11px; }
 }
