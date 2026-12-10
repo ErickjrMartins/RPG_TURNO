@@ -910,3 +910,20 @@ img { max-width: 100%; }
   outline-offset: 2px;
 }
 .unit-label .moth-mark { color: #edc3ff; }
+
+.battle-warning.frost-warning { border-color: #a0ddff; background: #1b2939; color: #daf1ff; }
+.unit-label.frost-target:not(.fallen) { outline: 2px solid #a0ddff; outline-offset: 2px; }
+.unit-label .frost-label { color: #bef1ff; }
+.frost-impact {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: clamp(38px, 10%, 115px);
+  height: clamp(14px, 7%, 28px);
+  transform: translate(-50%, -80%);
+  border: 2px dashed #bfeaff;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #427aac80, #0d24541a);
+  box-shadow: 0 0 12px #78c6ff;
+  pointer-events: none;
+}

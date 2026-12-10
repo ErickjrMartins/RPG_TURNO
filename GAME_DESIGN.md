@@ -132,6 +132,14 @@ Após a Galeria, a Central e as Expedições oferecem a operação opcional da C
 
 Intercepte o impacto, sobreviva e vença para receber um Prego de Precisão uma vez por campanha. A operação pode ser repetida enquanto o bônus estiver disponível. Qualquer vitória da campanha na Cisterna abre a rota para a Cobertura da Geada.
 
+### Passos na Geada na Cobertura da Geada
+
+Após a Cisterna, a Central e as Expedições oferecem a operação opcional da Cobertura. Um Lince de Geada e o Guardião bloqueiam a primeira passagem. O Lince do Degelo emerge depois deles e marca no chão uma posição ocupada. Ele prioriza a retaguarda e salta até o local marcado na rodada anunciada.
+
+**Reposicionar** gasta a ação da rodada para mover o aliado ameaçado. O comando procura uma posição livre e prioriza o lado oposto da formação. O aviso fica no local original, enquanto o aliado, sua sombra e seus efeitos visuais se movem juntos. Se o salto cair no vazio depois do comando, o Lince fica marcado até a próxima ação do jogador.
+
+Vencer após desviar de um salto rende um Prego de Ataque uma vez por campanha. Qualquer vitória da campanha na Cobertura abre o caminho para a Torre das Cinzas.
+
 ## Sistemas
 
 ### Cidade e economia

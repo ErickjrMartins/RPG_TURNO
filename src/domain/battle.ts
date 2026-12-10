@@ -1,4 +1,4 @@
-import { cisternCover, galleryFlood, quarantineEvacuation, substationIsolation, tunnelSignal } from '../content/campaign'
+import { cisternCover, frostAmbush, galleryFlood, quarantineEvacuation, substationIsolation, tunnelSignal } from '../content/campaign'
 import { balance } from '../content/balance'
 import { abyssSpecs, effectNames, troops, type EffectKind, type Skill, type Visual } from '../content/adventure'
 import { bossMoves, bosses, type BossId } from '../content/bosses'
@@ -54,6 +54,7 @@ export interface Abyss {
 type Isolation = { phase: 'waiting' | 'cut' | 'discharged' } | { phase: 'overload'; deadline: number }
 
 interface Flood { waveAt: number; rear: boolean; gateOpened: boolean }
+interface Ambush { leapAt: number; slot?: number; moved?: true; dodged: boolean }
 interface Cistern { strikeAt: number; mark?: string; cover?: string; protected: boolean }
 
 export interface Battle {
@@ -84,6 +85,7 @@ export interface Battle {
   isolation?: Isolation
   flood?: Flood
   cistern?: Cistern
+  ambush?: Ambush
   signalFrequencies?: number
   evacuation?: 'holding' | 'rescued' | 'failed'
   dungeonPulseRound?: number
@@ -110,6 +112,11 @@ interface Transition {
 const {
   damage: damageConfig, resources, effects: effectConfig, oath, abyss: abyssConfig,
 } = balance.combat
+
+const reposition: Skill = {
+  id: frostAmbush.skill, name: 'Reposicionar', icon: '↶', cost: 0, cooldown: 0, target: 'ally',
+  description: 'Use sua ação para tirar um aliado da área marcada e mandá-lo para uma posição livre. O salto atinge o chão marcado.',
+}
 
 const coverAlly: Skill = {
   id: cisternCover.skill, name: 'Cobrir aliado', icon: '◈', cost: 0, cooldown: 0, target: 'ally',
@@ -188,7 +195,8 @@ export function startBattle(profile: Profile): Battle {
     units,
     energy,
     cooldowns: {},
-    skills: attempt.signal ? [...skills, tuneRadio] : attempt.floodgate ? [...skills, openFloodgate] : attempt.cisternCover ? [...skills, coverAlly] : skills,
+    skills: [...skills, ...(attempt.signal ? [tuneRadio] : []), ...(attempt.floodgate ? [openFloodgate] : []),
+      ...(attempt.cisternCover ? [coverAlly] : []), ...(attempt.frostAmbush ? [reposition] : [])],
     seed: attempt.seed,
     queue: [],
     reinforced: false,
@@ -244,8 +252,18 @@ export function shieldOf(entry: Unit): number {
   return entry.effects.find((effect) => effect.kind === 'shield')?.strength ?? 0
 }
 
+function safeSlot(state: Battle, slot: number): number | undefined {
+  const opposite = (slot + 3) % 6
+  const rowStart = opposite < 3 ? 0 : 3
+  const occupied = state.units.filter(({ team }) => team === 'allies').map((ally) => ally.slot)
+  return [opposite, rowStart, rowStart + 1, rowStart + 2, 0, 1, 2, 3, 4, 5].find((position) => !occupied.includes(position))
+}
+
 export function availableTargets(state: Battle, skill: Skill): Unit[] {
   const living = state.units.filter((entry) => entry.hp > 0)
+  if (skill.id === frostAmbush.skill) {
+    return living.filter(({ team, slot }) => team === 'allies' && slot === state.ambush?.slot && safeSlot(state, slot) !== undefined)
+  }
   if (skill.id === cisternCover.skill) {
     const allies = living.filter(({ team }) => team === 'allies')
     if (allies.length === 1) return allies
@@ -269,6 +287,10 @@ export function skillUsesMacula(skill: Skill): boolean {
 
 export function skillBlocked(state: Battle, skill: Skill): string | null {
   if (state.phase !== 'player') return 'Aguarde a resolução'
+  if (skill.id === frostAmbush.skill) {
+    if (state.ambush?.leapAt !== state.round || state.ambush.slot === undefined) return 'Aguarde o aviso do salto'
+    return availableTargets(state, skill).length ? null : 'Sem aliado para mover'
+  }
   if (skill.id === cisternCover.skill) {
     return state.cistern?.strikeAt === state.round && state.cistern.mark ? null : 'Aguarde a marca da Matriarca'
   }
@@ -438,6 +460,7 @@ export function battleScore(battle: Battle): BattleScore {
     fallen: battle.units.filter(({ id, team, hp }) => id !== quarantineEvacuation.civilianId && team === 'allies' && hp === 0).length,
     rescued: battle.evacuation === 'rescued', signalRestored: battle.signalFrequencies === tunnelSignal.frequencies,
     isolated: battle.isolation?.phase === 'cut', drained: battle.flood?.gateOpened, covered: battle.cistern?.protected,
+    dodged: battle.ambush?.dodged,
   }
 }
 
@@ -461,6 +484,7 @@ function checkOutcome(state: Battle, events: BattleEvent[]): void {
       state.units = state.units.filter((entry) => entry.team === 'allies')
       state.units.push(spawnEnemy(core))
       if (state.attempt.floodgate) state.flood = { waveAt: state.round + 1, rear: false, gateOpened: false }
+      if (state.attempt.frostAmbush) state.ambush = { leapAt: state.round + 1, dodged: false }
       if (state.attempt.cisternCover) state.cistern = { strikeAt: state.round + 1, protected: false }
       state.nucleus = true
       state.sealed = state.attempt.encounter === 'nest' || !!state.enemyScale.dungeon?.rules.barrier
@@ -545,6 +569,33 @@ function releaseFlood(state: Battle, events: BattleEvent[]): void {
   state.flood = nextFlood(flood, state.round)
 }
 
+function announceFrostAmbush(state: Battle, events: BattleEvent[]): void {
+  const ambush = state.ambush
+  if (!ambush || ambush.leapAt !== state.round) return
+  const lince = state.units.find(({ id, hp }) => id === 'nucleus' && hp > 0)
+  if (!lince) return
+  const target = targetsForNpc(state, lince)[0]
+  if (!target) return
+  state.ambush = { ...ambush, slot: target.slot }
+  events.push({ kind: 'effect', actor: lince.id, target: target.id, text: `O Lince do Degelo mira onde ${target.name} está.` })
+}
+
+function resolveFrostAmbush(state: Battle, actor: Unit, ambush: Ambush, events: BattleEvent[]): void {
+  const target = state.units.find(({ slot, team, hp }) => slot === ambush.slot && team === 'allies' && hp > 0)
+  state.ambush = { leapAt: state.round + frostAmbush.interval, dodged: ambush.dodged || (!!ambush.moved && !target) }
+  if (target) {
+    applySkill(state, actor, [target], { ...basicNpcSkill, id: 'ambush-leap', name: 'Salto de Emboscada',
+      visual: 'slash', damage: frostAmbush.leapPower }, events)
+    return
+  }
+  events.push({ kind: 'action', actor: actor.id, ability: 'Salto de Emboscada', text: 'O Lince do Degelo saltou sobre a posição vazia.' })
+  if (!ambush.moved) return
+  const mark = actor.effects.find(({ kind }) => kind === 'marked')
+  actor.effects = [...actor.effects.filter(({ kind }) => kind !== 'marked'), { kind: 'marked',
+    strength: Math.max(mark?.strength ?? 0, frostAmbush.exposure), rounds: Math.max(mark?.rounds ?? 0, frostAmbush.exposureRounds) }]
+  events.push({ kind: 'effect', target: actor.id, text: 'Emboscada evitada. O Lince ficou exposto.' })
+}
+
 function resolveCisternStrike(state: Battle, events: BattleEvent[]): void {
   const cistern = state.cistern
   if (!cistern?.mark || cistern.strikeAt !== state.round || !state.units.some(({ id, hp }) => id === 'nucleus' && hp > 0)) return
@@ -615,6 +666,10 @@ export function playerAction(previous: Battle, skillId: string, targetId: string
         { kind: 'marked', strength: galleryFlood.exposure, rounds: galleryFlood.exposureRounds }]
     }
     events.push({ kind: 'effect', actor: actor.id, target: boss.id, text: 'A água escoou pela comporta. O Patriarca ficou exposto.' })
+  } else if (skill.id === frostAmbush.skill && state.ambush) {
+    target.slot = safeSlot(state, target.slot)!
+    state.ambush = { ...state.ambush, moved: true }
+    events.push({ kind: 'effect', actor: actor.id, target: target.id, text: `${target.name} saiu da rota do salto.` })
   } else if (skill.id === cisternCover.skill && state.cistern) {
     state.cistern = { ...state.cistern, cover: target.id }
     events.push({ kind: 'effect', actor: actor.id, target: target.id, text: `${target.name} se preparou para receber as escamas.` })
@@ -682,6 +737,11 @@ export function advanceBattle(previous: Battle): Transition {
   const actorId = state.queue.shift()
   if (actorId) {
     const actor = state.units.find((entry) => entry.id === actorId)
+    if (actor?.hp && actor.id === 'nucleus' && state.ambush?.leapAt === state.round && state.ambush.slot !== undefined) {
+      resolveFrostAmbush(state, actor, state.ambush, events)
+      checkOutcome(state, events)
+      return { state, events }
+    }
     // The telegraphed strike replaces the Matriarch's regular action on marked rounds.
     if (actor && actor.hp > 0 && !(actor.id === 'nucleus' && state.cistern?.mark && state.cistern.strikeAt === state.round)) {
       const targets = targetsForNpc(state, actor)
@@ -778,6 +838,7 @@ export function advanceBattle(previous: Battle): Transition {
     }
     state.round++
     announceCisternStrike(state, events)
+    announceFrostAmbush(state, events)
     state.energy = Math.min(resources.energyCap, state.energy + resources.energyPerRound + (state.setEffects?.roundEnergy ?? 0))
     for (const key of Object.keys(state.cooldowns)) state.cooldowns[key] = Math.max(0, (state.cooldowns[key] ?? 0) - 1)
     state.phase = 'player'

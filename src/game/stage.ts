@@ -61,6 +61,8 @@ interface Actor {
   sprite: Phaser.GameObjects.Image
   shadow: Phaser.GameObjects.Ellipse
   clothes?: Phaser.GameObjects.Graphics
+  wardrobeOrigin: { x: number; y: number }
+  relocation?: Phaser.Tweens.Tween
   art: string
   restFlip: boolean
   scale: number
@@ -222,6 +224,7 @@ export class ArenaScene extends Phaser.Scene {
     this.attack?.playback.adjust(speed, paused)
     for (const [id, entry] of this.actors) {
       if (units.some((unit) => unit.id === id)) continue
+      entry.relocation?.stop()
       entry.sprite.destroy()
       entry.shadow.destroy()
       entry.clothes?.destroy()
@@ -242,7 +245,7 @@ export class ArenaScene extends Phaser.Scene {
         const shadow = this.add.ellipse(point.x, point.y - contactShadowOffset,
           Math.min(size * 0.52, sprite.displayWidth), size * 0.10, 0x101115, 0.64).setDepth(point.y - 1)
         const clothes = unit.id === 'hero' ? this.heroLook(point.x, point.y, looks) : undefined
-        entry = { sprite, shadow, clothes, art: texture, restFlip, scale, width: sprite.displayWidth, height: sprite.displayHeight,
+        entry = { sprite, shadow, clothes, wardrobeOrigin: point, art: texture, restFlip, scale, width: sprite.displayWidth, height: sprite.displayHeight,
           phase: ((unit.slot * 3 + (unit.team === 'allies' ? 0 : 7)) % 19) / 19, alive: unit.hp > 0, busyUntil: 0 }
         this.actors.set(unit.id, entry)
         if (animate && entry.alive && (initial || events.some((event) => event.kind === 'summon' && event.target === unit.id))) {
@@ -256,6 +259,12 @@ export class ArenaScene extends Phaser.Scene {
       if (entry.entry) {
         this.poseEntry(entry, entry.entry)
         continue
+      }
+      const previous = this.previousUnits.find(({ id }) => id === unit.id)
+      if (previous?.slot !== undefined && previous.slot !== unit.slot) {
+        this.relocate(entry, point, animate && !paused && entry.alive, speed)
+      } else if (entry.relocation && (!animate || paused || !entry.alive)) {
+        this.relocate(entry, point, false, speed)
       }
       if ((!animate || !entry.alive) && !(unit.id === 'hero' && this.attack)) this.restoreIdleBase(entry)
       entry.sprite.setAlpha(unit.hp > 0 ? 1 : 0.24)
@@ -299,6 +308,24 @@ export class ArenaScene extends Phaser.Scene {
       }
     }
   }
+  private relocate(actor: Actor, point: { x: number; y: number }, animate: boolean, speed: number): void {
+    this.tweens.killTweensOf([actor.sprite, actor.shadow])
+    actor.relocation = undefined
+    const anchor = () => {
+      const { x, y } = actor.sprite
+      actor.sprite.setDepth(y)
+      actor.shadow.setPosition(x, y - contactShadowOffset).setDepth(y - 1)
+      actor.clothes?.setPosition(x - actor.wardrobeOrigin.x, y - actor.wardrobeOrigin.y).setDepth(y + 1)
+    }
+    if (animate) {
+      actor.relocation = this.tweens.add({ targets: actor.sprite, ...point, duration: 210 / speed, ease: 'Cubic.Out',
+        onUpdate: anchor, onComplete: () => { anchor(); actor.relocation = undefined } })
+      return
+    }
+    actor.sprite.setPosition(point.x, point.y)
+    anchor()
+  }
+
   private heroLook(x: number, y: number, looks: Partial<Record<StyleSlot, AppearanceId>>): Phaser.GameObjects.Graphics {
     const model = this.add.graphics().setDepth(y + 1)
     const tint = (id: AppearanceId) => Number.parseInt(appearance(id).color.slice(1), 16)

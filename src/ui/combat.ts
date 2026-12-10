@@ -1,7 +1,7 @@
 import { balance } from '../content/balance'
 import { abyssSpecs, effectNames, encounters, items, type Skill } from '../content/adventure'
 import { boundCurses, boundCurseIds } from '../content/bindings'
-import { cisternCover, galleryFlood, quarantineEvacuation, regions, substationIsolation, tunnelSignal, zone } from '../content/campaign'
+import { cisternCover, frostAmbush, galleryFlood, quarantineEvacuation, regions, substationIsolation, tunnelSignal, zone } from '../content/campaign'
 import { equipmentTier } from '../content/equipment-tiers'
 import { enemyCategoryNames } from '../content/enemy-categories'
 import { dungeonDifficultyNames } from '../content/dungeon-modes'
@@ -44,17 +44,18 @@ function healthBar(unit: Unit, shield: number): string {
       style="--hp:${life}%;--shield:${ward}%"><i></i>${shield ? '<em aria-hidden="true"></em>' : ''}</span>`
 }
 
-function unitLabel(unit: Unit, actionable: boolean, affected: boolean, aura: boolean, flooded: boolean, marked: boolean): string {
+function unitLabel(unit: Unit, actionable: boolean, affected: boolean, aura: boolean, flooded: boolean, marked: boolean, ambushed: boolean): string {
   const point = pointFor(unit)
   const shield = shieldOf(unit)
   const effects = unit.effects.map((effect) => effectNames[effect.kind])
   const level = unit.bindingRank ?? (unit.boss ? undefined : unit.level)
   const tag = actionable ? 'button' : 'div'
-  const threat = marked ? '<span class="condition moth-mark">Alvo das escamas</span>'
+  const threat = ambushed ? '<span class="condition frost-label">Na rota do salto</span>'
+    : marked ? '<span class="condition moth-mark">Alvo das escamas</span>'
     : flooded ? '<span class="condition flood-label">Na rota da água</span>' : ''
   const relay = substationIsolation.relays.some(({ id }) => id === unit.id)
   const control = actionable ? `type="button" data-action="target" data-value="${unit.id}" aria-label="Selecionar alvo: ${safe(unit.name)}, ${unit.hp} de ${unit.maxHp} de vida"` : ''
-  return `<${tag} ${control} class="unit-label ${unit.team} ${unit.hp === 0 ? 'fallen' : ''} ${actionable ? 'actionable' : ''} ${affected ? 'area-target' : ''} ${relay ? 'isolation-relay' : ''} ${flooded ? 'flood-target' : ''} ${marked ? 'moth-target' : ''} ${aura ? 'abyss-unit' : ''}"
+  return `<${tag} ${control} class="unit-label ${unit.team} ${unit.hp === 0 ? 'fallen' : ''} ${actionable ? 'actionable' : ''} ${affected ? 'area-target' : ''} ${relay ? 'isolation-relay' : ''} ${flooded ? 'flood-target' : ''} ${marked ? 'moth-target' : ''} ${ambushed ? 'frost-target' : ''} ${aura ? 'abyss-unit' : ''}"
       style="--lane:${(unit.slot % 3) - 1};--x:${point.x / arenaWidth * 100}%;--y:${point.y / arenaHeight * 100}%">
     <strong${unit.boss ? ' class="visually-hidden"' : ''}>${safe(unit.name)}</strong>
     ${healthBar(unit, shield)}
@@ -103,6 +104,16 @@ export function battleView(display: BattleDisplay) {
     ? `Nara está com ${civilian.hp}/${civilian.maxHp} PV. ${focus ? `${focus.name} mira nela.` : 'O foco que a atacava foi destruído.'}`
     : battle.evacuation === 'rescued' ? 'Nara está a salvo. Conclua a purificação.' : 'A evacuação falhou. A purificação do Posto continua.'
   const signal = battle.signalFrequencies
+  const moving = selected.id === frostAmbush.skill
+  const ambush = battle.ambush
+  const frostSlot = ambush?.leapAt === battle.round ? ambush.slot : undefined
+  const frostPoint = frostSlot === undefined ? undefined : pointFor({ team: 'allies', slot: frostSlot })
+  const endangered = frostSlot === undefined ? undefined : battle.units.find(({ team, slot, hp }) => team === 'allies' && hp > 0 && slot === frostSlot)
+  const frostMessage = endangered
+    ? `O Lince vai saltar onde ${endangered.name} está. Use Reposicionar para tirar o aliado da área marcada.`
+    : frostPoint ? 'A posição marcada está vazia. O Lince já iniciou o salto.'
+      : ambush ? `Próximo Salto de Emboscada na rodada ${ambush.leapAt}.`
+        : 'Atravesse a cobertura até o Lince do Degelo. Fique de olho nas marcas no chão.'
   const covering = selected.id === cisternCover.skill
   const cistern = battle.cistern
   const mark = cistern?.mark && battle.units.find(({ id, hp }) => hp > 0 && id === (cistern.cover ?? cistern.mark))
@@ -148,6 +159,9 @@ export function battleView(display: BattleDisplay) {
         : battle.dungeonPulseRound ? 'Pulso Ritual iminente. Abra um Abismo para interromper ou proteja a equipe.'
           : heroArriving ? `<q>${ownClass.entranceLine}</q>` : isGate && battle.reinforced ? 'O Custódio entrou na segunda fase. Atenção ao Corte do Véu.'
             : dungeon ? 'Derrote a primeira onda e vença o chefe da masmorra.' : location.intro}</p>
+      ${battle.attempt.frostAmbush ? `<p class="battle-warning frost-warning" role="status">
+        <strong>${frostPoint ? '⚠ Salto de Emboscada nesta rodada' : 'Operação Passos na Geada'}</strong>
+        <span>${safe(frostMessage)}</span></p>` : ''}
       ${battle.attempt.cisternCover ? `<p class="battle-warning" role="status">
         <strong>${mark ? '⚠ Estouro de Escamas nesta rodada' : 'Operação Escamas do Véu'}</strong>
         <span>${safe(cisternMessage)}</span></p>` : ''}
@@ -171,8 +185,9 @@ export function battleView(display: BattleDisplay) {
   const arena = `
         <div class="arena-world ${opening && !skip ? 'abyss-opening' : ''}">
           <div class="arena-canvas" data-stage-slot aria-hidden="true"></div>
+          ${frostPoint ? `<span class="frost-impact" aria-hidden="true" style="--x:${frostPoint.x / arenaWidth * 100}%;--y:${frostPoint.y / arenaHeight * 100}%"></span>` : ''}
           ${battle.units.map((unit) => unitLabel(unit, targets.some((target) => target.id === unit.id), area.has(unit.id), Boolean(affectedByAbyss(unit)),
-            imminentFlood && unit.team === 'allies' && unit.hp > 0 && (unit.slot >= 3) === flood?.rear, Boolean(mark && mark.id === unit.id))).join('')}
+            imminentFlood && unit.team === 'allies' && unit.hp > 0 && (unit.slot >= 3) === flood?.rear, Boolean(mark && mark.id === unit.id), endangered?.id === unit.id)).join('')}
         </div>
         <div class="arena-badges"><span>CONTENÇÃO DE ALVOR</span><span>RODADA ${battle.round}</span><span class="arena-enemy-badge">MALDIÇÕES DO VÉU</span></div>
         ${active ? `<div class="abyss-banner" role="status"><b>${spec.name}</b><span>${active.rounds} ${active.rounds === 1 ? 'rodada restante' : 'rodadas restantes'}</span></div>` : ''}`
@@ -203,7 +218,7 @@ export function battleView(display: BattleDisplay) {
             ${canJura ? `<small>+${Math.round(oath.potencyBonus * 100)}% de potência · −${cost} Vida · +1 Corrosão (${oath.corrosionDamage} de dano por acúmulo no fim da rodada)</small>` : ''}
           </div>` : ''}
           <div class="target-list">
-            ${canAct && !selectedBlocked ? `<span class="field-label">${tuning || openingGate ? 'Comando de campo' : covering ? 'Quem vai interceptar o ataque?' : selected.target === 'row' ? 'Escolha uma fileira' : selected.target === 'allies' ? 'Área aliada' : selected.target === 'lowest-ally' ? 'Aliado com menor porcentagem de Vida' : 'Escolha o alvo'}</span>${targets.map((target) => `<button class="small-button target" data-action="target" data-value="${target.id}" ${lesson?.target ? 'data-tutorial-highlight' : ''}>${tuning ? 'Ajustar frequência' : openingGate ? 'Acionar a alavanca' : covering && targets.length === 1 && target.id === cistern?.mark ? 'Proteger-se' : selected.target === 'allies' ? (selected.abyss ? 'Abrir Abismo' : 'Toda a formação') : safe(target.name)}</button>`).join('')}` : ''}
+            ${canAct && !selectedBlocked ? `<span class="field-label">${tuning || openingGate ? 'Comando de campo' : moving ? 'Escolha quem sai da rota do salto' : covering ? 'Quem vai interceptar o ataque?' : selected.target === 'row' ? 'Escolha uma fileira' : selected.target === 'allies' ? 'Área aliada' : selected.target === 'lowest-ally' ? 'Aliado com menor porcentagem de Vida' : 'Escolha o alvo'}</span>${targets.map((target) => `<button class="small-button target" data-action="target" data-value="${target.id}" ${lesson?.target ? 'data-tutorial-highlight' : ''}>${tuning ? 'Ajustar frequência' : openingGate ? 'Acionar a alavanca' : covering && targets.length === 1 && target.id === cistern?.mark ? 'Proteger-se' : selected.target === 'allies' ? (selected.abyss ? 'Abrir Abismo' : 'Toda a formação') : safe(target.name)}</button>`).join('')}` : ''}
           </div>
           <p class="form-error" role="status">${safe(error)}</p>
           ${error && (battle.phase === 'victory' || battle.phase === 'defeat') ? '<button class="small-button" data-action="save-result">Tentar salvar novamente</button>' : ''}
@@ -219,7 +234,7 @@ export function battleView(display: BattleDisplay) {
 }
 
 export function resultView(battle: Battle, profile: Profile, earned: { gold: number; xp: number; dailyLoss: number; capacityLoss: number }): string {
-  const { attempt: { encounter, id: attemptId, tier: tierId, difficulty }, evacuation, signalFrequencies: signal, isolation, flood, cistern } = battle
+  const { attempt: { encounter, id: attemptId, tier: tierId, difficulty }, evacuation, signalFrequencies: signal, isolation, flood, cistern, ambush } = battle
   const victory = battle.phase === 'victory'
   const reward = encounters[encounter].reward
   const brooch = victory && encounter === 'ruins' ? starterBrooch(profile) : undefined
@@ -250,6 +265,9 @@ export function resultView(battle: Battle, profile: Profile, earned: { gold: num
         }).join('')}</ul>` : ''}
         ${receipt ? `<details class="loot-details"><summary>Registro da recompensa</summary>${lootReceipt(receipt)}</details>` : ''}
         ${order && dungeon ? `<p>Arma por encomenda · ${rarityLabel(order.rarity)} · ${order.available}/${order.cost} ${safe(dungeon.material)}</p>` : ''}
+        ${victory && battle.attempt.frostAmbush ? `<p>${ambush?.dodged
+          ? 'Emboscada evitada. Você recebeu um Prego de Ataque.'
+          : 'A Cobertura foi purificada. Você pode voltar para desviar do salto.'}</p>` : ''}
         ${victory && battle.attempt.cisternCover ? `<p>${cistern?.protected
           ? 'Cobertura bem-sucedida. Você recebeu um Prego de Precisão por interceptar o Estouro de Escamas.'
           : 'A Cisterna foi purificada. Você pode voltar para interceptar o Estouro de Escamas.'}</p>` : ''}
@@ -281,7 +299,9 @@ export function resultView(battle: Battle, profile: Profile, earned: { gold: num
           ${victory && battle.attempt.floodgate && !flood?.gateOpened ? '<button class="button secondary" data-action="gallery-floodgate">Tentar abrir a comporta</button>' : ''}
           ${victory && encounter === 'drowned' && !difficulty && !profile.campaign.zones.mothvault?.clears ? '<button class="button secondary" data-action="cistern-cover">Investigar a Cisterna das Mariposas</button>' : ''}
           ${victory && battle.attempt.cisternCover && !cistern?.protected ? '<button class="button secondary" data-action="cistern-cover">Tentar a cobertura</button>' : ''}
-          ${victory && encounter === 'mothvault' && !difficulty && !profile.campaign.zones.frostpath?.clears ? '<button class="button secondary" data-action="expedition" data-value="frostpath">Investigar a Cobertura da Geada</button>' : ''}
+          ${victory && encounter === 'mothvault' && !difficulty && !profile.campaign.zones.frostpath?.clears ? '<button class="button secondary" data-action="frost-ambush">Investigar a Cobertura da Geada</button>' : ''}
+          ${victory && battle.attempt.frostAmbush && !ambush?.dodged ? '<button class="button secondary" data-action="frost-ambush">Tentar evitar o salto</button>' : ''}
+          ${victory && encounter === 'frostpath' && !battle.attempt.challenge && !difficulty && !profile.campaign.zones.observatory?.clears ? '<button class="button secondary" data-action="expedition" data-value="observatory">Investigar a Torre das Cinzas</button>' : ''}
           ${order ? '<button class="button secondary" data-action="dungeon-commissions">Ver encomendas</button>' : ''}
           ${victory && earned.capacityLoss && encounter !== 'ruins' ? '<button class="button secondary" data-action="relicary">Abrir Relicário</button>' : ''}
           ${victory && encounter === 'ruins' ? '<button class="button secondary" data-action="relicary" data-value="dawn-brooch">Melhorar o Broche</button>' : ''}

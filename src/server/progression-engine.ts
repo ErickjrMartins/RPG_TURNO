@@ -85,7 +85,7 @@ function attemptOptions(args: ProgressionCommand['args']) {
   const tier = args.tier === undefined ? undefined : integer(args.tier, 1, balance.equipment.tiers.length)
   const teamSize = args.teamSize === undefined ? undefined : integer(args.teamSize, 2, 4)
   if ((teamSize !== undefined && encounter !== 'nest') || (challenge && !isZone(encounter))) return missing('Opção de encontro inválida.')
-  return { encounter: encounter as EncounterId, options: { challenge, evacuation: flag(args.evacuation), signal: flag(args.signal), isolation: flag(args.isolation), floodgate: flag(args.floodgate), cisternCover: flag(args.cisternCover), difficulty, tier, teamSize } }
+  return { encounter: encounter as EncounterId, options: { challenge, evacuation: flag(args.evacuation), signal: flag(args.signal), isolation: flag(args.isolation), floodgate: flag(args.floodgate), cisternCover: flag(args.cisternCover), frostAmbush: flag(args.frostAmbush), difficulty, tier, teamSize } }
 }
 
 export function applyProgression(current: CampaignState | null, command: ProgressionCommand, now: number, random: () => number, coopReward?: CoopReward) {
@@ -279,7 +279,7 @@ export function viewCampaign(state: CampaignState) {
     ...receipt, context: { heroLevel: context.heroLevel, tier: context.tier, difficulty: context.difficulty, first: context.first },
   })) }
   return { rules, profile: { ...profile, loot, pending: pending && {
-    id: pending.id, encounter: pending.encounter, tier: pending.tier, difficulty: pending.difficulty, challenge: pending.challenge, evacuation: pending.evacuation, signal: pending.signal, isolation: pending.isolation, floodgate: pending.floodgate, cisternCover: pending.cisternCover, teamSize: pending.teamSize,
+    id: pending.id, encounter: pending.encounter, tier: pending.tier, difficulty: pending.difficulty, challenge: pending.challenge, evacuation: pending.evacuation, signal: pending.signal, isolation: pending.isolation, floodgate: pending.floodgate, cisternCover: pending.cisternCover, frostAmbush: pending.frostAmbush, teamSize: pending.teamSize,
   } }, battle: battle && { round: battle.round, energy: battle.energy, macula: battle.macula, sealed: battle.sealed,
     units: battle.units.map(({ id, team, name, hp, maxHp, slot, art, effects }) => ({ id, team, name, hp, maxHp, slot, art, effects })),
     display: battleDisplay(battle),

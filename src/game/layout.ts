@@ -6,7 +6,7 @@ export const arenaHeight = 420
 export const arenaFloor = 270
 export const arenaCamera = { actorScale: 0.79, activationZoom: 1.045 }
 
-export function pointFor(unit: Unit): { x: number; y: number } {
+export function pointFor(unit: Pick<Unit, 'slot' | 'team'>): { x: number; y: number } {
   const lane = unit.slot % 3
   const back = unit.slot >= 3
   const allyX = (back ? 153 : 375) + (lane - 1) * (back ? 36 : 44)

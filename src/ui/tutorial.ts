@@ -39,10 +39,19 @@ export function firstOperation(profile: Profile) {
   const core = profile.campaign.zones.core
   const gallery = profile.campaign.zones.drowned
   const cistern = profile.campaign.zones.mothvault
-  if (cistern?.clears && !profile.campaign.zones.frostpath?.clears) return `<section class="panel operation-guide">
+  const rooftops = profile.campaign.zones.frostpath
+  if (rooftops?.clears && !profile.campaign.zones.observatory?.clears) return `<section class="panel operation-guide">
+    <div><h2>${rooftops.dodged ? 'Rota pelas coberturas aberta' : 'A Cobertura foi purificada'}</h2>
+      <p>A Central localizou o Vigia do Gelo Antigo na Torre das Cinzas. Prepare a formação para atravessar sua muralha.</p></div>
+    <button class="button primary" data-action="expedition" data-value="observatory">Investigar a Torre das Cinzas</button>
+  </section>`
+  if (cistern?.clears && !rooftops?.clears) return `<section class="panel operation-guide">
     <div><h2>${cistern.covered ? 'A formação atravessou a Cisterna' : 'A Cisterna foi purificada'}</h2>
-      <p>A Central rastreou as maldições até as coberturas de Alvor. Lá, os linces atacam pela retaguarda.</p></div>
-    <button class="button primary" data-action="expedition" data-value="frostpath">Investigar a Cobertura da Geada</button>
+      <p>Os linces atacam pela retaguarda. Equipe a ${safe(relicSpec('veil-edge').name)} e o ${safe(relicSpec('ash-mantle').name)} antes de subir.</p></div>
+    <div class="goal-actions">
+      <button class="button primary" data-action="frost-ambush">Investigar a Cobertura da Geada</button>
+      <button class="small-button" data-action="relicary">Preparar equipamento</button>
+    </div>
   </section>`
   if (gallery?.clears && !cistern?.clears) return `<section class="panel operation-guide">
     <div><h2>${gallery.drained ? 'A Galeria voltou a escoar' : 'A Galeria foi purificada'}</h2>

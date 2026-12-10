@@ -1,5 +1,12 @@
 # Registro de desenvolvimento
 
+## Passos na Geada na Cobertura da Geada · 0.43.0
+
+- O Lince do Degelo avisa onde vai saltar. Reposicionar tira o aliado ameaçado da área de impacto e deixa o Lince exposto quando ele erra. O sprite e a sombra acompanham a nova posição. [Combate](../src/domain/battle.ts) · [Arena](../src/game/stage.ts)
+- Vencer após evitar o salto concede um Prego de Ataque uma vez por campanha. A Central abre a rota para a Torre das Cinzas. [Recompensa](../src/domain/campaign.ts) · [Rota](../src/ui/tutorial.ts)
+- A primeira onda da operação passou a ter dois inimigos. A Central indica a Lâmina do Limiar e o Manto de Vigília. Na simulação com o Broche do Alvorecer e essas duas peças, cada classe venceu e cumpriu o objetivo em 20 de 20 sementes. Com apenas o Broche, Vanguarda venceu 20, Atirador 1 e Canalizador 0.
+- Passaram lint, TypeScript, build Sites e 253 testes. O Chromium confirmou a mudança de posição do sprite e a rota do resgate de Nara até a Torre das Cinzas em 390 e 1366 px. A API rejeitou o comando antecipado e preservou a recompensa no reenvio.
+
 ## Escamas do Véu na Cisterna das Mariposas · 0.42.0
 
 - A Matriarca anuncia quem vai receber o Estouro de Escamas. A operação inclui um comando para transferir o impacto com dano reduzido ou se proteger em formação solo. [Configuração](../src/content/campaign.ts) · [Combate](../src/domain/battle.ts) · [Interface](../src/ui/combat.ts)
