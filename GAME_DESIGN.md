@@ -140,6 +140,14 @@ Após a Cisterna, a Central e as Expedições oferecem a operação opcional da 
 
 Vencer após desviar de um salto rende um Prego de Ataque uma vez por campanha. Qualquer vitória da campanha na Cobertura abre o caminho para a Torre das Cinzas.
 
+## Interface de jogo
+
+A arena é o centro da tela de combate. O HUD do personagem fica no canto superior esquerdo e a barra do chefe no direito. A barra inferior mantém habilidades ilustradas, atalhos de teclado, custo, recarga e ações contextuais. O jogador pode selecionar alvos na arena ou usar os botões abaixo da barra. O registro expandido contém a ordem das ações e o histórico da batalha.
+
+A Central de Contenção mostra a próxima operação no mapa. As instalações abrem as fichas quando selecionadas e a barra inferior dá acesso à Bolsa, Formação, Maldições, Ferreiro e Expedições. O Ferreiro usa a bancada existente sobre o cenário da Central.
+
+O Relicário usa a cor da raridade na moldura e mostra a quantidade dos materiais no canto. A prévia de equipamento compara a mudança no Poder total. No computador, passar o mouse exibe a prévia e dois cliques equipam. Em telas de toque, a ficha rápida oferece Equipar e Ver ficha.
+
 ## Sistemas
 
 ### Cidade e economia

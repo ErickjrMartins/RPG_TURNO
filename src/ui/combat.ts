@@ -6,7 +6,8 @@ import { equipmentTier } from '../content/equipment-tiers'
 import { enemyCategoryNames } from '../content/enemy-categories'
 import { dungeonDifficultyNames } from '../content/dungeon-modes'
 import { dungeonRoute } from '../content/dungeons'
-import { mageIcon } from '../content/mage'
+import { assetUrl } from '../assets'
+import { skillArt } from './game-icons'
 import { isZone } from '../domain/campaign'
 import { commissionOffers } from '../domain/commissions'
 import { materialSpec, relicSpec, type StockId } from '../content/relics'
@@ -34,6 +35,8 @@ export interface BattleDisplay {
   arriving: boolean
   heroArriving: boolean
   tutorial: boolean
+  battleLogOpen: boolean
+  skillInfoOpen: boolean
   skillsUsed: ReadonlySet<string>
 }
 
@@ -66,7 +69,7 @@ function unitLabel(unit: Unit, actionable: boolean, affected: boolean, aura: boo
 }
 
 export function battleView(display: BattleDisplay) {
-  const { battle, profile, selected, speed, skip, paused, saving, error, history, overcharge, opening, arriving, heroArriving } = display
+  const { battle, profile, selected, speed, skip, paused, saving, error, history, overcharge, opening, arriving, heroArriving, battleLogOpen, skillInfoOpen } = display
   const location = encounters[battle.attempt.encounter]
   const dungeon = battle.enemyScale.dungeon
   const tier = battle.attempt.tier === undefined ? undefined : equipmentTier(battle.attempt.tier)
@@ -141,21 +144,22 @@ export function battleView(display: BattleDisplay) {
     : isolation?.phase === 'cut' ? 'Circuito isolado. Termine o combate para religar a rede.'
       : isolation?.phase === 'discharged' ? 'Houve descarga. A purificação pode continuar.'
         : 'Quando a Calamidade chegar à metade da Vida, os relés vão entrar em sobrecarga.'
+  const criticalBrief = !!(paused || battle.sealed || battle.dungeonPulseRound)
   const heading = `
       <header class="battle-head">
         <div>
-          <div class="eyebrow"><span></span> ${regions[region]}${tier ? ` · ${tier.label}` : ''}${dungeon ? ` · ${dungeonDifficultyNames[dungeon.difficulty]}` : ''}</div>
+          <div class="battle-region">${regions[region]}${tier ? ` · ${tier.label}` : ''}${dungeon ? ` · ${dungeonDifficultyNames[dungeon.difficulty]}` : ''}</div>
           <h1 id="battle-title">${safe(dungeon?.route.name ?? location.name)}</h1>
         </div>
         <div class="battle-tools">
           <button class="small-button" data-action="speed" aria-label="Velocidade ${speed} vezes">${speed}×</button>
-          <button class="small-button" data-action="skip" aria-pressed="${skip}">Pular efeitos</button>
+          <button class="small-button" data-action="skip" aria-pressed="${skip}" aria-label="Pular efeitos" title="Pular efeitos">Efeitos</button>
           ${training ? `<button class="small-button" data-action="tutorial-toggle" aria-pressed="${display.tutorial}">Dicas</button>` : ''}
           ${battle.attempt.encounter === 'drill' ? '<button class="small-button" data-action="leave-drill">Encerrar treino</button>' : ''}
           <button class="small-button" data-action="pause" aria-pressed="${paused}">${paused ? 'Retomar' : 'Pausar'}</button>
         </div>
       </header>
-      <p class="battle-brief" style="--choice:${ownClass.color}">${paused ? 'Batalha pausada.' : battle.sealed ? 'Barreira do Núcleo ativa. Abra um Abismo Pessoal agora para quebrá-la.'
+      <p class="battle-brief ${criticalBrief ? 'critical-brief' : ''}" style="--choice:${ownClass.color}">${paused ? 'Batalha pausada.' : battle.sealed ? 'Barreira do Núcleo ativa. Abra um Abismo Pessoal agora para quebrá-la.'
         : battle.dungeonPulseRound ? 'Pulso Ritual iminente. Abra um Abismo para interromper ou proteja a equipe.'
           : heroArriving ? `<q>${ownClass.entranceLine}</q>` : isGate && battle.reinforced ? 'O Custódio entrou na segunda fase. Atenção ao Corte do Véu.'
             : dungeon ? 'Derrote a primeira onda e vença o chefe da masmorra.' : location.intro}</p>
@@ -189,28 +193,38 @@ export function battleView(display: BattleDisplay) {
           ${battle.units.map((unit) => unitLabel(unit, targets.some((target) => target.id === unit.id), area.has(unit.id), Boolean(affectedByAbyss(unit)),
             imminentFlood && unit.team === 'allies' && unit.hp > 0 && (unit.slot >= 3) === flood?.rear, Boolean(mark && mark.id === unit.id), endangered?.id === unit.id)).join('')}
         </div>
-        <div class="arena-badges"><span>CONTENÇÃO DE ALVOR</span><span>RODADA ${battle.round}</span><span class="arena-enemy-badge">MALDIÇÕES DO VÉU</span></div>
+        <div class="arena-badges"><span>Rodada ${battle.round}</span></div>
         ${active ? `<div class="abyss-banner" role="status"><b>${spec.name}</b><span>${active.rounds} ${active.rounds === 1 ? 'rodada restante' : 'rodadas restantes'}</span></div>` : ''}`
   const body = `
-      <div class="combat-columns">
+      <div class="combat-columns" style="--field-accent:${ownClass.color}">
         <section class="panel command-panel" aria-label="Comandos de combate">
           <div class="command-heading">
-            <h2>${canAct ? 'Sua vez' : paused ? 'Em pausa' : saving ? 'Salvando resultado' : arriving ? 'Entrada em cena' : 'Resolução'}</h2>
+            <span class="turn-status" data-active="${canAct}" role="status">${canAct ? 'Sua vez' : paused ? 'Em pausa' : saving ? 'Salvando' : arriving ? 'Entrada' : 'Resolução'}</span>
             <div class="energy" style="--energy:${battle.energy * 100 / resources.energyCap}%"><span>${ownClass.resource}</span><strong>${battle.energy} / ${resources.energyCap}</strong></div>
+            <button class="small-button combat-info-toggle" data-action="combat-skill-info" aria-expanded="${skillInfoOpen}" aria-controls="combat-skill-detail">Habilidade</button>
+            <button class="small-button combat-log-toggle" data-action="combat-log" aria-expanded="${battleLogOpen}" aria-controls="combat-record">Registro</button>
           </div>
-          ${abyssReady ? `<p class="tutorial-callout">Mácula suficiente para <strong>${safe(spec.name)}</strong> ${safe(spec.description)}</p>` : ''}
+          ${abyssReady ? `<p class="tutorial-callout">Abismo pronto · <strong>${safe(spec.name)}</strong></p>` : ''}
           ${lesson && canAct ? `<p class="tutorial-callout" role="status"><strong>Treino de campo</strong> ${safe(lesson.text)}</p>` : ''}
           <div class="skill-list">
             ${battle.skills.map((skill, index) => {
               const blocked = skillBlocked(battle, skill)
-              const art = battle.classId === 'mage' ? mageIcon(skill.id) : undefined
-              return `<button class="skill ${skill.abyss ? 'ultimate-skill' : ''}" data-action="skill" data-value="${skill.id}" ${lesson?.skill === skill.id && canAct && !blocked ? 'data-tutorial-highlight' : ''} aria-pressed="${selected.id === skill.id}" aria-disabled="${!canAct || !!blocked}">
-                <span class="skill-icon" aria-hidden="true">${art ? `<img src="${art}" alt="">` : skill.icon}</span><strong>${skill.name}</strong>
-                <small>${blocked && canAct ? blocked : skill.cost ? `${skill.cost} ${skillUsesMacula(skill) ? 'Mácula' : ownClass.resource}` : 'Sem custo'} <kbd>${index + 1}</kbd></small>
+              const art = skillArt(skill.id)
+              const cooldown = battle.cooldowns[skill.id] ?? 0
+              const fieldReady = canAct && !blocked && [frostAmbush.skill, cisternCover.skill, galleryFlood.skill, tunnelSignal.skill].some((id) => id === skill.id)
+              const readyAbyss = canAct && skill.abyss && !blocked
+              return `<button class="skill ${skill.abyss ? 'ultimate-skill' : ''}" data-action="skill" data-value="${skill.id}" data-ready="${fieldReady || !!readyAbyss}" ${lesson?.skill === skill.id && canAct && !blocked ? 'data-tutorial-highlight' : ''} aria-pressed="${selected.id === skill.id}" aria-disabled="${!canAct || !!blocked}" aria-label="${safe(skill.name)}" title="${safe(blocked ? `${skill.name} · ${blocked}` : `${skill.name} · ${skill.description}`)}">
+                <span class="skill-icon" aria-hidden="true">${art ? `<img src="${art}" width="48" height="48" alt="">` : skill.icon}</span>
+                <kbd aria-hidden="true">${index + 1}</kbd>
+                ${cooldown > 0 ? `<span class="skill-cooldown" aria-label="${cooldown} em recarga">${cooldown}</span>` : skill.cost ? `<small class="skill-cost">${skill.cost}</small>` : ''}
+                <strong>${safe(skill.name)}</strong>
               </button>`
             }).join('')}
           </div>
-          <p class="skill-info">${selected.description}${selected.abyss ? ` Nível ${battle.abyssRank} · ${abyssRounds(battle)} rodadas.` : ''}</p>
+          <div class="skill-info" id="combat-skill-detail" ${skillInfoOpen ? '' : 'hidden'}>
+            <strong>${safe(selected.name)}</strong><span>${safe(selected.description)}${selected.abyss ? ` Nível ${battle.abyssRank} · ${abyssRounds(battle)} rodadas.` : ''}</span>
+            ${selectedBlocked && canAct ? `<small>${safe(selectedBlocked)}</small>` : ''}
+          </div>
           ${battle.jurasUnlocked ? `<div class="jura-controls">
             <span>Mácula <strong>${battle.macula}/${resources.maculaCap}</strong></span>
             <span>Corrosão Interna <strong>${battle.corrosion}/${oath.maxCorrosion}</strong></span>
@@ -223,10 +237,11 @@ export function battleView(display: BattleDisplay) {
           <p class="form-error" role="status">${safe(error)}</p>
           ${error && (battle.phase === 'victory' || battle.phase === 'defeat') ? '<button class="small-button" data-action="save-result">Tentar salvar novamente</button>' : ''}
         </section>
-        <aside class="panel battle-log" aria-label="Registro de combate">
+        <div class="combat-feed" aria-live="polite">${history.filter((line) => !line.startsWith('Rodada ')).slice(-2).map((line) => `<span>${safe(line)}</span>`).join('')}</div>
+        <aside class="panel battle-log" id="combat-record" aria-label="Registro de combate" ${battleLogOpen ? '' : 'hidden'}>
           <h2>Registro</h2>
           <p class="turn-order"><b>Ordem</b> ${ahead.length ? ahead.slice(0, 4).map(safe).join(' → ') : 'Fim da rodada'}</p>
-          <ol>${history.slice(-4).reverse().map((line) => `<li>${safe(line)}</li>`).join('')}</ol>
+          <ol>${history.slice(-12).reverse().map((line) => `<li>${safe(line)}</li>`).join('')}</ol>
           <p class="visually-hidden" role="status">${safe(history.at(-1) ?? '')}</p>
         </aside>
       </div>`
@@ -247,7 +262,7 @@ export function resultView(battle: Battle, profile: Profile, earned: { gold: num
   const order = victory && dungeon && difficulty ? commissionOffers(profile, dungeon.tier.id, tierId === 1 ? 'normal' : difficulty)[0] : undefined
   const supplies = dungeon && difficulty ? balance.dungeons.difficulties[difficulty].supplies : reward.supplies
   return `
-    <section class="view-width camp result">
+    <section class="view-width camp result field-result ${victory ? 'field-victory' : 'field-defeat'}">
       <div class="panel camp-panel result-panel">
         <div class="result-sigil">${sigil}</div>
         <div class="eyebrow">${safe(dungeon?.name ?? encounters[encounter].name)}${tier ? ` · ${tier.label}` : ''}${difficulty ? ` · ${dungeonDifficultyNames[difficulty]}` : ''}</div>
@@ -256,12 +271,17 @@ export function resultView(battle: Battle, profile: Profile, earned: { gold: num
         ${victory && !drill ? `<ul class="rewards"><li><strong>+${earned.xp.toLocaleString('pt-BR')}</strong> XP</li><li><strong>+${earned.gold}</strong> Créditos</li><li><strong>+${supplies}</strong> Provisões</li>${reward.itemId ? `<li><strong>${items[reward.itemId].name}</strong></li>` : ''}</ul>` : ''}
         ${victory && (earned.dailyLoss || earned.capacityLoss) ? `<p>${earned.dailyLoss ? `${earned.dailyLoss} Créditos ficaram fora pela cota diária. ` : ''}${earned.capacityLoss ? `${earned.capacityLoss} Créditos ultrapassaram a capacidade da Tesouraria.` : ''}</p>` : ''}
         ${last ? `<p>${last.stars}/3 estrelas${last.first && last.zone !== 'nest' ? dungeon ? ' · Primeira vitória no modo' : ' · Primeira Purificação' : ''}</p><ul class="expedition-loot">${last.spoils.map((entry) => {
-          const material = (Object.keys(entry.rewards) as StockId[]).map((id) => `${entry.rewards[id]} ${materialSpec(id).name}`)
+          const material = (Object.keys(entry.rewards) as StockId[]).map((id) => {
+            const spec = materialSpec(id)
+            return `<span class="battle-drop"><img src="${assetUrl(spec.icon)}" width="42" height="42" alt=""><b>×${entry.rewards[id]}</b><span>${safe(spec.name)}</span></span>`
+          })
           const relic = entry.relic ? relicSpec(entry.relic) : null
-          const gear = relic ? `<span>${relic.name} · T${relic.family ?? 1} · ${rarityLabel(entry.rarity ?? relic.rarity)}</span>` : ''
-          const enemyGear = entry.enemyGear?.map(({ item, rarity }) =>
-            `<span>${relicSpec(item).name} · ${rarityLabel(rarity)}</span>`).join('') ?? ''
-          return `<li><b>${entry.seat === 1 ? 'Seu espólio' : `Aliado local ${entry.seat}`}</b><span>${material.join(' · ')}</span>${gear}${enemyGear}</li>`
+          if (relic) material.push(`<span class="battle-drop"><img src="${assetUrl(relic.icon)}" width="42" height="42" alt=""><b>${rarityLabel(entry.rarity ?? relic.rarity)}</b><span>${safe(relic.name)} · T${relic.family ?? 1}</span></span>`)
+          for (const { item, rarity } of entry.enemyGear ?? []) {
+            const gear = relicSpec(item)
+            material.push(`<span class="battle-drop"><img src="${assetUrl(gear.icon)}" width="42" height="42" alt=""><b>${rarityLabel(rarity)}</b><span>${safe(gear.name)}</span></span>`)
+          }
+          return `<li><b>${entry.seat === 1 ? 'Seu espólio' : `Aliado local ${entry.seat}`}</b><div class="battle-drops">${material.join('')}</div></li>`
         }).join('')}</ul>` : ''}
         ${receipt ? `<details class="loot-details"><summary>Registro da recompensa</summary>${lootReceipt(receipt)}</details>` : ''}
         ${order && dungeon ? `<p>Arma por encomenda · ${rarityLabel(order.rarity)} · ${order.available}/${order.cost} ${safe(dungeon.material)}</p>` : ''}

@@ -236,8 +236,9 @@ async function testCampaign(browser, setup) {
     await hud.locator('[data-portrait]').evaluate(image => image.decode())
     assert(await hud.evaluate((panel) => {
       const { top, left, right, width } = panel.getBoundingClientRect()
-      const view = document.querySelector('#view').getBoundingClientRect()
-      return left >= 0 && left < (innerWidth - width) / 2 + 1 && right <= innerWidth && top < view.top
+      const arena = panel.closest('.arena-frame').getBoundingClientRect()
+      return left >= arena.left && left < arena.left + 25 && right < arena.right && width > 0
+        && top >= arena.top && top < arena.top + 25
     }), 'A ficha fica alinhada no canto superior esquerdo')
     if (process.env.AURORA_SCREENSHOTS) await hud.screenshot({ path: `work/hud-${id}-${form}.png` })
     await page.locator('.arena-canvas canvas').waitFor()
@@ -281,6 +282,7 @@ async function testCampaign(browser, setup) {
     } else await page.getByRole('button', { name: 'Equipar', exact: true }).click()
     await page.getByText('Equipado', { exact: true }).waitFor()
     assert.equal(Number(await power.getAttribute('data-power')), initialPower + 65)
+    await page.getByRole('button', { name: 'Formação', exact: true }).click()
     await recruit(page, 'sentry')
     await recruit(page, 'bowman')
     await page.locator('#formation-bowman').selectOption('5')
@@ -288,6 +290,7 @@ async function testCampaign(browser, setup) {
     await page.reload()
     await page.getByRole('button', { name: 'Continuar' }).click()
     await page.getByRole('heading', { name: 'Central de Contenção' }).waitFor()
+    await page.getByRole('button', { name: 'Formação', exact: true }).click()
     assert.equal(await page.locator('#formation-bowman').inputValue(), '5')
     await page.getByText('Equipado', { exact: true }).waitFor()
     assert.equal(Number(await power.getAttribute('data-power')), initialPower + 65)
@@ -311,7 +314,7 @@ async function testCampaign(browser, setup) {
     assert.equal(await page.locator('[data-balance=gold]').textContent(), '94')
     await verifyAbyss(page, isMobile, heavy)
     if (className === 'Vanguarda') {
-      const choose = (id) => page.locator(`[data-action="building"][data-value="${id}"]`).click()
+      const choose = (id) => page.locator(`.city-marker[data-value="${id}"]`).click()
       const upgrade = page.getByRole('button', { name: 'Melhorar', exact: true })
       await page.clock.install()
       await choose('farm')
@@ -351,6 +354,7 @@ async function testCampaign(browser, setup) {
       await page.getByText('Sentinela · Nv. 2', { exact: true }).waitFor()
       await page.reload()
       await page.getByRole('button', { name: 'Continuar' }).click()
+      await choose('barracks')
       await page.getByText('Sentinela · Nv. 2', { exact: true }).waitFor()
       if (process.env.AURORA_SCREENSHOTS) await page.locator('.city').screenshot({ path: 'work/refugio-m2.png' })
       console.log('Cidade: melhorias dos quatro edifícios, colheita, limites, recarga e treinamento verificados.')

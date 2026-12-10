@@ -9,6 +9,7 @@ import { styledHero } from './events'
 import { enemyPreview } from './enemy-preview'
 import { safe } from './html'
 import { firstOperation, starterBrooch } from './tutorial'
+import { hudIcon } from './game-icons'
 
 const slotLabels = ['Frente · esquerda', 'Frente · centro', 'Frente · direita', 'Retaguarda · esquerda', 'Retaguarda · centro', 'Retaguarda · direita']
 
@@ -51,7 +52,7 @@ function inspector(profile: Profile, id: BuildingId, now: number): string {
   const next = spec.upgrades[building.level - 1]
   const blocked = upgradeBlocked(profile, id)
   return `<section class="panel city-inspector" aria-labelledby="building-title">
-    <div class="eyebrow">NÍVEL ${building.level}</div>
+    <div class="city-inspector-top"><span>Nível ${building.level}</span><button class="small-button" data-action="city-inspector-close">Fechar</button></div>
     <h2 id="building-title">${spec.name}</h2>
     <p>${spec.description}</p>
     <dl class="building-effects">
@@ -95,7 +96,7 @@ export function updateCityView(view: HTMLElement, profile: Profile, id: Building
   return true
 }
 
-export function campView(saved: Profile, error: string, selected: BuildingId, now: number): string {
+export function campView(saved: Profile, error: string, selected: BuildingId, now: number, open: boolean): string {
   const profile = updateCity(saved, now)
   const attributes = attributesFor(profile)
   const gateCleared = profile.completed.includes('gate')
@@ -109,24 +110,32 @@ export function campView(saved: Profile, error: string, selected: BuildingId, no
     </header>
     <p class="form-error" role="status">${safe(error)}</p>
     ${profile.gold >= goldLimit(profile.city) ? '<p class="battle-warning">Tesouraria cheia. Gaste Créditos ou aumente a capacidade antes da próxima operação.</p>' : ''}
-    ${firstOperation(profile)}
-    <div class="city-layout">
+    <div class="city-layout ${open ? 'inspecting' : ''}">
       <div class="panel city-map" aria-label="Instalações da Central de Contenção">
+        <div class="field-hud" data-scene-hud></div>
         <div class="city-hero-marker" aria-hidden="true">${styledHero(profile)}</div>
         ${buildingIds.map((id) => {
           const { name, icon, position } = buildings[id]
           const building = profile.city.buildings[id]
-          return `<button class="city-marker" style="--x:${position[0]}%;--y:${position[1]}%" data-action="building" data-value="${id}" aria-pressed="${selected === id}">
+          return `<button class="city-marker" style="--x:${position[0]}%;--y:${position[1]}%" data-action="building" data-value="${id}" aria-pressed="${open && selected === id}">
             <span class="building-icon" aria-hidden="true">${icon}</span><span><strong>${name}</strong><small>Nv. ${building.level}${building.readyAt !== null ? ' · Em melhoria' : ''}</small></span>
           </button>`
         }).join('')}
+        ${firstOperation(profile)}
       </div>
-      ${inspector(profile, selected, now)}
+      ${open ? inspector(profile, selected, now) : ''}
     </div>
+    <nav class="city-dock" aria-label="Atalhos da Central">
+      <button data-action="relicary">${hudIcon('bag')}<span>Bolsa</span></button>
+      <button data-action="building" data-value="barracks">${hudIcon('formation')}<span>Formação</span></button>
+      <button data-action="sky-vinculos">${hudIcon('curse')}<span>Maldições</span></button>
+      <button data-action="city-forge">${hudIcon('forge')}<span>Ferreiro</span></button>
+      <button data-action="missions">${hudIcon('map')}<span>Expedições</span></button>
+    </nav>
     <div class="city-summary">
       <section class="panel management-panel">
         <div class="camp-hero">${styledHero(profile)}<div><strong>${safe(profile.hero.name)}</strong><span>${className(profile.hero.classId, profile.hero.presentation)} · Nível ${levelFor(profile.hero.xp)} · ${profile.hero.xp} XP</span></div></div>
-        <div class="companion-stats"><span><strong>${attributes.power}</strong> Poder</span><span><strong>${attributes.defense}</strong> Defesa</span></div>
+        <div class="companion-stats"><span><strong>${attributes.power}</strong> Ataque</span><span><strong>${attributes.defense}</strong> Defesa</span></div>
         <h2>Equipamento</h2>
         ${profile.relicary.relics.filter((item) => item.id === 'dawn-brooch' || item.id === 'gate-insignia').slice(0, 2).map((item) => {
           const bonus = relicBonuses(item)
@@ -137,12 +146,9 @@ export function campView(saved: Profile, error: string, selected: BuildingId, no
           ${profile.hero.classId === 'mage' ? '<button class="button secondary" data-action="mage-tree">Árvore de Habilidades</button>' : ''}</div>
       </section>
       <section class="panel management-panel city-route">
-        <span class="eyebrow">${gateCleared ? 'ENCONTRO CONCLUÍDO' : 'PRÓXIMO ENCONTRO'}</span>
-        <h2>${encounters.gate.name}</h2>
-        <p>${gateCleared ? 'O Custódio foi contido. A Central liberou as expedições no distrito.' : 'A maldição fechou a Linha 7. Prepare sua formação antes de atravessar o bloqueio.'}</p>
+        <h2>${gateCleared ? 'Acessos de Alvor' : encounters.gate.name}</h2>
         ${gateCleared ? '' : `${enemyPreview({ encounter: 'gate' })}${starterBrooch(profile) ? '<button class="button secondary" data-action="gate">Ir ao Bloqueio</button>' : ''}`}
         <button class="button secondary" data-action="drill">${encounters.drill.name}</button>
-        <button class="button secondary" data-action="missions">Expedições</button>
         <button class="button secondary" data-action="events">Eventos</button>
         <button class="button secondary" data-action="plaza">${plazaName}</button>
         <button class="button secondary" data-action="sky">Reino dos Céus</button>
