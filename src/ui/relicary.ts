@@ -17,8 +17,8 @@ import { activeGearSets, dismantleSelection, equipRelic, equipped, glyphFamily, 
 import { safe } from './html'
 import { equipmentSetsView, setMarkView } from './equipment-sets'
 import { rarityLabel } from './rarity'
-import { materialInfo, materialWorkshop, type MaterialWorkshopState } from './materials'
-import { attributeSummary, dismantleYield, forgeView, gearAmount, gearStatNames, smithDismantle, smithMigration, smithUpgrades, strengtheningView, type CraftAchievement, type RelicSmithViewState } from './smithing'
+import { materialInfo } from './materials'
+import { attributeSummary, dismantleYield, gearAmount, gearStatNames, smithDismantle, smithMigration, smithUpgrades, strengtheningView, type RelicSmithViewState } from './smithing'
 
 export const filters = ['Tudo', 'Relíquias', 'Reserva', 'Selos & Núcleos', 'Materiais', 'Consumíveis / Baús'] as const
 export type RelicFilter = typeof filters[number]
@@ -76,7 +76,7 @@ export function itemPreview(profile: Profile, key: string, touch = false): strin
     <small>${status}</small></div>`
 }
 
-function detail(profile: Profile, item: Relic, smith: RelicSmithViewState): string {
+export function relicDetail(profile: Profile, item: Relic, smith: RelicSmithViewState, workbench = false): string {
   const { relicary } = profile
   const spec = equipmentDetails(item)
   const slot = quickEquipSlot(relicary, item)
@@ -114,10 +114,25 @@ function detail(profile: Profile, item: Relic, smith: RelicSmithViewState): stri
   if (recipe?.credits) ingredients.push(`${recipe.credits} créditos`)
   const selectedPins = (Object.keys(pins) as PinId[]).filter((id) => (relicary.stock[id] ?? 0) > 0)
   const sale = saleDetails(profile, item, Date.now())
+  const upgrades = `
+    <h3 id="smith-upgrades">Fortalecimento e evolução</h3>
+    ${strengtheningView(profile, item, smith)}
+    <div class="detail-actions">
+      <button class="small-button" data-action="relic-grade" ${item.grade >= grade.max ? 'disabled' : ''}>Evoluir grau · ${grade.curseCore} núcleo + ${firstGrade ? grade.firstIchor : grade.laterAwakening} ${firstGrade ? 'icor' : 'despertar'}</button>
+    </div>
+    ${smithMigration(profile, item, smith)}
+    ${smithUpgrades(profile, item, smith)}
+    <h3>Gemas de Selamento · ${item.pins.length}/${pinSlots}</h3>
+    <div class="detail-actions">
+      ${item.pins.map((pin, index) => `<button class="small-button" data-action="pin-remove" data-value="${index}">Remover ${stock[pin].name}</button>`).join('')}
+      ${item.pins.length < pinSlots ? selectedPins.map((pin) => `<button class="small-button" data-action="pin-place" data-value="${pin}">Encaixar ${stock[pin].name}</button>`).join('') : ''}
+    </div>
+    ${smithDismantle(profile, item, smith)}`
   const powerDelta = blocked ? undefined : equipPowerChange(profile, item)
   return `<section class="panel detail-panel" aria-labelledby="relic-details">
     <div class="eyebrow">${rarityLabel(spec.rarity)} · GRAU ${item.grade} · REFINO +${item.refine}</div>
     <h2 id="relic-details" class="relic-heading">${itemIcon(spec.icon)}${spec.name}</h2>
+    ${workbench ? upgrades : ''}
     <p>${spec.tier.label} · ${relicCategories[spec.category]} · Nível requerido ${spec.requiredLevel} · ${spec.slots.map((id) => gearSlots[id]).join(' / ')}</p>
     <dl class="building-effects">
       <div><dt>Classes</dt><dd>${spec.classes.map((id) => classes[id].name).join(', ')}</dd></div>
@@ -150,24 +165,12 @@ function detail(profile: Profile, item: Relic, smith: RelicSmithViewState): stri
     ${item.edition && rarity.attunement ? `<h3>Sintonia</h3><div class="detail-actions">
       ${equipmentRateKeys.map((rate) => `<button class="small-button" data-action="relic-attune" data-value="${rate}" aria-pressed="${item.edition?.attunement === rate}">${equipmentRateNames[rate]} · +${percent.format(balance.equipment.attunementBonuses[rate])}</button>`).join('')}
     </div>` : ''}
-    <h3 id="smith-upgrades">Fortalecimento e evolução</h3>
-    ${strengtheningView(profile, item, smith)}
-    <div class="detail-actions">
-      <button class="small-button" data-action="relic-grade" ${item.grade >= grade.max ? 'disabled' : ''}>Evoluir grau · ${grade.curseCore} núcleo + ${firstGrade ? grade.firstIchor : grade.laterAwakening} ${firstGrade ? 'icor' : 'despertar'}</button>
-    </div>
-    ${smithMigration(profile, item, smith)}
-    ${smithUpgrades(profile, item, smith)}
-    <h3>Gemas de Selamento · ${item.pins.length}/${pinSlots}</h3>
-    <div class="detail-actions">
-      ${item.pins.map((pin, index) => `<button class="small-button" data-action="pin-remove" data-value="${index}">Remover ${stock[pin].name}</button>`).join('')}
-      ${item.pins.length < pinSlots ? selectedPins.map((pin) => `<button class="small-button" data-action="pin-place" data-value="${pin}">Encaixar ${stock[pin].name}</button>`).join('') : ''}
-    </div>
-    ${smithDismantle(profile, item, smith)}
+    ${workbench ? '' : upgrades}
   </section>`
 }
 
 function selectedDetail(profile: Profile, item: Relic | undefined, id: StockId | undefined, smith: RelicSmithViewState): string {
-  if (!id) return item ? detail(profile, item, smith) : ''
+  if (!id) return item ? relicDetail(profile, item, smith) : ''
   const { icon, name, category } = materialSpec(id)
   const material = familyMaterial(id)
   return `<section class="panel detail-panel" aria-labelledby="relic-details"><h2 id="relic-details" class="relic-heading">${itemIcon(icon)}${name}</h2>
@@ -235,7 +238,7 @@ function systems(profile: Profile): string {
   </section>`
 }
 
-export function relicaryView(profile: Profile, state: { chosen: string; quick?: string; filter: RelicFilter; bulk: boolean; family: number; crafted?: CraftAchievement; workshop?: MaterialWorkshopState; smith?: RelicSmithViewState }, error: string, fromSky = false): string {
+export function relicaryView(profile: Profile, state: { chosen: string; quick?: string; filter: RelicFilter; bulk: boolean; smith?: RelicSmithViewState }, error: string, fromSky = false): string {
   const { relicary, hero } = profile
   const wearer = heroGearWearer(hero)
   const attr = attributesFor(profile)
@@ -316,8 +319,6 @@ export function relicaryView(profile: Profile, state: { chosen: string; quick?: 
     </div>
     <aside class="panel bag-quick" data-bag-quick aria-label="Ficha rápida do item" ${state.quick ? '' : 'hidden'}>${bagQuickView(profile, state.quick ?? '')}</aside>
     <div data-relic-detail>${selectedDetail(profile, entry, stockItem, state.smith ?? {})}</div>
-    ${forgeView(profile, state.family, strength, state.crafted)}
-    ${materialWorkshop(profile, state.workshop ?? { tier: 1, selected: '', message: '' })}
     <div class="base-tools">${systems(profile)}</div>
   </section>`
 }

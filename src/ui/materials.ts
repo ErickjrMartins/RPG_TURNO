@@ -44,7 +44,7 @@ export function materialWorkshop(profile: Profile, state: MaterialWorkshopState)
   return `<section class="panel detail-panel" aria-labelledby="material-workshop-title">
     <h2 id="material-workshop-title">Oficina de Materiais</h2>
     <p>Limite de vendas disponível hoje · ${creditsRemaining(profile, 'merchant', now)}/${balance.economy.merchantCreditsPerDay} Créditos</p>
-    <div class="inventory-filters" aria-label="Tier dos materiais">${equipmentTiers.map((tier) =>
+    <div class="inventory-filters workbench-tiers" data-workbench-scroll="material-tiers" aria-label="Tier dos materiais">${equipmentTiers.map((tier) =>
       `<button class="small-button" data-action="material-tier" data-value="${tier.id}" aria-pressed="${tier.id === state.tier}">${tier.label}</button>`).join('')}</div>
     <div class="material-workshop-layout">
       <div class="material-workshop-grid" aria-label="Materiais do tier">${tierMaterials.map((entry) =>

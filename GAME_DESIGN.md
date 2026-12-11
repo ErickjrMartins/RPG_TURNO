@@ -144,7 +144,7 @@ Vencer após desviar de um salto rende um Prego de Ataque uma vez por campanha. 
 
 A arena é o centro da tela de combate. O HUD do personagem fica no canto superior esquerdo e a barra do chefe no direito. A barra inferior mantém habilidades ilustradas, atalhos de teclado, custo, recarga e ações contextuais. O jogador pode selecionar alvos na arena ou usar os botões abaixo da barra. O registro expandido contém a ordem das ações e o histórico da batalha.
 
-A Central de Contenção mostra a próxima operação no mapa. As instalações abrem as fichas quando selecionadas e a barra inferior dá acesso à Bolsa, Formação, Maldições, Ferreiro e Expedições. O Ferreiro usa a bancada existente sobre o cenário da Central.
+A Central de Contenção mostra a próxima operação no mapa. As instalações abrem as fichas quando selecionadas e a barra inferior dá acesso à Bolsa, Formação, Maldições, Ferreiro e Expedições. O Ferreiro abre uma bancada própria com três áreas. Em Fabricação, escolha o tier e a peça para ver ingredientes, formas de obtenção e Poder previsto. Em Melhorias, escolha uma peça da Bolsa para ver atributos, chance de sucesso e custo por tentativa. Em Materiais, consulte o estoque e as operações da oficina. Os atalhos da Bolsa abrem a área correspondente e permitem voltar à peça ou ao material selecionado.
 
 O Quartel mostra as seis posições da equipe em duas fileiras. Selecione uma tropa e depois uma vaga destacada para movê-la. O líder ocupa o centro da linha de frente. A Maldição vinculada usa uma posição automática e pode ceder espaço para a tropa, mudando para a próxima vaga. O tabuleiro prevê a entrada nas expedições da campanha. Encontros com convidados e regras especiais podem ocupar outras vagas.
 

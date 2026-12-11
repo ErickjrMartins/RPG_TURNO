@@ -1,5 +1,11 @@
 # Registro de desenvolvimento
 
+## Bancada do Ferreiro · 0.46.0
+
+- O atalho da Central abre um espaço de forja com cenário próprio, HUD, Créditos e abas de Fabricação, Melhorias e Materiais. A lista de receitas mostra a peça escolhida e a lista de melhorias mostra as peças da Bolsa. [Bancada](../src/ui/workbench.ts)
+- A fabricação, o fortalecimento e a oficina reutilizam as regras de custo, chance, feedback e salvamento. Os atalhos da Bolsa levam diretamente à área correspondente da bancada. [Receitas](../src/ui/smithing.ts) · [Oficina](../src/ui/materials.ts)
+- Passaram lint, TypeScript, build Sites e 254 testes. O Chromium validou o fluxo geral das três classes e a navegação da bancada em 360, 390 e 1366 px. A forja passou pelos casos de falha e proteção, sucesso, fabricação lendária e regional, capacidade da Bolsa e conversão de materiais. A bancada também foi verificada em 320 px.
+
 ## Formação tática no Quartel · 0.45.0
 
 - A Formação exibe os sprites do líder, das tropas e do vínculo em duas fileiras. Clique, toque ou use o teclado para escolher a tropa e a vaga. As cartas do Quartel mantêm recrutamento, treinamento e atributos. [Formação](../src/ui/formation.ts)

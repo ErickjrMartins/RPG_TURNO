@@ -164,40 +164,46 @@ function recipeView(profile: Profile, id: RelicId, method: CraftMethod, power: n
   </div>`
 }
 
-export function forgeView(profile: Profile, id: number, power = combatPowerFor(profile), crafted?: CraftAchievement): string {
+export function forgeView(profile: Profile, id: number, selected?: RelicId, crafted?: CraftAchievement): string {
   const tier = equipmentTier(id) ?? equipmentTiers[0]!
   const models: RelicId[] = tier.id === 1 ? Object.keys(recruitsRelics) as (keyof typeof recruitsRelics)[] : [tier.weapon, tier.armor]
   models.push(...tierExtraPieces(tier.id).map(({ id }) => id))
+  const model = selected && models.includes(selected) ? selected : models[0]!
   const source = tier.id === 1 ? 'Campanha e expedições iniciais' : `${zones[tierChallengeZone].name} · Desafio ${tier.label}`
   const image = (icon: string) => `<img class="relic-icon" src="${assetUrl(icon)}" alt="" width="48" height="48">`
-  const signature = tier.id === balance.crafting.signature.tier ? relicSpec(tier.weapon) : undefined
+  const spec = relicSpec(model)
+  const power = combatPowerFor(profile)
+  const regional = recipeView(profile, model, 'regional', power, crafted)
+  const signature = tier.id === balance.crafting.signature.tier && model === tier.weapon
   return `<section class="panel detail-panel forge-panel" aria-labelledby="tier-forge-title">
     <header class="forge-heading">
       <span class="forge-mark" aria-hidden="true">${image('material-ore.webp')}</span>
-      <div><h2 id="tier-forge-title">Ferreiro de Selamento</h2><p>${source} · Níveis ${tier.minLevel}–${tier.maxLevel}</p></div>
-    </header>
-    <div class="detail-actions">
-      <button class="small-button" data-action="smith-equipment">Melhorias, gemas e desmonte</button>
-      <button class="small-button" data-action="material-catalog">Fundir materiais</button>
+      <div><h2 id="tier-forge-title">Fabricação</h2><p>${source} · Níveis ${tier.minLevel}–${tier.maxLevel}</p></div>
       ${tier.id > 1 ? '<button class="small-button" data-action="tier-missions">Ver desafios da Torre</button>' : ''}
-    </div>
-    <div class="inventory-filters" aria-label="Famílias de equipamentos">${equipmentTiers.map((entry) =>
+    </header>
+    <div class="inventory-filters workbench-tiers" data-workbench-scroll="recipe-tiers" aria-label="Famílias de equipamentos">${equipmentTiers.map((entry) =>
       `<button class="small-button" data-action="forge-family" data-value="${entry.id}" aria-pressed="${entry.id === tier.id}">${entry.label}</button>`).join('')}</div>
-    ${signature ? `<article class="chapter forge-signature">
-      <h3 class="relic-heading">${image(signature.icon)}${signature.name} · Projeto especial</h3>
-      ${recipeView(profile, tier.weapon, 'signature', power, crafted)}
-    </article>` : ''}
-    <div class="chapter-grid">${models.map((model) => {
-      const spec = relicSpec(model)
-      const regional = recipeView(profile, model, 'regional', power, crafted)
-      return `<article class="chapter">
-        <h3 class="relic-heading">${image(spec.icon)}${spec.name}</h3>
-        <p>${relicSets[spec.setId]}</p>
-        ${recipeView(profile, model, 'standard', power, crafted)}
-        ${regional ? `<details class="loot-details" data-forge-recipe="${model}-regional"><summary>Receita com materiais do tier</summary>${regional}</details>` : ''}
-        ${model === 'ash-mantle' ? `<details class="loot-details" data-forge-recipe="${model}-fragments"><summary>Receita de fragmentos</summary>${recipeView(profile, model, 'fragments', power, crafted)}</details>` : ''}
-      </article>`
-    }).join('')}</div>
+    <div class="workbench-layout">
+      <div class="workbench-catalog" data-workbench-scroll="tier-${tier.id}" role="group" aria-label="Receitas do tier">${models.map((key) => {
+        const piece = relicSpec(key)
+        return `<button class="workbench-item" data-action="forge-pick" data-value="${key}" aria-pressed="${key === model}">
+          ${image(piece.icon)}<div><strong>${safe(piece.name)}</strong><small>${rarityLabel(piece.rarity)}</small></div>
+        </button>`
+      }).join('')}</div>
+      <div class="workbench-recipes">
+        <article class="chapter">
+          <h3 class="relic-heading">${image(spec.icon)}${spec.name}</h3>
+          <p>${relicSets[spec.setId]}</p>
+          ${recipeView(profile, model, 'standard', power, crafted)}
+          ${regional ? `<details class="loot-details" data-forge-recipe="${model}-regional"><summary>Receita com materiais do tier</summary>${regional}</details>` : ''}
+          ${model === 'ash-mantle' ? `<details class="loot-details" data-forge-recipe="${model}-fragments"><summary>Receita de fragmentos</summary>${recipeView(profile, model, 'fragments', power, crafted)}</details>` : ''}
+        </article>
+        ${signature ? `<article class="chapter forge-signature">
+          <h3 class="relic-heading">${image(spec.icon)}${spec.name} · Projeto especial</h3>
+          ${recipeView(profile, model, 'signature', power, crafted)}
+        </article>` : ''}
+      </div>
+    </div>
   </section>`
 }
 
