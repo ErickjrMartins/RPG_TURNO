@@ -6,7 +6,9 @@ import { starterBrooch } from './ui/tutorial'
 import { accountView, rewardNotice } from './ui/account'
 import { isEquipmentRate } from './content/rarities'
 import { equipmentTier, tierChallengeZone } from './content/equipment-tiers'
-import { familyMaterial } from './content/materials'
+import { familyMaterial, type StockId } from './content/materials'
+import type { ZoneId } from './content/campaign'
+import { materialExpeditions, type MaterialSource } from './domain/material-expeditions'
 import { relicSpec, type RelicId } from './content/relics'
 import { Plaza } from './game/plaza'
 import { Lobby } from './game/lobby'
@@ -48,7 +50,7 @@ import { harvestFarm, improveBuilding, isBuildingId, updateCity } from './domain
 import { battleCreditTerms, equip, expandRelicary, hire, levelFor, isTroop, moveRecruit, newProfile, settleAttempt, startAttempt, trainRecruit, type Profile } from './domain/profile'
 import { creditQuote } from './domain/economy'
 import { grantTestItem, setTestProgress } from './domain/test-admin'
-import { attuneRelic, chooseLineage, chooseMastery, dismantleRelic, dismantleRelics, gradeRelic, isGearSlot, isGlyph, isLineage, isPath, isPin, isRelicId, lockRelic, markRelicSet, organizeRelics, removePin, reserveEquipBlock, setPin, toggleGlyph, trainMastery, type Relicary } from './domain/relicary'
+import { attuneRelic, chooseLineage, chooseMastery, dismantleRelic, dismantleRelics, gradeRelic, isGearSlot, isGlyph, isLineage, isPath, isPin, isRelicId, isStock, lockRelic, markRelicSet, organizeRelics, removePin, reserveEquipBlock, setPin, toggleGlyph, trainMastery, type Relicary } from './domain/relicary'
 import { isEquipmentSet } from './content/equipment-sets'
 import { isDungeonDifficulty, type DungeonDifficulty } from './content/dungeon-modes'
 import { dungeonRoute } from './content/dungeons'
@@ -98,7 +100,7 @@ root.innerHTML = `
     <main id="view" aria-busy="true"><p class="loading">Carregando Warjutsu…</p></main>
     <p class="visually-hidden" role="status" data-forge-status></p>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.46.0 · BALANCEAMENTO <span data-balance-revision>${balance.revision}</span></span><span data-save-mode>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.47.0 · BALANCEAMENTO <span data-balance-revision>${balance.revision}</span></span><span data-save-mode>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!
@@ -157,6 +159,11 @@ let battleLogOpen = false
 let skillInfoOpen = false
 let earned = { gold: 0, xp: 0, dailyLoss: 0, capacityLoss: 0 }
 let challenge = false
+let mapZone: ZoneId | undefined
+let materialHunt: StockId | undefined
+let activeSource: MaterialSource | undefined
+let returnRecipe: string | undefined
+let huntModes: { challenge: boolean; dungeonMode: DungeonDifficulty } | undefined
 let partySize = 2
 let dungeonMode: DungeonDifficulty = 'normal'
 let dungeonMessage = ''
@@ -441,7 +448,8 @@ function render(focusHeading = false, events: readonly BattleEvent[] = []): void
   } else if (screen === 'events' && profile) {
     view.innerHTML = eventsView(profile, error, receiptChecked, !!account)
   } else if (screen === 'missions' && profile) {
-    view.innerHTML = missionsView(profile, challenge, partySize, error, dungeonMode, dungeonMessage, commissionTier)
+    const hunt = materialHunt ? { item: materialHunt, sources: materialExpeditions(profile, materialHunt), active: activeSource?.key } : undefined
+    view.innerHTML = missionsView(profile, challenge, partySize, error, dungeonMode, dungeonMessage, commissionTier, mapZone, hunt)
   } else if (screen === 'relicary' && profile) {
     view.innerHTML = relicaryView(profile, relicState, error, relicFromSky)
   } else if (screen === 'forge' && profile) {
@@ -462,7 +470,8 @@ function render(focusHeading = false, events: readonly BattleEvent[] = []): void
         }
       }
     }
-    for (const recipe of view.querySelectorAll<HTMLDetailsElement>('details[data-forge-recipe]')) recipe.open = openRecipes.has(recipe.dataset.forgeRecipe)
+    for (const recipe of view.querySelectorAll<HTMLDetailsElement>('details[data-forge-recipe]')) recipe.open = openRecipes.has(recipe.dataset.forgeRecipe) || (!!returnRecipe && recipe.dataset.forgeRecipe === returnRecipe)
+    returnRecipe = undefined
   } else if (screen === 'camp' && profile) {
     defaultHud.append(playerHudHost)
     view.innerHTML = campView(profile, error, building, Date.now(), cityInspectorOpen, formation)
@@ -915,6 +924,30 @@ function presentForgeResult(text: string, celebration?: 'craft' | 'strengthen'):
   })
 }
 
+function clearMaterialHunt(): void {
+  if (huntModes) {
+    challenge = huntModes.challenge
+    dungeonMode = huntModes.dungeonMode
+  }
+  huntModes = undefined
+  materialHunt = undefined
+  activeSource = undefined
+}
+
+function openMissions(): void {
+  clearMaterialHunt()
+  mapZone = undefined
+  returnRecipe = undefined
+  screen = 'missions'
+}
+
+function selectMaterialSource(source: MaterialSource | undefined): void {
+  activeSource = source
+  mapZone = source?.selection.encounter
+  challenge = !!source?.selection.challenge
+  if (source?.selection.difficulty) dungeonMode = source.selection.difficulty
+}
+
 function openWorkbench(tab: WorkbenchTab): void {
   if (screen !== 'forge') forgeReturn = screen === 'relicary' ? 'relicary' : 'camp'
   relicState.tab = tab
@@ -1336,7 +1369,7 @@ root.addEventListener('click', (event) => {
       }
       mapWalk.stop()
       if (!profile.completed.includes('gate')) { begin('gate'); return }
-      screen = 'missions'
+      openMissions()
       break
     case 'sky-bonds':
       if (screen === 'sky') sky.showBindings = !sky.showBindings
@@ -1403,8 +1436,32 @@ root.addEventListener('click', (event) => {
     case 'mage-train': void campaign((current) => trainMageNode(current, mageNode), undefined, accountAction('train-mage', { node: mageNode })); return
     case 'mage-slot': void campaign((current) => toggleMageSlot(current, mageNode), undefined, accountAction('slot-mage', { node: mageNode })); return
     case 'mage-reset': void campaign(resetMageTree, undefined, accountAction('reset-mage')); return
-    case 'missions': screen = 'missions'; break
-    case 'tier-missions': screen = 'missions'; break
+    case 'missions':
+    case 'tier-missions':
+      openMissions()
+      break
+    case 'map-zone':
+      if (screen === 'missions' && isZone(value)) mapZone = value
+      break
+    case 'map-source': {
+      if (screen !== 'missions' || !materialHunt || !profile) return
+      const source = materialExpeditions(profile, materialHunt).find(({ key }) => key === value)
+      if (source) selectMaterialSource(source)
+      break
+    }
+    case 'forge-source':
+      if (screen !== 'forge' || !profile || !isStock(value)) return
+      openMissions()
+      materialHunt = value
+      huntModes = { challenge, dungeonMode }
+      returnRecipe = button.closest<HTMLElement>('[data-forge-recipe]')?.dataset.forgeRecipe
+      selectMaterialSource(materialExpeditions(profile, value)[0])
+      break
+    case 'forge-from-map':
+      if (screen !== 'missions' || !materialHunt) return
+      clearMaterialHunt()
+      screen = 'forge'
+      break
     case 'wardrobe': {
       wardrobeSlot = styleSlotsIds.find((slot) => slot === value) ?? wardrobeSlot
       screen = 'wardrobe'
@@ -1479,10 +1536,10 @@ root.addEventListener('click', (event) => {
     case 'show-commission': {
       const goal = profile?.gearGoal
       if (!goal) return
+      openMissions()
       dungeonMode = goal.difficulty
       commissionTier = goal.tier
       dungeonMessage = ''
-      screen = 'missions'
       break
     }
     case 'dungeon-commission': {
@@ -1496,10 +1553,10 @@ root.addEventListener('click', (event) => {
     }
     case 'dungeon-commissions':
       if (screen !== 'result' || !battle?.attempt.difficulty) return
+      openMissions()
       commissionTier = battle.attempt.tier
       dungeonMode = commissionTier === 1 ? 'normal' : battle.attempt.difficulty
       dungeonMessage = ''
-      screen = 'missions'
       break
     case 'sweep': if (isZone(value)) void campaign((current) => sweepZone(current, value, Date.now()), undefined, accountAction('sweep', { zone: value })); return
     case 'energy': void campaign((current) => redeemEnergy(current, Date.now()), undefined, accountAction('energy')); return
@@ -1565,7 +1622,7 @@ root.addEventListener('click', (event) => {
     default: return
   }
   audio.play('select')
-  const sameView = ['class', 'presentation', 'tutorial-toggle', 'speed', 'skip', 'pause', 'building', 'city-inspector-close', 'formation-spot', 'combat-log', 'combat-skill-info', 'jura', 'challenge', 'nest-size', 'dungeon-mode', 'style-slot', 'mage-node', 'sky-bonds'].includes(action)
+  const sameView = ['class', 'presentation', 'tutorial-toggle', 'speed', 'skip', 'pause', 'building', 'city-inspector-close', 'formation-spot', 'combat-log', 'combat-skill-info', 'jura', 'challenge', 'map-zone', 'map-source', 'nest-size', 'dungeon-mode', 'style-slot', 'mage-node', 'sky-bonds'].includes(action)
   render(!sameView)
   if (action === 'building' && cityInspectorOpen) {
     const inspector = view.querySelector<HTMLElement>('#building-title')
@@ -1576,6 +1633,17 @@ root.addEventListener('click', (event) => {
   if (action === 'city-inspector-close') view.querySelector<HTMLElement>(`.city-marker[data-value="${building}"]`)?.focus()
   if (action === 'lobby' && screen === 'lobby' && profile) lobby.resume(lobbyHeroFor(profile))
   if (action === 'dungeon-commissions' || action === 'show-commission') document.getElementById(`dungeon-tier-${commissionTier}`)?.scrollIntoView({ block: 'start' })
+  if (action === 'map-source' && activeSource) {
+    const { selection } = activeSource
+    const target = selection.difficulty ? `dungeon-tier-${selection.tier}`
+      : selection.tier ? `tier-challenge-${selection.tier}` : 'map-location-title'
+    const element = document.getElementById(target)
+    if (element) {
+      element.tabIndex = -1
+      element.focus({ preventScroll: true })
+      element.scrollIntoView({ block: 'nearest' })
+    }
+  }
   if (action === 'tier-missions') {
     const heading = document.getElementById('tier-challenge-title')
     heading?.setAttribute('tabindex', '-1')

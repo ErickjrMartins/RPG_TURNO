@@ -16,7 +16,7 @@ import { rarityLabel } from './rarity'
 const chance = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 2 })
 const amount = new Intl.NumberFormat('pt-BR')
 
-export function dungeonsView(profile: Profile, difficulty: DungeonDifficulty, message: string, commissionTier?: number, now = Date.now()): string {
+export function dungeonsView(profile: Profile, difficulty: DungeonDifficulty, message: string, commissionTier?: number, now = Date.now(), materialTiers: readonly number[] = []): string {
   const heroLevel = levelFor(profile.hero.xp)
   return `<section class="panel detail-panel" aria-labelledby="dungeon-title">
     <h2 id="dungeon-title">Masmorras por tier</h2>
@@ -43,7 +43,7 @@ export function dungeonsView(profile: Profile, difficulty: DungeonDifficulty, me
       const supplies = (Object.entries(quote.stock) as [StockId, number][]).map(([id, value]) =>
         `${id === route.materialId ? rules.seals : value} ${materialSpec(id).name}`).join(' · ')
       const project = tier === balance.crafting.signature.tier && !profile.relicary.stock[balance.crafting.signature.blueprint]
-      return `<article class="chapter" id="dungeon-tier-${tier}">
+      return `<article class="chapter" id="dungeon-tier-${tier}" data-material-source="${materialTiers.includes(tier)}">
         <div class="eyebrow">${safe(route.tier.label)} · ${dungeonDifficultyNames[difficulty]}</div>
         <h3>${safe(route.name)}</h3><p>${history ? `${history.clears} vitórias · ${history.stars}/3 estrelas` : 'Primeira vitória disponível'}</p>
         ${enemyPreview(selection)}
