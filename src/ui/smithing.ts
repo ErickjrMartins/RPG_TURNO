@@ -121,11 +121,12 @@ export function strengtheningView(profile: Profile, item: Relic, state: RelicSmi
   </div>`
 }
 
-function materialRow({ name, available, amount, sources }: { name: string; available: number; amount: number; sources?: string[] }): string {
+function materialRow({ id, name, available, amount, sources, link = false }: { id?: StockId; name: string; available: number; amount: number; sources?: string[]; link?: boolean }): string {
   const missing = Math.max(0, amount - available)
   return `<li><div><b>${safe(name)}</b><span class="${missing ? 'loss' : 'gain'}">${gearAmount.format(available)} / ${gearAmount.format(amount)}</span></div>
     ${missing ? `<small class="loss">Faltam ${gearAmount.format(missing)}</small>` : ''}
-    ${sources?.length ? `<small>${sources.map(safe).join(' · ')}</small>` : ''}</li>`
+    ${sources?.length ? `<small>${sources.map(safe).join(' · ')}</small>` : ''}
+    ${link && missing && id ? `<button class="small-button" data-action="forge-source" data-value="${id}" aria-label="Onde conseguir ${safe(name)}">Onde conseguir</button>` : ''}</li>`
 }
 
 function recipeView(profile: Profile, id: RelicId, method: CraftMethod, power: number, crafted?: CraftAchievement): string {
@@ -151,7 +152,7 @@ function recipeView(profile: Profile, id: RelicId, method: CraftMethod, power: n
       <div>
         <p><b>Materiais exigidos</b></p>
         <ul class="forge-materials" aria-label="Materiais exigidos">${recipe.credits ? materialRow({ name: 'Créditos', amount: recipe.credits, available: profile.gold }) : ''}
-          ${blueprint ? materialRow({ ...blueprint, name: `${blueprint.name} (reutilizável)` }) : ''}${plan.materials.map(materialRow).join('')}
+          ${blueprint ? materialRow({ ...blueprint, name: `${blueprint.name} (reutilizável)`, link: true }) : ''}${plan.materials.map((material) => materialRow({ ...material, link: true })).join('')}
         </ul>
         ${plan.materials.some(({ limited }) => limited) ? '<p>Custos limitados pelo rendimento das expedições.</p>' : ''}
         <p>${recipe.origin}</p>

@@ -116,8 +116,10 @@ async function verifyProgression(page, heavy) {
   await camp()
   const missionMenu = () => page.getByRole('button', { name: 'Expedições', exact: true }).click()
   const watch = page.locator('[data-action="expedition"][data-value="watch"]')
+  const watchPin = page.locator('[data-action="map-zone"][data-value="watch"]')
   await missionMenu()
   for (let i = 0; i < 3; i++) {
+    await watchPin.click()
     await watch.click()
     await page.getByRole('heading', { name: 'Posto da Quarentena', exact: true }).waitFor()
     await fast(page)
@@ -127,8 +129,10 @@ async function verifyProgression(page, heavy) {
     await missionMenu()
   }
   const sweep = page.locator('[data-action="sweep"][data-value="watch"]')
+  await watchPin.click()
   await sweep.click()
   await page.getByText(/Energia diária 4\/5/).waitFor()
+  await page.locator('[data-action="map-zone"][data-value="nest"]').click()
   await page.getByRole('button', { name: '4 participantes' }).click()
   await page.getByRole('button', { name: 'Romper Selo' }).click()
   await page.getByRole('button', { name: 'Entrar no Ninho da Ruptura' }).click()

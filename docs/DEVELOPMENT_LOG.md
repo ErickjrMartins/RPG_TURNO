@@ -1,5 +1,11 @@
 # Registro de desenvolvimento
 
+## Mapa de Alvor nas Expedições · 0.47.0
+
+- As Expedições abrem um mapa ilustrado com a rota da campanha, áreas purificadas, próxima missão e pré-requisitos. A ficha da região reúne o chefe, nível, Poder recomendado e materiais da luta. [Mapa](../src/ui/expedition-map.ts) · [Expedições](../src/ui/campaign.ts)
+- O botão Onde conseguir abre a busca pelo ingrediente da receita. A busca consulta as regras de espólio, sugere fontes disponíveis antes das bloqueadas e aponta o desafio ou a masmorra do tier correto. Voltar à Forja retoma a receita. [Fontes](../src/domain/material-expeditions.ts) · [Ferreiro](../src/ui/smithing.ts)
+- Passaram lint, TypeScript, build Sites e 257 testes. O Chromium validou o fluxo da campanha nas três classes e o mapa com arte carregada, acesso ao combate, fonte bloqueada de material e retorno à receita em 360, 390 e 1366 px.
+
 ## Bancada do Ferreiro · 0.46.0
 
 - O atalho da Central abre um espaço de forja com cenário próprio, HUD, Créditos e abas de Fabricação, Melhorias e Materiais. A lista de receitas mostra a peça escolhida e a lista de melhorias mostra as peças da Bolsa. [Bancada](../src/ui/workbench.ts)
