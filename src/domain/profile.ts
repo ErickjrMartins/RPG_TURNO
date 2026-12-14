@@ -23,6 +23,7 @@ import { isBindings, newBindings, rewardBinding, type Bindings } from './binding
 import { gainExperience, levelFor, migrateLegacyXp } from './experience'
 import { victoryExperience } from './experience-rewards'
 import { equipmentBlock, type GearWearer } from './equipment-scaling'
+import { isFirstForgePiece } from './first-forge'
 import { appendLoot, battleLootTables, isLootState, rollEnemyEquipment, rollStock, stockAwards, stockFromAwards, type LootAward, type LootState } from './loot'
 
 export { levelFor } from './experience'
@@ -435,7 +436,11 @@ export function equip(profile: Profile, key: string, slot?: Parameters<typeof eq
   const blocked = equipmentBlock(item, wearer)
   if (blocked) throw new Error(blocked)
   if (!slot && profile.relicary.slots[defaultSlot] === key) return profile
-  return { ...profile, relicary: equipRelic(profile.relicary, key, destination) }
+  const relicary = equipRelic(profile.relicary, key, destination)
+  const campaign = profile.campaign.firstForge === 'supplied' && relicary.slots.mantle === key && isFirstForgePiece(item)
+    ? { ...profile.campaign, firstForge: 'complete' as const }
+    : profile.campaign
+  return { ...profile, relicary, campaign }
 }
 
 export function expandRelicary(profile: Profile): Profile {

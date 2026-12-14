@@ -299,6 +299,7 @@
 
 @media (max-width: 680px) {
   .battle { width: calc(100% - 12px); padding-top: 4px; }
+  .combat-columns .target[data-tutorial-highlight] { min-height: 44px; }
   .battle-head { gap: 3px; }
   .battle-region, .battle-brief:not(.critical-brief) { display: none; }
   .battle-tools { max-width: 54%; }
@@ -630,6 +631,7 @@
 .map-hunt .small-button { min-height: 36px; }
 .map-hunt details { grid-column: 2 / -1; margin: 0; }
 .expedition-screen [data-material-source="true"] { border-color: #8fd5de; }
+.workbench-recipes [data-first-forge="recipe"] { border-color: #d49a65; }
 
 @media (max-width: 850px) {
   .expedition-layout { grid-template-columns: minmax(0, 1fr); gap: 6px; }

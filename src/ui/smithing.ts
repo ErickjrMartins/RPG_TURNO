@@ -8,6 +8,7 @@ import { combatPowerFor } from '../domain/combat-power'
 import { craftingDetails, type CraftMethod } from '../domain/crafting'
 import { evolutionDetails, transferCompatibility, transferDetails } from '../domain/equipment-migration'
 import { baseRelicAttributes, equipmentBonuses, gemSlotsFor, rarityFor } from '../domain/equipment-scaling'
+import { firstForgeModel, firstForgePiece } from '../domain/first-forge'
 import type { Profile } from '../domain/profile'
 import { dismantleRewards, equipped, type Relic } from '../domain/relicary'
 import { smithingDetails, type SmithingAction } from '../domain/smithing'
@@ -176,6 +177,8 @@ export function forgeView(profile: Profile, id: number, selected?: RelicId, craf
   const power = combatPowerFor(profile)
   const regional = recipeView(profile, model, 'regional', power, crafted)
   const signature = tier.id === balance.crafting.signature.tier && model === tier.weapon
+  const guided = model === firstForgeModel && profile.campaign.firstForge === 'supplied'
+  const forgedPiece = guided && firstForgePiece(profile)
   return `<section class="panel detail-panel forge-panel" aria-labelledby="tier-forge-title">
     <header class="forge-heading">
       <span class="forge-mark" aria-hidden="true">${image('material-ore.webp')}</span>
@@ -192,8 +195,10 @@ export function forgeView(profile: Profile, id: number, selected?: RelicId, craf
         </button>`
       }).join('')}</div>
       <div class="workbench-recipes">
-        <article class="chapter">
+        <article class="chapter" ${guided ? 'data-first-forge="recipe"' : ''}>
           <h3 class="relic-heading">${image(spec.icon)}${spec.name}</h3>
+          ${guided ? `<p class="tutorial-callout"><strong>Primeira melhoria</strong> ${forgedPiece ? 'Seu Manto está pronto para equipar.' : 'Compare os atributos e o Poder previsto, depois fabrique seu Manto.'}</p>` : ''}
+          ${forgedPiece ? '<button class="button primary" data-action="first-forge-bag">Abrir Manto na Bolsa</button>' : ''}
           <p>${relicSets[spec.setId]}</p>
           ${recipeView(profile, model, 'standard', power, crafted)}
           ${regional ? `<details class="loot-details" data-forge-recipe="${model}-regional"><summary>Receita com materiais do tier</summary>${regional}</details>` : ''}

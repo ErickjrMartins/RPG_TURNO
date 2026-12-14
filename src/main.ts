@@ -9,6 +9,7 @@ import { equipmentTier, tierChallengeZone } from './content/equipment-tiers'
 import { familyMaterial, type StockId } from './content/materials'
 import type { ZoneId } from './content/campaign'
 import { materialExpeditions, type MaterialSource } from './domain/material-expeditions'
+import { firstForgeModel, firstForgePiece } from './domain/first-forge'
 import { relicSpec, type RelicId } from './content/relics'
 import { Plaza } from './game/plaza'
 import { Lobby } from './game/lobby'
@@ -100,7 +101,7 @@ root.innerHTML = `
     <main id="view" aria-busy="true"><p class="loading">Carregando Warjutsu…</p></main>
     <p class="visually-hidden" role="status" data-forge-status></p>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.47.0 · BALANCEAMENTO <span data-balance-revision>${balance.revision}</span></span><span data-save-mode>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.48.0 · BALANCEAMENTO <span data-balance-revision>${balance.revision}</span></span><span data-save-mode>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!
@@ -959,16 +960,25 @@ function relicAction(action: string, value: string | undefined): boolean {
   const previousScreen = screen
   const item = profile && (screen === 'forge' ? workbenchPiece(profile, relicState.chosen) : relicSelection(profile, relicState.chosen, relicState.filter))
   switch (action) {
-    case 'relicary':
+    case 'first-forge-bag':
+    case 'relicary': {
+      const guided = action === 'first-forge-bag'
+      const chosen = guided && profile?.campaign.firstForge === 'supplied' ? firstForgePiece(profile)?.key : value
+      if (guided) {
+        if (!chosen || !profile) return true
+        relicState.filter = reserveEquipBlock(profile.relicary, chosen) ? 'Reserva' : 'Tudo'
+        relicState.bulk = false
+      }
       relicFromSky = screen === 'sky'
       relicFromCamp = screen === 'camp'
       relicState.quick = ''
-      if (value && profile?.relicary.relics.some(({ key }) => key === value)) {
-        relicState.chosen = value
+      if (chosen && profile?.relicary.relics.some(({ key }) => key === chosen)) {
+        relicState.chosen = chosen
         relicState.smith = {}
       }
       screen = 'relicary'
       break
+    }
     case 'relic-filter': {
       const next = filters.find((id) => id === value)
       if (next && next !== relicState.filter) {
@@ -1061,6 +1071,12 @@ function relicAction(action: string, value: string | undefined): boolean {
     }
     case 'city-forge':
       if (screen !== 'camp') return true
+      openWorkbench('recipes')
+      break
+    case 'first-forge-recipe':
+      if (profile?.campaign.firstForge !== 'supplied') return true
+      relicState.family = 1
+      relicState.recipe = firstForgeModel
       openWorkbench('recipes')
       break
     case 'forge-recipes':

@@ -6,6 +6,7 @@ import { dungeonRoute } from '../content/dungeons'
 import { lootCategories, lootCategory } from '../content/loot'
 import { materialSpec, relicSpec, type StockId } from '../content/relics'
 import { levelFor } from '../domain/experience'
+import { firstForgeReward } from '../domain/first-forge'
 import { battleLootTables, enemyGearOdds, gearOdds, gearStreak, stockOdds, type LootReceipt, type LootTable } from '../domain/loot'
 import type { Profile } from '../domain/profile'
 import { safe } from './html'
@@ -54,6 +55,7 @@ export function expeditionLootOdds(profile: Profile, id: ZoneId, challenge: bool
 }
 
 function sourceLabel(source: string): string {
+  if (source === firstForgeReward) return 'Primeira melhoria · Posto da Quarentena'
   const [scope, id, detail] = source.split(':')
   if (scope === 'material' && detail && Object.hasOwn(zones, detail)) {
     const labels = { region: 'Região', boss: 'Chefe', elite: 'Elite', challenge: 'Desafio' } as const

@@ -20,6 +20,8 @@ Criar herói → preparar cidade e formação → escolher uma missão no mapa �
 2. Na Estação Aurora, o treino sugere o ataque básico e o alvo, depois apresenta uma técnica da classe e seu custo. As dicas podem ser ocultadas.
 3. Ao vencer, equipe o Broche do Alvorecer diretamente para aumentar Ataque e Defesa. Na Central, o roteiro aponta para o Bloqueio da Linha 7.
 4. O Custódio anuncia o Corte do Véu nas rodadas em que pretende usá-lo. A interface destaca quando há Mácula para um Abismo. A vitória restabelece a Linha 7 e abre o chamado do Posto da Quarentena.
+5. A Central destaca o Posto no mapa de Expedições. Na primeira vitória da campanha ali, o espólio completa as quantidades que faltam para a receita padrão do Manto de Vigília. O resgate pode ser feito durante essa vitória ou em outro combate.
+6. A Forja abre o Manto com a comparação de atributos e de Poder. Depois de fabricar, abra a Bolsa e equipe a peça no personagem para concluir a melhoria. O guia retoma na etapa salva e indica o resgate de Nara ou o Túnel do Silêncio, conforme o progresso.
 
 A Vanguarda masculina usa armadura dourada e capa vermelha. A Vanguarda feminina usa armadura dourada com detalhes violeta. O Atirador e a Atiradora vestem mantos claros com detalhes dourados e empunham arcos ornamentados. O Canalizador usa vestes violeta e um cajado com cristal roxo. A Canalizadora usa vestes brancas e vermelhas e um cajado com cristal rubro. As duas aparências de cada classe mantêm sua silhueta e seu equipamento durante os ataques. As maldições ganham formas próprias por região, com máscaras, olhos, fibras, raízes ou placas de gelo. Cada chefe tem um retrato que corresponde à sua forma na arena.
 

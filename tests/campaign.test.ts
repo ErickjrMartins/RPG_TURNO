@@ -37,6 +37,7 @@ it('permite repetir expedições sem repetir Primeira Purificação e consome en
   profile = settleAttempt(profile, first, 'victory', now, score)
   expect(profile.campaign.last?.first).toBe(true)
   expect(profile.relicary.stock['curse-core']).toBe(1)
+  const firstAsh = profile.relicary.stock.ash ?? 0
   expect(settleAttempt(profile, first, 'victory', now, score)).toBe(profile)
   profile = startAttempt(profile, 'watch', 246, { challenge: true })
   profile = settleAttempt(profile, profile.pending!, 'victory', now, score)
@@ -46,7 +47,7 @@ it('permite repetir expedições sem repetir Primeira Purificação e consome en
   expect(profile.campaign.last?.first).toBe(false)
   const swept = sweepZone(profile, 'watch', now)
   expect(energyLeft(swept.campaign, now)).toBe(4)
-  expect(swept.relicary.stock.ash).toBe(24)
+  expect(swept.relicary.stock.ash).toBe(firstAsh + 15)
   expect(energyLeft(swept.campaign, now + 86_400_000)).toBe(5)
 })
 

@@ -18,6 +18,7 @@ import { safe } from './html'
 import { equipmentSetsView, setMarkView } from './equipment-sets'
 import { rarityLabel } from './rarity'
 import { materialInfo } from './materials'
+import { firstForgeBagGuide } from './tutorial'
 import { attributeSummary, dismantleYield, gearAmount, gearStatNames, smithDismantle, smithMigration, smithUpgrades, strengtheningView, type RelicSmithViewState } from './smithing'
 
 export const filters = ['Tudo', 'Relíquias', 'Reserva', 'Selos & Núcleos', 'Materiais', 'Consumíveis / Baús'] as const
@@ -259,6 +260,7 @@ export function relicaryView(profile: Profile, state: { chosen: string; quick?: 
       <div class="base-head"><h1 id="relic-title">Relicário</h1><span class="resource-chip" data-relic-capacity>${used}/${relicary.capacity} espaços de relíquia · ${profile.gold} créditos</span></div>
     </header>
     <p class="form-error" role="status">${safe(error)}</p>
+    ${firstForgeBagGuide(profile)}
     ${gearGoalView(profile)}
     <div class="relic-layout">
       <section class="panel relic-character" aria-label="Equipamentos do herói">
