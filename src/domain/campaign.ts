@@ -10,6 +10,7 @@ import type { Attempt, Profile } from './profile'
 import { addRelic, addStock, isRelicId, isStock } from './relicary'
 import { levelFor } from './experience'
 import type { dungeonRewardQuote } from './dungeons'
+import { firstForgeOpen, firstForgePiece, firstForgeReward, firstForgeSupplies, firstForgeZone } from './first-forge'
 import { appendLoot, battleLootTables, gearOdds, gearStreak, isLootAward, lootRandom, rollEnemyEquipment, rollEquipment, rollStock, stockAwards, stockFromAwards,
   dungeonGearOdds, rollDungeonEquipment, type GearAward, type LootAward } from './loot'
 
@@ -24,6 +25,7 @@ export interface Spoil {
 
 export interface Campaign {
   zones: Partial<Record<ZoneId, RecordOfZone>>
+  firstForge?: 'supplied' | 'complete'
   dungeons?: Partial<Record<DungeonProgressKey, RecordOfZone>>
   chargeDay: string
   usedEnergy: number
@@ -67,7 +69,8 @@ export function isCampaign(value: unknown): value is Campaign {
     && (entry.dodged === undefined || entry.dodged === true)
     && (entry.covered === undefined || entry.covered === true)
     && (entry.drained === undefined || entry.drained === true)
-  const valid = Object.entries(value.zones).every(([id, zone]) => isZone(id) && progress(zone))
+  const valid = (value.firstForge === undefined || value.firstForge === 'supplied' || value.firstForge === 'complete')
+    && Object.entries(value.zones).every(([id, zone]) => isZone(id) && progress(zone))
     && (value.dungeons === undefined || (record(value.dungeons) && Object.entries(value.dungeons).every(([key, entry]) => {
       const [tier, mode] = key.split(':')
       return isDungeonDifficulty(mode) && !!dungeonRoute(Number(tier)) && key === dungeonModeKey(Number(tier), mode) && progress(entry)
@@ -206,6 +209,16 @@ export function rewardExpedition(profile: Profile, attempt: Attempt, zone: ZoneI
   }
   const { relic, rarity } = own.spoil
   let relicary = addStock(profile.relicary, own.spoil.rewards)
+  const firstForge = zone === firstForgeZone && firstForgeOpen(profile)
+  const forgedPiece = firstForge && firstForgePiece(profile)
+  if (firstForge && !forgedPiece) {
+    const supplies = firstForgeSupplies({ ...profile, relicary })
+    for (const award of stockAwards(supplies, firstForgeReward)) {
+      own.spoil.rewards[award.item] = (own.spoil.rewards[award.item] ?? 0) + award.amount
+      own.awards.push(award)
+    }
+    relicary = addStock(relicary, supplies)
+  }
   const awards: LootAward[] = [...currency, ...own.awards,
     ...stockAwards({ 'profaned-thread': balance.dungeonRewards.expeditionEvent.threads }, 'event:expedition:guaranteed')]
   if (relic && rarity) {
@@ -230,6 +243,7 @@ export function rewardExpedition(profile: Profile, attempt: Attempt, zone: ZoneI
     relicary,
     campaign: {
       ...profile.campaign,
+      ...(firstForge ? { firstForge: forgedPiece && forgedPiece.key === relicary.slots.mantle ? 'complete' : 'supplied' } : {}),
       zones: { ...profile.campaign.zones, [zone]: { clears: (previous?.clears ?? 0) + 1, stars: Math.max(stars, previous?.stars ?? 0),
         ...(rescued || previous?.rescued ? { rescued: true as const } : {}),
         ...(signalRestored || previous?.signalRestored ? { signalRestored: true as const } : {}),

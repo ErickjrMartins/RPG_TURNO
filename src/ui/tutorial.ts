@@ -1,8 +1,9 @@
 import { classes, type ClassId } from '../content/classes'
 import { relicSpec } from '../content/relics'
 import type { Battle } from '../domain/battle'
+import { firstForgeModel, firstForgeOpen, firstForgePiece } from '../domain/first-forge'
 import type { Profile } from '../domain/profile'
-import { equipped } from '../domain/relicary'
+import { equipped, reserveEquipBlock } from '../domain/relicary'
 import { safe } from './html'
 
 const lessonSkill: Record<ClassId, string> = { warrior: 'wall', archer: 'mark', mage: 'rain' }
@@ -32,6 +33,32 @@ export function starterBrooch(profile: Profile) {
   return profile.relicary.relics.find(({ id, key }) => id === 'dawn-brooch' && !equipped(profile.relicary, key))
 }
 
+export function firstForgeAction(profile: Profile): string {
+  if (profile.campaign.firstForge !== 'supplied') return ''
+  return firstForgePiece(profile)
+    ? '<button class="button primary" data-action="first-forge-bag">Abrir Manto na Bolsa</button>'
+    : '<button class="button primary" data-action="first-forge-recipe">Abrir receita do Manto</button>'
+}
+
+export function firstForgeBagGuide(profile: Profile): string {
+  const progress = profile.campaign.firstForge
+  const piece = progress === 'supplied' ? firstForgePiece(profile) : undefined
+  if (piece) {
+    const blocked = reserveEquipBlock(profile.relicary, piece.key)
+    return `<section class="panel operation-guide" aria-label="Primeira melhoria" data-first-forge="equip">
+      <div><h2>Equipe seu Manto</h2><p>${blocked ? safe(blocked) : 'Confira a mudança de Poder no HUD ao equipar a peça.'}</p></div>
+      <button class="button primary" data-action="equip" data-value="${safe(piece.key)}" ${blocked ? 'disabled' : ''}>Equipar Manto de Vigília</button>
+    </section>`
+  }
+  if (progress !== 'complete' || profile.campaign.zones.hollow?.clears) return ''
+  return `<section class="panel operation-guide" aria-label="Primeira melhoria" data-first-forge="complete">
+    <div><h2>Primeira melhoria concluída</h2><p>Seu Poder no HUD já considera a nova peça.</p></div>
+    ${profile.campaign.zones.watch?.rescued
+      ? '<button class="button primary" data-action="tunnel-signal">Investigar o Túnel do Silêncio</button>'
+      : '<button class="button primary" data-action="quarantine-rescue">Resgatar Nara no Posto</button>'}
+  </section>`
+}
+
 export function firstOperation(profile: Profile) {
   const brooch = starterBrooch(profile)
   const watch = profile.campaign.zones.watch
@@ -40,6 +67,8 @@ export function firstOperation(profile: Profile) {
   const gallery = profile.campaign.zones.drowned
   const cistern = profile.campaign.zones.mothvault
   const rooftops = profile.campaign.zones.frostpath
+  const forge = firstForgeAction(profile)
+  const battle = firstForgeOpen(profile)
   if (rooftops?.clears && !profile.campaign.zones.observatory?.clears) return `<section class="panel operation-guide">
     <div><h2>${rooftops.dodged ? 'Rota pelas coberturas aberta' : 'A Cobertura foi purificada'}</h2>
       <p>A Central localizou o Vigia do Gelo Antigo na Torre das Cinzas. Prepare a formação para atravessar sua muralha.</p></div>
@@ -77,13 +106,15 @@ export function firstOperation(profile: Profile) {
   </section>`
   if (hollow?.clears) return ''
   if (watch?.rescued) return `<section class="panel operation-guide">
-    <div><h2>Nara voltou à Central</h2><p>Ela ouviu os últimos pedidos de socorro vindos do Túnel do Silêncio. A equipe está pronta para investigar.</p></div>
-    <button class="button primary" data-action="tunnel-signal">Investigar o Túnel do Silêncio</button>
+    <div><h2>Nara voltou à Central</h2><p>${forge ? 'Prepare o Manto de Vigília antes de seguir para o Túnel.' : 'Ela ouviu os últimos pedidos de socorro vindos do Túnel do Silêncio. A equipe está pronta para investigar.'}</p></div>
+    <div class="goal-actions">${forge}<button class="button ${forge ? 'secondary' : 'primary'}" data-action="tunnel-signal">Investigar o Túnel do Silêncio</button></div>
   </section>`
   if (profile.completed.includes('gate')) return `<section class="panel operation-guide">
     <div><h2>${watch?.clears ? 'Falta tirar Nara do distrito' : 'A Linha 7 voltou a operar'}</h2>
-      <p>A socorrista Nara aguarda evacuação no Posto da Quarentena. Cubra a retirada dela e neutralize o núcleo.</p></div>
-    <button class="button primary" data-action="quarantine-rescue">Resgatar no Posto</button>
+      <p>${battle ? `Vença no Posto e garanta os materiais para fabricar o ${relicSpec(firstForgeModel).name}.`
+        : forge ? 'Prepare o Manto de Vigília para proteger a retirada de Nara.' : 'A socorrista Nara aguarda evacuação no Posto da Quarentena. Cubra a retirada dela e neutralize o núcleo.'}</p></div>
+    <div class="goal-actions">${battle ? '<button class="button primary" data-action="missions">Ver missão no mapa</button>' : forge}
+    <button class="button ${battle || forge ? 'secondary' : 'primary'}" data-action="quarantine-rescue">Resgatar no Posto</button></div>
   </section>`
   const name = relicSpec('dawn-brooch').name
   return `<section class="panel operation-guide">

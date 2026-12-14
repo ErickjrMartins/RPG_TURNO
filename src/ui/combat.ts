@@ -18,7 +18,7 @@ import { arenaCamera, arenaHeight, arenaWidth, pointFor } from '../game/layout'
 import { safe, sigil } from './html'
 import { rarityLabel } from './rarity'
 import { lootReceipt } from './loot'
-import { line7Tip, starterBrooch, stationLesson } from './tutorial'
+import { firstForgeAction, line7Tip, starterBrooch, stationLesson } from './tutorial'
 
 export interface BattleDisplay {
   battle: Battle
@@ -256,6 +256,7 @@ export function resultView(battle: Battle, profile: Profile, earned: { gold: num
   const drill = encounter === 'drill'
   const discovered = victory && !difficulty ? boundCurseIds.find((id) => boundCurses[id].unlock === encounter) : undefined
   const last = victory && profile.campaign.last?.attempt === attemptId ? profile.campaign.last : null
+  const forge = last?.zone === 'watch' && last.first && !difficulty ? firstForgeAction(profile) : ''
   const receipt = victory ? profile.loot?.history.find(({ id }) => id === `battle-${attemptId}`) : undefined
   const tier = tierId === undefined ? undefined : equipmentTier(tierId)
   const dungeon = difficulty ? dungeonRoute(tierId) : undefined
@@ -302,12 +303,14 @@ export function resultView(battle: Battle, profile: Profile, earned: { gold: num
           : 'A área foi purificada. Você pode voltar ao Túnel para terminar de restaurar o sinal.'}</p>` : ''}
         ${victory && evacuation === 'rescued' ? '<p>Nara foi evacuada. Você recebeu um Prego de Vida pelo resgate.</p>' : ''}
         ${victory && evacuation === 'failed' ? '<p>O Posto está livre. Você pode voltar em outra operação para resgatar Nara.</p>' : ''}
+        ${forge ? '<p class="tutorial-callout"><strong>Primeira melhoria</strong> O espólio da primeira operação cobre os materiais do Manto de Vigília.</p>' : ''}
         ${encounter === 'gate' ? `<p>${victory ? 'A Linha 7 recuperou a energia. A Central já atende os primeiros pedidos de socorro.' : safe(line7Tip(profile.hero.classId))}</p>` : ''}
         ${victory && encounter === 'ruins' ? '<p>Você já tem materiais para equipar e fortalecer o Broche do Alvorecer. A primeira tentativa é garantida.</p>' : ''}
         ${discovered ? `<p><strong>${boundCurses[discovered].name}</strong> disponível para vínculo no Reino dos Céus.</p>` : ''}
         <div class="title-actions">
           ${brooch ? `<button class="button primary" data-action="equip-starter" data-value="${safe(brooch.key)}">Equipar Broche do Alvorecer</button>` : ''}
-          <button class="button ${brooch ? 'secondary' : 'primary'}" data-action="${victory ? 'camp' : 'retry'}">${victory ? 'Seguir para Alvor' : 'Tentar novamente'} <span aria-hidden="true">→</span></button>
+          ${forge}
+          <button class="button ${brooch || forge ? 'secondary' : 'primary'}" data-action="${victory ? 'camp' : 'retry'}">${victory ? 'Seguir para Alvor' : 'Tentar novamente'} <span aria-hidden="true">→</span></button>
           ${victory && encounter === 'gate' ? '<button class="button secondary" data-action="quarantine-rescue">Atender o chamado do Posto</button>' : ''}
           ${victory && evacuation === 'failed' ? '<button class="button secondary" data-action="quarantine-rescue">Tentar o resgate novamente</button>' : ''}
           ${victory && encounter === 'watch' && !difficulty && !profile.campaign.zones.hollow?.signalRestored ? '<button class="button secondary" data-action="tunnel-signal">Investigar o Túnel do Silêncio</button>' : ''}

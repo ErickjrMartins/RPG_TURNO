@@ -1,5 +1,11 @@
 # Registro de desenvolvimento
 
+## Primeira melhoria guiada · 0.48.0
+
+- A Central aponta para o Posto da Quarentena no mapa. A primeira vitória completa os materiais da receita padrão do Manto de Vigília e registra a diferença no espólio. Repetições e perfis que já haviam purificado o Posto conservam seus prêmios originais. [Campanha](../src/domain/campaign.ts) · [Receita guiada](../src/domain/first-forge.ts)
+- O guia usa a comparação da Forja, seleciona a peça na Bolsa e só conclui quando ela é equipada no personagem. O HUD reflete o Poder calculado da ficha, e a campanha retoma a etapa salva. [Tutorial](../src/ui/tutorial.ts) · [Equipar](../src/domain/profile.ts)
+- Passaram lint, TypeScript, build Sites e 260 testes. No Chromium, um Novo jogo por toque em 390 px chegou ao Posto, fabricou o Manto, recarregou a página e equipou a peça com o mesmo Poder previsto na Forja. O roteiro de resgate até a Torre passou em 390 e 1366 px. A meta de 5–15 minutos ainda depende de observar novos jogadores.
+
 ## Mapa de Alvor nas Expedições · 0.47.0
 
 - As Expedições abrem um mapa ilustrado com a rota da campanha, áreas purificadas, próxima missão e pré-requisitos. A ficha da região reúne o chefe, nível, Poder recomendado e materiais da luta. [Mapa](../src/ui/expedition-map.ts) · [Expedições](../src/ui/campaign.ts)

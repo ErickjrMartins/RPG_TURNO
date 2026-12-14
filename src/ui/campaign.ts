@@ -8,6 +8,7 @@ import type { DungeonDifficulty } from '../content/dungeon-modes'
 import { materialSpec, stock } from '../content/relics'
 import { energyLeft, tierChallengeBlock, zoneUnlocked } from '../domain/campaign'
 import { creditsRemaining } from '../domain/economy'
+import { firstForgeOpen, firstForgeZone } from '../domain/first-forge'
 import type { Profile } from '../domain/profile'
 import { safe } from './html'
 import { expeditionLootOdds, lootHistory } from './loot'
@@ -25,6 +26,7 @@ function locationView(profile: Profile, id: ZoneId, challenge: boolean, size: nu
   return `<article class="chapter map-location" id="map-location" aria-labelledby="map-location-title">
     <div class="eyebrow">${current ? `${current.stars}/3 estrelas · ${current.clears} conclusões` : id === 'nest' ? '2–4 PARTICIPANTES' : 'SOLO'}</div>
     <h3 id="map-location-title">${spec.name}</h3><p>${spec.intro}</p>
+    ${id === firstForgeZone && firstForgeOpen(profile) ? '<p class="tutorial-callout"><strong>Primeira melhoria</strong> A primeira vitória garante os materiais que faltam para o Manto de Vigília.</p>' : ''}
     ${mapEncounter(profile, id, challenge, material)}
     <p>Nota máxima: até ${spec.ratingRounds} rodadas, ${id === 'nest' ? 'até um aliado caído' : 'todos os aliados vivos'} e até 1 Corrosão.</p>
     <p>${id === 'nest' ? 'Cada participante tem seu próprio espólio.' : current ? 'Primeira Purificação resgatada.' : 'Primeira Purificação: +3 Icor e 1 Núcleo de Maldição.'}</p>
