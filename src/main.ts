@@ -1,3 +1,4 @@
+import { heroAppearanceEvents, heroOutfit, profileLook } from './game/hero-appearance'
 import { balance } from './content/balance'
 import { installBalance } from './content/balance/runtime'
 import { AccountCampaign, AccountError, accountAction, presentAccountBattle, type AccountAction, type AccountOverview } from './persistence/account-campaign'
@@ -48,7 +49,7 @@ import { smithingAction, smithRelic } from './domain/smithing'
 import { claimLogin, claimRecharge, earnAppearance, isPack, openSeason, simulateRecharge, spinAltar } from './domain/events'
 import { isAppearance, wearAppearance } from './domain/wardrobe'
 import { harvestFarm, improveBuilding, isBuildingId, updateCity } from './domain/city'
-import { battleCreditTerms, equip, expandRelicary, hire, levelFor, isTroop, moveRecruit, newProfile, settleAttempt, startAttempt, trainRecruit, type Profile } from './domain/profile'
+import { battleCreditTerms, equip, expandRelicary, hire, levelFor, isTroop, moveRecruit, newProfile, settleAttempt, startAttempt, trainRecruit, unequip, type Profile } from './domain/profile'
 import { creditQuote } from './domain/economy'
 import { grantTestItem, setTestProgress } from './domain/test-admin'
 import { attuneRelic, chooseLineage, chooseMastery, dismantleRelic, dismantleRelics, gradeRelic, isGearSlot, isGlyph, isLineage, isPath, isPin, isRelicId, isStock, lockRelic, markRelicSet, organizeRelics, removePin, reserveEquipBlock, setPin, toggleGlyph, trainMastery, type Relicary } from './domain/relicary'
@@ -101,7 +102,7 @@ root.innerHTML = `
     <main id="view" aria-busy="true"><p class="loading">Carregando Warjutsu…</p></main>
     <p class="visually-hidden" role="status" data-forge-status></p>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.48.0 · BALANCEAMENTO <span data-balance-revision>${balance.revision}</span></span><span data-save-mode>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.48.1 · BALANCEAMENTO <span data-balance-revision>${balance.revision}</span></span><span data-save-mode>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!
@@ -211,7 +212,7 @@ const lobby = new Lobby(() => ({ ...lobbyPosition, direction: mapWalk.pose.direc
     mapWalk.stop()
     lobbyPosition = place
     mapWalk.pose.direction = place.direction
-    paintLobby(view, profile.hero, lobbyPosition, mapWalk.pose)
+    paintLobby(view, profileLook(profile), lobbyPosition, mapWalk.pose)
   }
   if (state.activity.phase === 'opening' && state.activity.run?.id !== announcedLobbyRun) {
     announcedLobbyRun = state.activity.run?.id
@@ -229,7 +230,8 @@ const lobby = new Lobby(() => ({ ...lobbyPosition, direction: mapWalk.pose.direc
 })
 
 function lobbyHeroFor(player: Profile) {
-  return { ...player.hero, level: levelFor(player.hero.xp), power: combatPowerFor(player) }
+  const look = profileLook(player)
+  return { ...player.hero, outfit: heroOutfit(look)?.id ?? look.outfit, level: levelFor(player.hero.xp), power: combatPowerFor(player) }
 }
 
 function channelLobbySeal(): void {
@@ -275,7 +277,7 @@ function startLobbyKeyboard(key: string): void {
   const alreadyWalking = lobbyKeys.size > 0
   lobbyKeys.add(key)
   if (alreadyWalking) return
-  const hero = profile.hero
+  const hero = profileLook(profile)
   walkingMap = 'lobby'
   mapWalk.steer(lobbyPosition, map.clientHeight / Math.max(1, map.clientWidth), lobbyDirection, lobbyGround, (position) => {
     lobbyPosition = position
@@ -287,7 +289,7 @@ function stopLobbyKeyboard(): void {
   if (!lobbyKeys.size) return
   lobbyKeys.clear()
   mapWalk.stop()
-  if (screen === 'lobby' && profile) paintLobby(view, profile.hero, lobbyPosition, mapWalk.pose)
+  if (screen === 'lobby' && profile) paintLobby(view, profileLook(profile), lobbyPosition, mapWalk.pose)
 }
 
 function mapPosition(surface: MapSurface): Position {
@@ -303,7 +305,7 @@ function moveOnMap(surface: MapSurface, x: number, y: number): void {
   const destination = groundByMap[surface](x, y)
   const fast = surface === 'sky' && sky.step
   let dashEffect = fast
-  const hero = profile.hero
+  const hero = profileLook(profile)
   walkingMap = surface
   mapWalk.move(start, destination, map.clientHeight / Math.max(1, map.clientWidth), fast, (position, finished) => {
     if (surface === 'sky') {
@@ -358,7 +360,7 @@ function refreshTestAdminAccess(): void {
 function paintBattle(events: readonly BattleEvent[] = []): void {
   if (screen !== 'battle' || !battle || !profile || !arena) return
   if (arena.scene.isPaused()) arena.scene.resume()
-  arena.show(battle.attempt.id, profile.hero, profile.wardrobe.looks, battle.units, events, !skip && !reducedMotion.matches, speed, paused)
+  arena.show(battle.attempt.id, profileLook(profile), profile.wardrobe.looks, battle.units, events, !skip && !reducedMotion.matches, speed, paused)
 }
 
 function arrivalActive(): boolean {
@@ -437,10 +439,10 @@ function render(focusHeading = false, events: readonly BattleEvent[] = []): void
     paintPlaza(view, profile, plaza.state, mapWalk.pose)
   } else if (screen === 'sky' && profile) {
     view.innerHTML = skyView(profile, sky, error)
-    paintSky(view, sky, profile.hero, mapWalk.pose)
+    paintSky(view, sky, profileLook(profile), mapWalk.pose)
   } else if (screen === 'lobby' && profile) {
-    view.innerHTML = lobbyView(profile.hero, roomInvite)
-    paintLobby(view, profile.hero, lobbyPosition, mapWalk.pose)
+    view.innerHTML = lobbyView(profileLook(profile), roomInvite)
+    paintLobby(view, profileLook(profile), lobbyPosition, mapWalk.pose)
     paintLobbyRoom(view, lobby.state)
   } else if (screen === 'mage' && profile) {
     view.innerHTML = mageView(profile, mageNode, error)
@@ -503,6 +505,15 @@ function render(focusHeading = false, events: readonly BattleEvent[] = []): void
     view.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true })
   }
 }
+
+heroAppearanceEvents.addEventListener('ready', () => {
+  if (screen === 'lobby' && profile && view.querySelector('.lobby-screen')) {
+    paintLobby(view, profileLook(profile), lobbyPosition, mapWalk.pose)
+    paintLobbyRoom(view, lobby.state)
+  } else if (screen === 'plaza' && profile && view.querySelector('.plaza-screen')) {
+    paintPlaza(view, profile, plaza.state, mapWalk.pose)
+  } else if (profile || screen === 'create') render()
+})
 
 async function save(change: (current: Profile | null) => Profile, onSuccess: () => void): Promise<void> {
   if (busy) return
@@ -1151,6 +1162,11 @@ function relicAction(action: string, value: string | undefined): boolean {
     case 'relic-organize': modifyRelicary(organizeRelics, accountAction('organize')); return true
     case 'relic-dismantle': modifyRelicary(dismantleRelics, accountAction('bulk-dissolve'), () => { relicState.bulk = false }); return true
     case 'relic-expand': void campaign(expandRelicary, undefined, accountAction('expand-bag')); return true
+    case 'unequip-slot':
+      if (item && isGearSlot(value)) {
+        void campaign((current) => unequip(current, value, item.key), undefined, accountAction('unequip', { key: item.key, slot: value }))
+      }
+      return true
     case 'equip-slot': if (item && (isGearSlot(value) || isTroop(value))) void campaign((current) => equip(current, item.key, value), undefined, accountAction('equip', { key: item.key, slot: value })); return true
     case 'relic-lock': if (item) modifyRelicary((bag) => lockRelic(bag, item.key), accountAction('lock', { key: item.key })); return true
     case 'relic-set-mark': {
@@ -1373,7 +1389,7 @@ root.addEventListener('click', (event) => {
     case 'sky-step':
       if (screen === 'sky' && profile) {
         sky.step = !sky.step
-        paintSky(view, sky, profile.hero, mapWalk.pose)
+        paintSky(view, sky, profileLook(profile), mapWalk.pose)
         audio.play('select')
       }
       return
@@ -1397,7 +1413,7 @@ root.addEventListener('click', (event) => {
     case 'plaza-join':
       if (profile) {
         mapWalk.stop()
-        void plaza.join({ ...profile.hero, level: levelFor(profile.hero.xp) })
+        void plaza.join(lobbyHeroFor(profile))
       }
       return
     case 'plaza-leave': mapWalk.stop(); plaza.leave(); return

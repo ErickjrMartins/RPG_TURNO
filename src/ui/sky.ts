@@ -2,7 +2,7 @@ import { assetUrl, combatantArt } from '../assets'
 import { encounters } from '../content/adventure'
 import { boundCurses, boundCurseIds, type BoundCurseId } from '../content/bindings'
 import { baseName, lobbyName } from '../content/city'
-import { heroArt } from '../content/classes'
+import { heroVisualArt, profileLook, type HeroLook } from '../game/hero-appearance'
 import { bindingAttributes, bindingRank, bindingRankExperience, bindingRankLimit, curseUnlocked } from '../domain/bindings'
 import type { Profile } from '../domain/profile'
 import type { WalkPose } from '../game/map-walk'
@@ -56,7 +56,7 @@ export function skyView(profile: Profile, state: SkyState, error: string): strin
     <div class="sky-map plaza-map panel" style="--sky-art:url('${background}')">
       <button class="plaza-ground" data-action="sky-move" aria-label="Andar pelo Reino dos Céus. Toque no piso ou use WASD e setas."></button>
       <button class="small-button sky-portal" data-action="sky-portal" style="--portal-x:${skyPortal.x * 100}%;--portal-y:${skyPortal.y * 100}%">Portal de Caça</button>
-      <span class="plaza-avatar sky-actor sky-hero" aria-hidden="true"><strong>${safe(profile.hero.name)}</strong><img src="${heroArt(profile.hero.classId, profile.hero.presentation)}" alt=""></span>
+      <span class="plaza-avatar sky-actor sky-hero" aria-hidden="true"><strong>${safe(profile.hero.name)}</strong><img src="${heroVisualArt(profileLook(profile), 'side')}" alt=""></span>
       ${active ? `<span class="plaza-avatar sky-actor sky-familiar" aria-hidden="true"><strong>${boundCurses[active].name}</strong><img src="${combatantArt(active)}" alt=""></span>` : ''}
     </div>
     <nav class="sky-actions" aria-label="Atalhos do Reino dos Céus">
@@ -75,7 +75,7 @@ export function skyView(profile: Profile, state: SkyState, error: string): strin
   </section>`
 }
 
-export function paintSky(view: HTMLElement, state: SkyState, heroLook: Profile['hero'], pose: WalkPose, dash = false): void {
+export function paintSky(view: HTMLElement, state: SkyState, heroLook: HeroLook, pose: WalkPose, dash = false): void {
   const map = view.querySelector<HTMLElement>('.sky-map')!
   const hero = map.querySelector<HTMLElement>('.sky-hero')!
   const familiar = map.querySelector<HTMLElement>('.sky-familiar')

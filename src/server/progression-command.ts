@@ -33,7 +33,7 @@ const fieldsByCommand = {
   create: ['name', 'classId', 'presentation'], start: ['encounter', 'challenge', 'evacuation', 'signal', 'isolation', 'floodgate', 'cisternCover', 'frostAmbush', 'tier', 'difficulty', 'teamSize'],
   turn: ['attempt', 'skill', 'target', 'overcharge'], abandon: ['attempt'],
   craft: ['item', 'method'], strengthen: ['key'], material: ['item', 'action'],
-  equip: ['key', 'slot'], sell: ['key'], dissolve: ['key'], smith: ['key', 'operation'],
+  equip: ['key', 'slot'], unequip: ['key', 'slot'], sell: ['key'], dissolve: ['key'], smith: ['key', 'operation'],
   evolve: ['key', 'item'], transfer: ['key', 'target'], grade: ['key'], lock: ['key'],
   'set-mark': ['key', 'mark'], 'bulk-dissolve': [], 'expand-bag': [], glyph: ['item', 'remove'], lineage: ['lineage'],
   'train-mastery': ['skill'], 'choose-mastery': ['skill', 'rank', 'path'],

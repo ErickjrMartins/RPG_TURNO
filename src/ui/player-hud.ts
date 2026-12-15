@@ -1,5 +1,5 @@
 import { assetUrl } from '../assets'
-import { heroArt } from '../content/classes'
+import { heroVisualArt, profileLook } from '../game/hero-appearance'
 import type { Battle } from '../domain/battle'
 import { combatPowerFor, temporaryPowerFor } from '../domain/combat-power'
 import { experienceFor } from '../domain/experience'
@@ -66,7 +66,7 @@ export class PlayerHud {
       return
     }
     const { name, classId, presentation, xp } = profile.hero
-    const portrait = heroArt(classId, presentation)
+    const portrait = heroVisualArt(profileLook(profile))
     if (this.portrait.getAttribute('src') !== portrait) {
       this.portrait.src = portrait
       this.frame.dataset.hero = `${classId}-${presentation}`

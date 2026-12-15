@@ -1,7 +1,7 @@
 import { combatantArt } from '../assets'
 import { troops, type TroopId } from '../content/adventure'
 import { boundCurses } from '../content/bindings'
-import { heroArt } from '../content/classes'
+import { heroVisualArt, profileLook } from '../game/hero-appearance'
 import { bindingRank } from '../domain/bindings'
 import { curseFormationSlot, heroFormationSlot } from '../domain/formation'
 import { levelFor, recruitAttributes, trainingCost, type Profile } from '../domain/profile'
@@ -37,7 +37,7 @@ export function formationView(profile: Profile, state: FormationViewState): stri
           const recruit = recruits.find((entry) => entry.slot === slot)
           if (slot === heroFormationSlot) {
             return `<div class="formation-spot formation-leader" role="group" data-formation-slot="${slot}" aria-label="${safe(hero.name)} · ${location} · posição do líder">
-              <img src="${heroArt(hero.classId, hero.presentation)}" alt="" width="64" height="64">
+              <img src="${heroVisualArt(profileLook(profile))}" alt="" width="64" height="64">
               <strong>${safe(hero.name)}</strong><small>Líder · Nv. ${levelFor(hero.xp)}</small>
             </div>`
           }

@@ -49,9 +49,9 @@ function electLeader(members: Member[], now: number): Member | undefined {
 
 function snapshot(room: string, self: string, leader: string, members: Member[], state: RoomState, now: number, cursor?: unknown): Response {
   const players = members.map((member): LobbyPlayer => {
-    const { id, slot, name, classId, presentation, level, power, x, y, direction, emote } = member
+    const { id, slot, name, classId, presentation, level, power, outfit, x, y, direction, emote } = member
     const connected = present(member, now)
-    return { id, slot, name, classId, presentation, level, power, x, y, direction, connected, ready: connected && member.ready === true,
+    return { id, slot, name, classId, presentation, level, power, outfit, x, y, direction, connected, ready: connected && member.ready === true,
       emote: connected && emote && emote + lobbyEmoteMs > now ? emote : undefined }
   }).sort((a, b) => a.slot - b.slot)
   const history = state.messages ?? []

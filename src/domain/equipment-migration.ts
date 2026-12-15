@@ -4,7 +4,7 @@ import { materialSpec, relicSpec, type RelicId, type StockId } from '../content/
 import { baseRelicAttributes, equipmentEdition, gemSlotsFor, rarityFor } from './equipment-scaling'
 import { levelFor } from './experience'
 import type { Profile } from './profile'
-import { addStock, findRelic, type Relic } from './relicary'
+import { addStock, findRelic, preserveMantleLook, type Relic } from './relicary'
 
 const { evolution, transfer, grade, enchant } = balance.enhancement
 type Materials = Partial<Record<StockId, number>>
@@ -118,9 +118,10 @@ function applyMigration(profile: Profile, plan: ReturnType<typeof operationCost>
   const changes: Materials = Object.fromEntries(plan.materials.map(({ id, amount }) => [id, -amount]))
   for (const pin of returnedGems) changes[pin] = (changes[pin] ?? 0) + 1
   const relicary = addStock(profile.relicary, changes)
+  const relics = relicary.relics.map((item) => replacements.find(({ key }) => key === item.key) ?? item)
   return {
     ...profile, gold: profile.gold - plan.credits,
-    relicary: { ...relicary, relics: relicary.relics.map((item) => replacements.find(({ key }) => key === item.key) ?? item) },
+    relicary: preserveMantleLook(relicary, { ...relicary, relics }),
   }
 }
 

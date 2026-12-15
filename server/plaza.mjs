@@ -29,7 +29,8 @@ function identity(body) {
   const name = typeof body.name === 'string' ? body.name.trim() : ''
   if (name.length < 2 || name.length > 24 || controls.test(name) || !classes.has(body.classId)
     || !looks.has(body.presentation) || !Number.isSafeInteger(body.level) || body.level < 1 || body.level > 9999) return undefined
-  return { name, classId: body.classId, presentation: body.presentation, level: body.level }
+  const outfit = typeof body.outfit === 'string' && /^[a-z0-9][a-z0-9-]{0,59}$/.test(body.outfit) ? body.outfit : undefined
+  return { name, classId: body.classId, presentation: body.presentation, level: body.level, outfit }
 }
 
 function legalPosition(x, y) {

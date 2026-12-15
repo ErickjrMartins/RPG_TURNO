@@ -1,4 +1,5 @@
 import { classIds } from '../content/classes'
+import { isOutfitId } from '../content/equipment-outfits'
 import type { PlazaHero } from './plaza'
 import { lobbySpawns, type Position } from './plaza-ground'
 import type { LobbyActivityCommand, LobbyActivityView } from './lobby-activity'
@@ -36,12 +37,12 @@ export function lobbyChatText(value: unknown): string | undefined {
 
 export function lobbyHero(value: unknown): LobbyHero | undefined {
   if (typeof value !== 'object' || value === null) return
-  const { name, classId, presentation, level, power } = value as Partial<LobbyHero>
+  const { name, classId, presentation, level, power, outfit } = value as Partial<LobbyHero>
   if (typeof name !== 'string' || name.trim().length < 2 || name.length > 24 || /[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(name)
       || !classId || !classIds.includes(classId) || (presentation !== 'masculine' && presentation !== 'feminine')
       || typeof level !== 'number' || !Number.isSafeInteger(level) || level < 1 || level > 9999
       || (power !== undefined && (!Number.isSafeInteger(power) || power < 0))) return
-  return { name: name.trim(), classId, presentation, level, power }
+  return { name: name.trim(), classId, presentation, level, power, ...(isOutfitId(outfit) ? { outfit } : {}) }
 }
 
 export function lobbyPose(value: unknown): LobbyPose | undefined {

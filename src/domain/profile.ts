@@ -1,5 +1,5 @@
 import { heroFormationSlot } from './formation'
-import type { RelicId } from '../content/relics'
+import type { GearSlot, RelicId } from '../content/relics'
 import { balance } from '../content/balance'
 import { encounters, troops, type EncounterId, type TroopId } from '../content/adventure'
 import { classIds, classes, type ClassId, type Presentation } from '../content/classes'
@@ -15,7 +15,7 @@ import { dungeonBlock, dungeonRewardQuote } from './dungeons'
 import { eventMission, isEvents, newEvents, relayContractPending, relayContractThreads, type Events } from './events'
 import { isWardrobe, newWardrobe, styleBonuses, type Wardrobe } from './wardrobe'
 import { relicSpec } from '../content/relics'
-import { addRelic, addStock, equipRelic, gearBonuses, isRelicary, isRelicId, newRelicary, quickEquipSlot, type Relicary } from './relicary'
+import { addRelic, addStock, equipRelic, gearBonuses, isRelicary, isRelicId, newRelicary, preserveMantleLook, quickEquipSlot, type Relicary } from './relicary'
 
 import { startingMageLoadout, validMageLoadout, validMageRanks, type MageLoadout, type MageRanks } from './mage'
 
@@ -441,6 +441,14 @@ export function equip(profile: Profile, key: string, slot?: Parameters<typeof eq
     ? { ...profile.campaign, firstForge: 'complete' as const }
     : profile.campaign
   return { ...profile, relicary, campaign }
+}
+
+export function unequip(profile: Profile, slot: GearSlot, key: string): Profile {
+  if (profile.pending) throw new Error('Desequipe a relíquia na base.')
+  if (profile.relicary.slots[slot] !== key) throw new Error('O equipamento deste slot já mudou.')
+  const slots = { ...profile.relicary.slots }
+  delete slots[slot]
+  return { ...profile, relicary: preserveMantleLook(profile.relicary, { ...profile.relicary, slots }) }
 }
 
 export function expandRelicary(profile: Profile): Profile {

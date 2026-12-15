@@ -1,8 +1,9 @@
 import type { ClassId, Presentation } from '../content/classes'
 import { combatantArt } from '../assets'
+import { heroOutfit } from '../game/hero-appearance'
+import { outfitCell } from '../content/equipment-outfits'
 
-const width = 720
-const height = 720
+const filmedSize = 720
 const columns = 4
 const filmedFrameCount = 16
 const filmedFrameMs = 125
@@ -27,6 +28,10 @@ export function mountPortraitMotion(host: HTMLElement, classId: ClassId, form: P
   const canvas = host.querySelector('canvas')
   const context = canvas?.getContext('2d')
   if (!image || !canvas || !context) return () => {}
+  const outfit = heroOutfit({ classId, presentation: form })
+  const selection = outfit?.images.get('selection')
+  if (outfit && !selection) return () => {}
+  const size = selection ? outfitCell : filmedSize
 
   let generation = 0
   let frameRequest = 0
@@ -43,18 +48,18 @@ export function mountPortraitMotion(host: HTMLElement, classId: ClassId, form: P
     try {
       await image.decode()
       if (request !== generation || preference.matches) return
-      const sheet = await (filmed ??= filmedPortrait(classId, form))
+      const sheet = selection ?? await (filmed ??= filmedPortrait(classId, form))
       if (request !== generation || preference.matches) return
-      canvas.width = width
-      canvas.height = height
+      canvas.width = size
+      canvas.height = size
       let previous = -1
       const first = performance.now()
       const draw = (now: number) => {
         const elapsed = Math.max(0, now - first)
         const frame = filmedFrame(elapsed)
         if (frame !== previous) {
-          context.clearRect(0, 0, width, height)
-          context.drawImage(sheet, frame % columns * width, Math.floor(frame / columns) * height, width, height, 0, 0, width, height)
+          context.clearRect(0, 0, size, size)
+          context.drawImage(sheet, frame % columns * size, Math.floor(frame / columns) * size, size, size, 0, 0, size, size)
           previous = frame
         }
         frameRequest = requestAnimationFrame(draw)

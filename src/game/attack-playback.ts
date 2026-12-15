@@ -16,6 +16,7 @@ export interface AttackPlayback {
 export function playAttack(
   scene: Phaser.Scene, sprite: Phaser.GameObjects.Image, timeline: AttackTimeline,
   speed: number, paint: (ink: Phaser.GameObjects.Graphics, time: number) => void, impact: () => void, finish: () => void,
+  outfitTexture?: string,
 ): AttackPlayback {
   const idle = sprite.texture.key
   const { scaleX, scaleY, flipX } = sprite
@@ -26,8 +27,9 @@ export function playAttack(
   let arrived = false
   const changePose = () => {
     const [, key, frame, anchorX, poseFlip] = timeline.poses[pose]!
-    sprite.setTexture(key ?? idle, frame)
-    sprite.setScale(key ? height / sprite.height : scaleX, key ? height / sprite.height : scaleY).setOrigin(anchorX ?? originX, originY)
+    sprite.setTexture(key ? outfitTexture ?? key : idle, frame)
+    sprite.setScale(key ? height / sprite.height : scaleX, key ? height / sprite.height : scaleY)
+      .setOrigin(key && outfitTexture ? 0.5 : anchorX ?? originX, originY)
     sprite.setFlipX(poseFlip ?? flipX)
   }
   changePose()
