@@ -117,7 +117,7 @@ export function animateArcherAttack(
     (ink, time) => {
       while (cues[cueIndex] && cues[cueIndex]![0] <= time) {
         const [at, cue] = cues[cueIndex++]!
-        if (time - at < 90 || (cue === 'archer-charge' && time < releaseAt)) playCue?.(cue)
+        if (time - at < 90) playCue?.(cue)
       }
       paint(ink, time)
     }, onImpact, onFinish, outfitTexture)
