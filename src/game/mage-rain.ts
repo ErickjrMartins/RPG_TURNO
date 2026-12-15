@@ -98,9 +98,9 @@ export function paintAstralRain(ink: Phaser.GameObjects.Graphics, points: readon
 }
 
 export function animateMageRain(scene: Phaser.Scene, sprite: Phaser.GameObjects.Image, form: Presentation, targets: readonly Unit[],
-  speed: number, impact: () => void, finish: () => void,
+  speed: number, impact: () => void, finish: () => void, outfitTexture?: string,
 ) {
   const points = targets.map(pointFor)
   return playAttack(scene, sprite, { duration: rainDuration, impactAt: landAt, poses: mageCastPoses('rain', form) },
-    speed, (ink, time) => paintAstralRain(ink, points, time), impact, finish)
+    speed, (ink, time) => paintAstralRain(ink, points, time), impact, finish, outfitTexture)
 }

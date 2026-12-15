@@ -81,7 +81,7 @@ function contact(ink: Phaser.GameObjects.Graphics, point: Point, time: number, c
 
 export function animateArcherAttack(
   scene: Phaser.Scene, sprite: Phaser.GameObjects.Image, spell: ArcherAttack, form: Presentation, target: Unit,
-  speed: number, onImpact: () => void, onFinish: () => void, playCue?: (cue: ArcherCue) => void,
+  speed: number, onImpact: () => void, onFinish: () => void, playCue?: (cue: ArcherCue) => void, outfitTexture?: string,
 ): AttackPlayback {
   const targetPoint = pointFor(target)
   const destination = { x: targetPoint.x, y: targetPoint.y - 77 }
@@ -120,5 +120,5 @@ export function animateArcherAttack(
         if (time - at < 90) playCue?.(cue)
       }
       paint(ink, time)
-    }, onImpact, onFinish)
+    }, onImpact, onFinish, outfitTexture)
 }

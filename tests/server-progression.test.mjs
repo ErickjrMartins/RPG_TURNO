@@ -5,7 +5,7 @@ import { balance } from '../src/content/balance/index.ts'
 import { bundledBalance, legacyBalance, withBalance } from '../src/content/balance/runtime.ts'
 import { startBattle } from '../src/domain/battle.ts'
 import { craftingDetails } from '../src/domain/crafting.ts'
-import { addStock } from '../src/domain/relicary.ts'
+import { addRelic, addStock } from '../src/domain/relicary.ts'
 import { strengtheningDetails } from '../src/domain/strengthening.ts'
 import { handleProgression, progressionPath } from '../src/server/progression-api.ts'
 import { campaignReport } from '../src/server/campaign-report.ts'
@@ -112,6 +112,26 @@ it('isola campanhas por identidade e rejeita valores de saldo, sementes, resulta
     expect((await handle(command('craft', 2, { item: 'dawn-brooch', method: 'standard' }))).status).toBe(409)
     expect(count()).toBe(2)
     expect(sqlite.prepare('SELECT label FROM balance_versions WHERE version = 1').get().label).toBe('Revisão anterior')
+  } finally { sqlite.close() }
+})
+
+it('salva o desequipamento online com revisão esperada sem consumir a peça', async () => {
+  const { handle, saved, sqlite } = setup()
+  try {
+    expect((await handle(command('create', 0, create))).status).toBe(201)
+    const state = JSON.parse(saved().state)
+    state.profile.completed = ['ruins']
+    state.profile.relicary = addRelic(state.profile.relicary, 'ash-mantle')
+    sqlite.prepare('UPDATE online_campaigns SET state = ? WHERE player_id = ?').run(JSON.stringify(state), player)
+    const equip = await handle(command('equip', 1, { slot: 'mantle', key: 'ash-mantle' }))
+    expect(equip.status).toBe(200)
+    const remove = command('unequip', 2, { slot: 'mantle', key: 'ash-mantle' })
+    const removed = await handle(remove)
+    expect(removed.status).toBe(200)
+    expect((await (await handle(remove)).json()).replayed).toBe(true)
+    const { campaign } = await (await handle()).json()
+    expect(campaign.profile.relicary.slots.mantle).toBeUndefined()
+    expect(campaign.profile.relicary.relics).toEqual([expect.objectContaining({ id: 'ash-mantle' })])
   } finally { sqlite.close() }
 })
 

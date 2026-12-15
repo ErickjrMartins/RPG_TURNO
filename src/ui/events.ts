@@ -3,7 +3,7 @@ import { baseName } from '../content/city'
 import { coutureCost, loginRewards, packs, rechargeGoals, seasonCost, spinCost, spinPity, spinRate, threadCost } from '../content/events'
 import { materialSpec, type StockId } from '../content/relics'
 import { appearance, appearanceIds, styleSets, styleSlots, styleSlotsIds, type StyleSlot } from '../content/wardrobe'
-import { heroArt } from '../content/classes'
+import { heroVisualArt, profileLook } from '../game/hero-appearance'
 import { currentEvents, rechargeRemaining, relayContractPending, relayContractThreads } from '../domain/events'
 import type { Profile } from '../domain/profile'
 import { styleBonuses, type Wardrobe } from '../domain/wardrobe'
@@ -14,9 +14,9 @@ import { zoneUnlocked } from '../domain/campaign'
 import { tableOdds } from './loot'
 
 export function styledHero(profile: Profile): string {
-  const { hero, wardrobe } = profile
+  const { wardrobe } = profile
   return `<div class="styled-hero">
-    <img src="${heroArt(hero.classId, hero.presentation)}" alt="">
+    <img src="${heroVisualArt(profileLook(profile))}" alt="">
     ${Object.entries(wardrobe.looks).map(([slot, id]) => `<span class="hero-style ${slot}" style="--style-tint:${appearance(id).color}" aria-hidden="true"></span>`).join('')}
   </div>`
 }

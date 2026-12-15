@@ -18,7 +18,7 @@ import { rebaseXp, xpThresholds, validXpBasis } from '../domain/experience'
 import { isMageNode, resetMageTree, toggleMageSlot, trainMageNode } from '../domain/mage'
 import { materialActions, workMaterial } from '../domain/materials'
 import { saleDetails, sellRelic } from '../domain/merchant'
-import { battleCreditTerms, decodeProfile, equip, expandRelicary, hire, isProfile, isTroop, moveRecruit, newProfile, settleAttempt, startAttempt, trainRecruit, type Profile } from '../domain/profile'
+import { battleCreditTerms, decodeProfile, equip, expandRelicary, hire, isProfile, isTroop, moveRecruit, newProfile, settleAttempt, startAttempt, trainRecruit, unequip, type Profile } from '../domain/profile'
 import { attuneRelic, chooseLineage, chooseMastery, dismantleRelic, dismantleRelics, equipped, findRelic, gradeRelic, isGearSlot, isGlyph, isLineage, isPath, isPin, isRelicId, lockRelic, markRelicSet, organizeRelics, removePin, setPin, toggleGlyph, trainMastery, type Relicary } from '../domain/relicary'
 import { smithingAction, smithRelic } from '../domain/smithing'
 import { strengthenRelic } from '../domain/strengthening'
@@ -206,6 +206,10 @@ function atBase(profile: Profile, kind: ProgressionCommand['kind'], args: Progre
       const next = equip(profile, item.key, slot)
       if (item.id === 'dawn-brooch' && !equipped(profile.relicary, item.key) && equipped(next.relicary, item.key)) outcome.starterEquipped = true
       return next
+    }
+    case 'unequip': {
+      if (!isGearSlot(args.slot)) return missing('Slot inválido.')
+      return unequip(profile, args.slot, key())
     }
     case 'sell': {
       const item = findRelic(profile.relicary, key())

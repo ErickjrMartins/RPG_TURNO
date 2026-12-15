@@ -153,6 +153,8 @@ export function relicDetail(profile: Profile, item: Relic, smith: RelicSmithView
     ${next.affinity ? `<p>Efeito de Jura: reduz o custo de Vida em ${next.affinity}.</p>` : ''}
     <div class="detail-actions">
       ${spec.slots.map((id) => `<button class="small-button" data-action="equip-slot" data-value="${id}" ${blocked || relicary.slots[id] === item.key ? 'disabled' : ''}>Equipar · ${gearSlots[id]}</button>`).join('')}
+      ${spec.slots.filter((id) => relicary.slots[id] === item.key).map((id) =>
+        `<button class="small-button" data-action="unequip-slot" data-value="${id}" ${profile.pending ? 'disabled' : ''}>Desequipar · ${gearSlots[id]}</button>`).join('')}
       ${spec.troop ? profile.recruits.map(({ id, level }) => `<button class="small-button" data-action="equip-slot" data-value="${id}" ${reserveBlock || equipmentBlock(item, { owner: id, level }) || relicary.troopGear[id] === item.key ? 'disabled' : ''}>Equipar · ${troops[id].name}</button>`).join('') : ''}
       <button class="small-button" data-action="relic-lock" aria-pressed="${item.locked}">${item.locked ? 'Desbloquear' : 'Bloquear'}</button>
       <button class="small-button" data-action="relic-ask-sale" data-value="${safe(item.key)}" ${sale.restriction ? 'disabled' : ''}>Vender relíquia</button>

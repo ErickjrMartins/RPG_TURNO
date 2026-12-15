@@ -1,7 +1,7 @@
 import { classIds, type ClassId, type Presentation } from '../content/classes'
 import { plazaGround, type Position } from './plaza-ground'
 
-export interface PlazaHero { name: string; classId: ClassId; presentation: Presentation; level: number }
+export interface PlazaHero { name: string; classId: ClassId; presentation: Presentation; level: number; outfit?: string }
 export type Visitor = PlazaHero & Position & { id: string }
 
 export interface PlazaState {

@@ -2,6 +2,7 @@ import { balance } from '../content/balance'
 import { isEquipmentRate, isRarity, rarityRank, type EquipmentRate, type Rarity } from '../content/rarities'
 import type { TroopId } from '../content/adventure'
 import { isEquipmentSet, type EquipmentSetId, type SetCombatEffects } from '../content/equipment-sets'
+import { equipmentOutfits, isOutfitId } from '../content/equipment-outfits'
 import { equipmentRateKeys, gearSlots, materialSpec, pins, relicAttributes, relics, relicSetBonuses, relicSpec, stock, type GearSlot, type GlyphId, type Lineage, type MasteryPath, type PinId, type RelicAttribute, type RelicId, type StockId } from '../content/relics'
 import { baseRelicAttributes, equipmentBlock, equipmentBonuses, equipmentEdition, gemSlotsFor, rarityFor, type EquipmentEdition, type EquipmentOwner, type EquipmentSource, type GearWearer } from './equipment-scaling'
 
@@ -33,6 +34,7 @@ export interface Mastery {
 export interface Relicary {
   relics: Relic[]
   slots: Partial<Record<GearSlot, string>>
+  mantleLooks?: string[]
   troopGear: Partial<Record<TroopId, string>>
   stock: Partial<Record<StockId, number>>
   glyphs: GlyphId[]
@@ -90,6 +92,8 @@ export function isRelicary(value: unknown): value is Relicary {
   const entries = new Map(value.relics.map((entry) => [entry.key, entry]))
   const keys = [...Object.values(value.slots), ...Object.values(value.troopGear)]
   return entries.size === value.relics.length && new Set(keys).size === keys.length
+    && (value.mantleLooks === undefined || (!!value.slots.mantle && Array.isArray(value.mantleLooks)
+      && value.mantleLooks.length <= 16 && value.mantleLooks.every(isOutfitId)))
     && Object.entries(value.slots).every(([slot, key]) => isGearSlot(slot) && typeof key === 'string'
       && !!entries.get(key) && relicSpec(entries.get(key)!.id).slots.includes(slot) && matchesOwner(entries.get(key)!, 'hero'))
     && Object.entries(value.troopGear).every(([id, key]) => ['sentry', 'bowman'].includes(id)
@@ -174,6 +178,20 @@ function matchesOwner(item: Relic, owner: EquipmentOwner): boolean {
   return !item.edition?.boundTo || item.edition.boundTo === owner
 }
 
+export function preserveMantleLook(previous: Relicary, next: Relicary): Relicary {
+  if (!next.slots.mantle) {
+    if (!next.mantleLooks) return next
+    const clean = { ...next }
+    delete clean.mantleLooks
+    return clean
+  }
+  const former = previous.relics.find(({ key }) => key === previous.slots.mantle)?.id
+  const current = next.relics.find(({ key }) => key === next.slots.mantle)?.id
+  if (!former || former === current || !equipmentOutfits.has(former)) return next
+  const mantleLooks = [...new Set([former, ...(previous.mantleLooks ?? [])])].slice(0, 16)
+  return { ...next, mantleLooks }
+}
+
 export function equipRelic(relicary: Relicary, key: string, slot: GearSlot | TroopId): Relicary {
   const item = findRelic(relicary, key)
   const restriction = reserveEquipBlock(relicary, key)
@@ -190,7 +208,7 @@ export function equipRelic(relicary: Relicary, key: string, slot: GearSlot | Tro
     if (!spec.troop) throw new Error('Esta relíquia é exclusiva do herói.')
     troopGear[slot] = key
   }
-  const equippedBag = { ...relicary, slots, troopGear }
+  const equippedBag = preserveMantleLook(relicary, { ...relicary, slots, troopGear })
   if (item.edition && !item.edition.boundTo && spec.binding === 'on-equip') {
     const edition = { ...item.edition, boundTo: owner }
     return editRelic(equippedBag, key, (entry) => ({ ...entry, edition }))

@@ -1,7 +1,7 @@
 import { walkAtlas } from './hero-walk'
 import type { Position } from './plaza-ground'
 
-export interface WalkPose { direction: 1 | -1; frame: number | null }
+export interface WalkPose { direction: 1 | -1; frame: number | null; facing?: 'front' | 'back' | 'side' }
 
 const walkSpeed = 0.34
 const walkFrameMs = 80
@@ -29,6 +29,7 @@ export class MapWalk {
       update(to, true)
       return
     }
+    this.face(dx, dy * aspect)
     const duration = Math.max(fast ? 95 : 168, distance / (fast ? 0.90 : walkSpeed) * 1000)
     const paint = (now: number) => {
       const progress = Math.min(1, Math.max(0, (now - started) / duration))
@@ -59,14 +60,20 @@ export class MapWalk {
       const moving = next.x !== position.x || next.y !== position.y
       const oldFrame = this.pose.frame
       const oldDirection = this.pose.direction
+      const oldFacing = this.pose.facing
       if (x !== 0) this.pose.direction = x < 0 ? -1 : 1
+      if (moving) this.face(x, y)
       if (!moving) this.cycleStart = now
       this.pose.frame = moving ? this.walkFrame(now, walkFrameMs) : null
       position = next
       this.request = requestAnimationFrame(paint)
-      if (moving || oldFrame !== this.pose.frame || oldDirection !== this.pose.direction) update(position)
+      if (moving || oldFrame !== this.pose.frame || oldDirection !== this.pose.direction || oldFacing !== this.pose.facing) update(position)
     }
     paint(started)
+  }
+
+  private face(x: number, y: number): void {
+    this.pose.facing = Math.abs(y) > Math.abs(x) ? (y < 0 ? 'back' : 'front') : 'side'
   }
 
   private walkFrame(now: number, frameMs: number): number {

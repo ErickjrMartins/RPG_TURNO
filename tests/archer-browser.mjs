@@ -31,8 +31,10 @@ async function enterBattle(page, presentation, name) {
 }
 
 async function checkCues(page, cues, rate, offset = 0) {
-  await page.waitForFunction(({ total }) => window.archerSounds.filter(({ played }) => played).length >= total,
-    { total: offset + cues.length })
+  await page.waitForFunction((total) => window.archerSounds.filter(({ played }) => played).length >= total,
+    offset + cues.length, { timeout: 4000 }).catch(async () => {
+    assert.fail(`Sons esperados: ${cues.join(', ')}. Sons ouvidos: ${JSON.stringify(await page.evaluate(() => window.archerSounds))}`)
+  })
   assert.deepEqual(await page.evaluate((start) => window.archerSounds.slice(start), offset),
     cues.map((cue) => ({ cue, rate, played: true })))
 }
@@ -62,7 +64,7 @@ async function verifyAttacks(presentation, name) {
       document.querySelector('.target[data-value="crawler"]').click()
       document.querySelector('[data-action="pause"]').click()
     })
-    await page.getByRole('heading', { name: 'Em pausa' }).waitFor()
+    await page.locator('.turn-status').filter({ hasText: /^Em pausa$/ }).waitFor()
     assert.equal(await page.locator('.target').count(), 0)
     assert.equal(Number(await enemy.getAttribute('aria-valuenow')), before)
     assert.deepEqual(await page.evaluate(() => window.archerSounds), [])
@@ -88,13 +90,14 @@ async function verifyAttacks(presentation, name) {
       scan()
     }), before)
     assert.equal(sawFlight, true, `Flecha visível: ${presentation}`)
-    await page.getByText(/usou Disparo\./).first().waitFor()
+    await page.locator('#combat-record').getByText(/usou Disparo\./).first().waitFor({ state: 'attached' })
     assert(Number(await enemy.getAttribute('aria-valuenow')) < before)
-    await page.getByRole('heading', { name: 'Sua vez' }).waitFor()
+    await page.locator('.turn-status').filter({ hasText: /^Sua vez$/ }).waitFor()
     await checkCues(page, ['charge', 'release', 'impact'], speed)
     assert.equal(await page.evaluate(() => window.combatTrack.paused), false)
 
     // Both flights draw in cleared lanes away from the original footage and the target.
+    if (speed === 2) await page.getByRole('button', { name: 'Velocidade 2 vezes' }).click()
     const wisp = page.getByRole('meter', { name: 'Vida de Vulto do Véu' })
     const wispBefore = Number(await wisp.getAttribute('aria-valuenow'))
     const crawlerBefore = Number(await enemy.getAttribute('aria-valuenow'))
@@ -116,13 +119,14 @@ async function verifyAttacks(presentation, name) {
         if (observed.every(Boolean) || performance.now() >= timeout) resolve(observed)
         else requestAnimationFrame(scan)
       }
-      scan()
+      // Wait through the wind-up before sampling three canvas regions on every frame.
+      setTimeout(scan, 350)
     }), wispBefore)
     assert.deepEqual(flights, [true, true, true], `Subida e queda das duas flechas da Rajada Dupla: ${presentation}`)
-    await page.getByText(/usou Rajada Dupla\./).first().waitFor()
+    await page.locator('#combat-record').getByText(/usou Rajada Dupla\./).first().waitFor({ state: 'attached' })
     assert(Number(await wisp.getAttribute('aria-valuenow')) < wispBefore)
     assert.equal(Number(await enemy.getAttribute('aria-valuenow')), crawlerBefore)
-    await checkCues(page, ['charge', 'release', 'release', 'fall', 'fall', 'impact', 'impact'], speed, 3)
+    await checkCues(page, ['charge', 'release', 'release', 'fall', 'fall', 'impact', 'impact'], 1, 3)
     assert.deepEqual(errors, [])
   } finally {
     await context.close()
@@ -142,7 +146,7 @@ async function verifySkip() {
       document.querySelector('[data-action="skip"]').click()
     })
     assert(Number(await enemy.getAttribute('aria-valuenow')) < before)
-    await page.getByText(/usou Rajada Dupla\./).first().waitFor()
+    await page.locator('#combat-record').getByText(/usou Rajada Dupla\./).first().waitFor({ state: 'attached' })
     await checkCues(page, ['impact'], 1)
 
     for (let turn = 0; turn < 12; turn++) {

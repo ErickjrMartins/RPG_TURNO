@@ -9,6 +9,8 @@ import type { Hero } from '../domain/profile'
 import { animateArcherAttack, archerAttackFrame, archerAttacks, archerAttackTexture, type ArcherAttack, type ArcherCue } from './archer-attacks'
 import { arenaEntry, drawEntrySignature, entryPose, prepareEntryTexture, type ArenaEntry } from './arena-entry'
 import { heroRestFacesLeft, walkArt, walkAtlas, walkTexture } from './hero-walk'
+import { heroOutfit, type HeroLook, type LoadedOutfit } from './hero-appearance'
+import { outfitCell } from '../content/equipment-outfits'
 import type { AttackPlayback } from './attack-playback'
 import { idleFrames, prepareIdleTexture } from './idle-motion'
 import { mageCastFrame, mageCasts, mageCastTexture } from './mage-cast'
@@ -64,6 +66,7 @@ interface Actor {
   wardrobeOrigin: { x: number; y: number }
   relocation?: Phaser.Tweens.Tween
   art: string
+  outfit?: LoadedOutfit
   restFlip: boolean
   scale: number
   width: number
@@ -128,15 +131,16 @@ export class ArenaScene extends Phaser.Scene {
     const archer = spell === 'shot' || spell === 'barrage'
     const texture = warrior ? warriorMotionTexture(form) : archer ? archerAttackTexture(spell, form) : mageCastTexture(spell, form)
     const target = targets[0]
-    if (!hero || this.entering || !target || !this.textures.exists(texture)) return false
+    const costume = hero?.outfit && `${hero.outfit.key}:${warrior ? 'warrior' : spell}`
+    if (!hero || this.entering || !target || !this.textures.exists(costume ?? texture)) return false
     this.stopHeroAttack()
     this.restoreIdleBase(hero)
     const { impact, finish, playCue } = callbacks
     const finished = () => { this.attack = undefined; finish?.() }
-    const playback = warrior ? animateWarriorAttack(this, hero, spell, form, target, speed, impact, finished, playCue)
-      : spell === 'rain' ? animateMageRain(this, hero.sprite, form, targets, speed, impact, finished)
-      : archer ? animateArcherAttack(this, hero.sprite, spell, form, target, speed, impact, finished, playCue)
-      : animateMageSpark(this, hero.sprite, form, target, speed, impact, finished)
+    const playback = warrior ? animateWarriorAttack(this, hero, spell, form, target, speed, impact, finished, playCue, costume)
+      : spell === 'rain' ? animateMageRain(this, hero.sprite, form, targets, speed, impact, finished, costume)
+      : archer ? animateArcherAttack(this, hero.sprite, spell, form, target, speed, impact, finished, playCue, costume)
+      : animateMageSpark(this, hero.sprite, form, target, speed, impact, finished, costume)
     this.attack = { spell, playback }
     return true
   }
@@ -148,6 +152,18 @@ export class ArenaScene extends Phaser.Scene {
   private restoreIdleBase(actor: Actor): void {
     if (actor.sprite.texture.key !== actor.art) actor.sprite.setTexture(actor.art)
     actor.sprite.setScale(actor.scale).setFlipX(actor.restFlip)
+  }
+
+  private installOutfit(outfit: LoadedOutfit): string {
+    const side = `${outfit.key}:side`
+    if (this.textures.exists(side)) return side
+    for (const [part, image] of outfit.images) {
+      if (part === 'front' || part === 'back' || part === 'walkFront' || part === 'walkBack' || part === 'selection') continue
+      const key = `${outfit.key}:${part}`
+      if (part === 'side' || part === 'attack') this.textures.addImage(key, image)
+      else this.textures.addSpriteSheet(part === 'walk' ? walkTexture(side) : key, image, { frameWidth: outfitCell, frameHeight: outfitCell })
+    }
+    return side
   }
 
   private finishEntry(actor: Actor, entry: ArenaEntry): void {
@@ -207,13 +223,13 @@ export class ArenaScene extends Phaser.Scene {
         const frame = Math.floor(((cycle * 0.84 + 0.16) % 1) * idleFrames)
         if (actor.sprite.texture.key !== actor.idle) actor.sprite.setTexture(actor.idle, frame)
         else if (Number(actor.sprite.frame.name) !== frame) actor.sprite.setFrame(frame)
-      }
+      } else if (actor.sprite.texture.key !== actor.art) this.restoreIdleBase(actor)
       actor.sprite.setDisplaySize(actor.width * (1 + breath * 0.008), actor.height * (1 + breath * 0.015))
     }
     if (entering && !this.entering) this.game.events.emit('aurora:entry-complete')
   }
 
-  show(run: number, hero: Hero, looks: Partial<Record<StyleSlot, AppearanceId>>, units: readonly Unit[], events: readonly BattleEvent[], animate: boolean, speed: number, paused: boolean): void {
+  show(run: number, hero: Hero & HeroLook, looks: Partial<Record<StyleSlot, AppearanceId>>, units: readonly Unit[], events: readonly BattleEvent[], animate: boolean, speed: number, paused: boolean): void {
     const initial = run !== this.run
     if (initial) {
       this.clear()
@@ -222,6 +238,9 @@ export class ArenaScene extends Phaser.Scene {
     this.idleEnabled = animate && !paused
     this.entrySpeed = speed
     this.attack?.playback.adjust(speed, paused)
+    const outfit = heroOutfit(hero)
+    const heroTexture = outfit ? this.installOutfit(outfit) : `${hero.classId}-${hero.presentation}`
+    const heroFlip = !outfit && heroRestFacesLeft(hero.classId, hero.presentation)
     for (const [id, entry] of this.actors) {
       if (units.some((unit) => unit.id === id)) continue
       entry.relocation?.stop()
@@ -235,17 +254,27 @@ export class ArenaScene extends Phaser.Scene {
       const point = pointFor(unit)
       const front = unit.slot < 3
       let entry = this.actors.get(unit.id)
+      if (unit.art === 'hero' && entry && entry.art !== heroTexture && !this.attack && !entry.entry && !entry.relocation) {
+        entry.art = heroTexture
+        entry.outfit = outfit
+        entry.restFlip = heroFlip
+        entry.idle = undefined
+        entry.sprite.setTexture(heroTexture)
+        entry.scale = entry.height / entry.sprite.height
+        entry.width = entry.sprite.width * entry.scale
+        this.restoreIdleBase(entry)
+      }
       if (!entry) {
-        const texture = unit.art === 'hero' ? `${hero.classId}-${hero.presentation}` : unit.art
+        const texture = unit.art === 'hero' ? heroTexture : unit.art
         const size = unit.boss ? 218 : unit.art === 'hero' ? 195 : unit.art === 'crawler' ? 135 : unit.bindingRank ? 112 : front ? 160 : 148
-        const restFlip = unit.art === 'hero' && heroRestFacesLeft(hero.classId, hero.presentation)
+        const restFlip = unit.art === 'hero' && heroFlip
         const sprite = this.add.image(point.x, point.y, texture).setOrigin(0.5, 1).setDepth(point.y).setFlipX(restFlip)
         const scale = size * arenaCamera.actorScale / sprite.height
         sprite.setScale(scale)
         const shadow = this.add.ellipse(point.x, point.y - contactShadowOffset,
           Math.min(size * 0.52, sprite.displayWidth), size * 0.10, 0x101115, 0.64).setDepth(point.y - 1)
         const clothes = unit.id === 'hero' ? this.heroLook(point.x, point.y, looks) : undefined
-        entry = { sprite, shadow, clothes, wardrobeOrigin: point, art: texture, restFlip, scale, width: sprite.displayWidth, height: sprite.displayHeight,
+        entry = { sprite, shadow, clothes, wardrobeOrigin: point, art: texture, outfit: unit.art === 'hero' ? outfit : undefined, restFlip, scale, width: sprite.displayWidth, height: sprite.displayHeight,
           phase: ((unit.slot * 3 + (unit.team === 'allies' ? 0 : 7)) % 19) / 19, alive: unit.hp > 0, busyUntil: 0 }
         this.actors.set(unit.id, entry)
         if (animate && entry.alive && (initial || events.some((event) => event.kind === 'summon' && event.target === unit.id))) {
@@ -282,6 +311,7 @@ export class ArenaScene extends Phaser.Scene {
         if (entry) {
           entry.busyUntil = this.motionTime + 330 / speed
           this.restoreIdleBase(entry)
+          if (entry.outfit) entry.sprite.setTexture(`${entry.outfit.key}:attack`)
         }
       }
       if (event.visual && !customAttack) this.skillEffect(hero, effectUnits, event, speed)

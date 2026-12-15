@@ -102,7 +102,7 @@ export function paintSpark(ink: Phaser.GameObjects.Graphics, staff: Point, hit: 
 
 export function animateMageSpark(
   scene: Phaser.Scene, sprite: Phaser.GameObjects.Image, form: Presentation, target: Unit,
-  speed: number, impact: () => void, finish: () => void,
+  speed: number, impact: () => void, finish: () => void, outfitTexture?: string,
 ) {
   const [forward, elevation] = form === 'masculine' ? [0.62, 0.61] : [0.43, 0.60]
   const castingPoint = {
@@ -113,5 +113,5 @@ export function animateMageSpark(
   const hit = { x: targetPoint.x, y: targetPoint.y - 72 }
   const poses = mageCastPoses('spark', form)
   return playAttack(scene, sprite, { duration: sparkDuration, impactAt, poses }, speed,
-    (ink, time) => paintSpark(ink, castingPoint, hit, time), impact, finish)
+    (ink, time) => paintSpark(ink, castingPoint, hit, time), impact, finish, outfitTexture)
 }

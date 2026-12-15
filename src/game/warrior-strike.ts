@@ -58,7 +58,7 @@ function paintChargeBlast(ink: Phaser.GameObjects.Graphics, enemy: ReturnType<ty
 
 export function animateWarriorAttack(scene: Phaser.Scene, { sprite, shadow, clothes }: StrikeActor,
   move: WarriorAttack, form: Presentation, target: Unit, speed: number, impact: () => void, finish: () => void,
-  playCue?: (cue: WarriorCue) => void,
+  playCue?: (cue: WarriorCue) => void, outfitTexture?: string,
 ) {
   const charging = move === 'charge'
   const motion = charging ? charge : strike
@@ -136,5 +136,5 @@ export function animateWarriorAttack(scene: Phaser.Scene, { sprite, shadow, clot
   return playAttack(scene, sprite, { ...motion, poses }, speed, paint, impact, () => {
     place(0, false)
     finish()
-  })
+  }, outfitTexture)
 }

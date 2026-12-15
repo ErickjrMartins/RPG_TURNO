@@ -273,6 +273,8 @@ Os atributos previstos incluem nível, XP, HP máximo e atual, ataques e defesas
 
 As Indumentárias oferecem Traje, Máscara, Projeção de Arma e Manifestação. Aparência e atributos podem ser equipados separadamente e aparecem na Central e na arena. Cada quatro desbloqueios do Grimório concedem +2 Vida e um conjunto completo concede +3 recurso inicial. Os bônus por slot são iguais nas coleções Expurgo, Vigília e Noturno. A Colheita de Mácula recompensa expedições com Fios e giros gratuitos. Há trilhas de temporada, alta costura e Roleta do Altar Selado, com chance de 12% e garantia no oitavo giro sem Manifestação no ciclo.
 
+O equipamento do slot de manto na Bolsa pode definir um conjunto visual de corpo inteiro, escolhido pelo modelo da peça, classe e gênero do herói. A visualização usa o mesmo conjunto na arena, nos mapas e nas fichas. Peças sem uma variante completa mantêm a aparência disponível anterior. Desequipar o manto restaura a roupa inicial e remove os bônus da peça. O equipamento e a referência de aparência de reserva permanecem no save local e no da conta. [Cadastro dos conjuntos e convenções dos sprites](docs/EQUIPMENT_OUTFITS.md)
+
 O calendário semanal libera uma recompensa por dia local, incluindo uma Manifestação no sétimo dia. Cash, pacotes e metas de recarga são simulados localmente. Cada recibo é contabilizado uma vez e cada meta é resgatada uma vez no ciclo. A futura integração real precisa de provedor e confirmação de recibo pelo servidor.
 
 ## Mapas e níveis

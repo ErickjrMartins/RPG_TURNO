@@ -1,7 +1,7 @@
 import { assetUrl } from '../assets'
 import { baseName, lobbyName } from '../content/city'
-import { className, heroArt } from '../content/classes'
-import type { Profile } from '../domain/profile'
+import { className } from '../content/classes'
+import { heroVisualArt, type HeroLook } from '../game/hero-appearance'
 import type { WalkPose } from '../game/map-walk'
 import { lobbySpawns, type Position } from '../game/plaza-ground'
 import { lobbyAvailable, type LobbyState } from '../game/lobby'
@@ -11,7 +11,7 @@ import { lobbyBossField, lobbyBossPanel, paintLobbyBoss } from './lobby-boss'
 import { safe } from './html'
 import { mapAvatar, paintMapVisitor, poseMapHero, positionMapActor } from './map-avatar'
 
-export function lobbyView(hero: Profile['hero'], invite?: string): string {
+export function lobbyView(hero: HeroLook & { name: string }, invite?: string): string {
   const background = new URL(assetUrl('santuario-de-selamento.webp'), document.baseURI).href
   return `<section class="view-width base-screen lobby-screen" aria-labelledby="lobby-title">
     <button class="back" data-action="camp">← &nbsp; ${baseName}</button>
@@ -27,7 +27,7 @@ export function lobbyView(hero: Profile['hero'], invite?: string): string {
         ${lobbySpawns.map(({ x, y }, index) => `<span class="lobby-spawn" data-lobby-spawn="${index + 1}" aria-hidden="true"
           style="left:${x * 100}%;top:${y * 100}%"></span>`).join('')}
         <span class="plaza-avatar lobby-hero self" data-lobby-hero aria-hidden="true">
-          <strong>${safe(hero.name)}</strong><img src="${heroArt(hero.classId, hero.presentation)}" alt="">
+          <strong>${safe(hero.name)}</strong><img src="${heroVisualArt(hero, 'side')}" alt="">
         </span>
         <div data-lobby-visitors></div>
       </div>
@@ -98,7 +98,7 @@ export function lobbyView(hero: Profile['hero'], invite?: string): string {
   </section>`
 }
 
-export function paintLobby(view: HTMLElement, hero: Profile['hero'], position: Position, pose: WalkPose): void {
+export function paintLobby(view: HTMLElement, hero: HeroLook, position: Position, pose: WalkPose): void {
   const actor = view.querySelector<HTMLElement>('[data-lobby-hero]')!
   positionMapActor(actor, position)
   poseMapHero(actor, hero, pose)
@@ -210,8 +210,8 @@ function paintRoster(active: HTMLElement, state: LobbyState): void {
   const own = state.players.find(({ id }) => id === state.self)
   const canManage = state.leader === state.self && !!own
   const key = JSON.stringify([state.room, state.leader, state.self, state.players.map(({
-    id, slot, name, classId, presentation, level, power, connected, ready,
-  }) => [id, slot, name, classId, presentation, level, power, connected, ready])])
+    id, slot, name, classId, presentation, level, power, connected, ready, outfit,
+  }) => [id, slot, name, classId, presentation, level, power, connected, ready, heroVisualArt({ classId, presentation, outfit })])])
   if (key !== list.dataset.signature) {
     const focus = document.activeElement
     const restore = focus instanceof HTMLButtonElement && list.contains(focus) ? focus.dataset : undefined
@@ -223,7 +223,7 @@ function paintRoster(active: HTMLElement, state: LobbyState): void {
       const isSelf = state.self === id
       const status = !connected ? 'Desconectado' : ready ? 'Pronto' : 'Aguardando'
       return `<li class="lobby-member" data-member="${safe(id)}">
-        <img src="${safe(heroArt(classId, presentation))}" alt="">
+        <img src="${safe(heroVisualArt(player))}" alt="">
         <div class="lobby-member-details">
           <strong>${safe(name)}${isSelf ? ' <small>(você)</small>' : ''}</strong>
           <span>${className(classId, presentation)} · Nv. ${level}</span>

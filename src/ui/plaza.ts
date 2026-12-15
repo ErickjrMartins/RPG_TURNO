@@ -3,6 +3,7 @@ import { className } from '../content/classes'
 import { levelFor, type Profile } from '../domain/profile'
 import type { PlazaState } from '../game/plaza'
 import type { WalkPose } from '../game/map-walk'
+import { profileLook } from '../game/hero-appearance'
 import { mapAvatar, paintMapVisitor, poseMapHero, positionMapActor } from './map-avatar'
 
 export function plazaView(): string {
@@ -35,7 +36,7 @@ export function paintPlaza(view: HTMLElement, profile: Profile, state: PlazaStat
   const leaveButton = view.querySelector<HTMLButtonElement>('[data-action="plaza-leave"]')!
   const list = view.querySelector('[data-plaza-list]')!
   const isOnline = state.phase === 'online'
-  const local = { ...profile.hero, level: levelFor(profile.hero.xp), id: state.self || 'local', ...state.position }
+  const local = { ...profileLook(profile), level: levelFor(profile.hero.xp), id: state.self || 'local', ...state.position }
   const visitors = [local, ...state.visitors.filter((entry) => entry.id !== state.self)]
   const existing = new Map([...board.querySelectorAll<HTMLElement>('[data-visitor]')].map((node) => [node.dataset.visitor, node]))
   const map = board.parentElement!
