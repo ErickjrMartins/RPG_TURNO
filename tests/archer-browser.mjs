@@ -31,8 +31,10 @@ async function enterBattle(page, presentation, name) {
 }
 
 async function checkCues(page, cues, rate, offset = 0) {
-  await page.waitForFunction(({ total }) => window.archerSounds.filter(({ played }) => played).length >= total,
-    { total: offset + cues.length })
+  await page.waitForFunction((total) => window.archerSounds.filter(({ played }) => played).length >= total,
+    offset + cues.length, { timeout: 4000 }).catch(async () => {
+    assert.fail(`Sons esperados: ${cues.join(', ')}. Sons ouvidos: ${JSON.stringify(await page.evaluate(() => window.archerSounds))}`)
+  })
   assert.deepEqual(await page.evaluate((start) => window.archerSounds.slice(start), offset),
     cues.map((cue) => ({ cue, rate, played: true })))
 }
