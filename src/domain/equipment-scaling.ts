@@ -8,6 +8,7 @@ import type { Relic } from './relicary'
 
 export type EquipmentSource = keyof typeof balance.equipment.acquisitionLevels
 export type EquipmentOwner = 'hero' | TroopId
+export type EquipmentPrecision = 'combat' | 'power'
 export interface EquipmentEdition {
   source: EquipmentSource
   level: number
@@ -85,7 +86,7 @@ export function baseRelicAttributes(id: RelicId): Bonuses {
   return { ...primary, ...secondary }
 }
 
-export function equipmentBonuses(item: Relic): Required<Bonuses> & EquipmentRates & { affinity: number } {
+export function equipmentBonuses(item: Relic, precision: EquipmentPrecision = 'combat'): Required<Bonuses> & EquipmentRates & { affinity: number } {
   const { equipment } = balance
   const spec = relicSpec(item.id)
   const base = baseRelicAttributes(item.id)
@@ -102,7 +103,10 @@ export function equipmentBonuses(item: Relic): Required<Bonuses> & EquipmentRate
     const levelsInTier = Math.max(0, levels + 1 - tier.minLevel)
     const multiplier = tier.statBudget * Math.min(maxMultiplier,
       (1 + levelStep * levelsInTier) * equipment.rarities[rarityFor(item)].multiplier * grade * refineBase ** historicalRank)
-    for (const key of relicAttributes) result[key] = Math.round((base[key] ?? 0) * multiplier)
+    for (const key of relicAttributes) {
+      const amount = (base[key] ?? 0) * multiplier
+      result[key] = precision === 'combat' ? Math.round(amount) : amount
+    }
     for (const key of equipmentRateKeys) {
       const curve = equipment.percentScaling[key]
       const attunement = item.edition.attunement === key ? equipment.attunementBonuses[key] : 0

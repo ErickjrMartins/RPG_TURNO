@@ -3,7 +3,7 @@ import { isEquipmentRate, isRarity, rarityRank, type EquipmentRate, type Rarity 
 import type { TroopId } from '../content/adventure'
 import { isEquipmentSet, type EquipmentSetId, type SetCombatEffects } from '../content/equipment-sets'
 import { equipmentRateKeys, gearSlots, materialSpec, pins, relicAttributes, relics, relicSetBonuses, relicSpec, stock, type GearSlot, type GlyphId, type Lineage, type MasteryPath, type PinId, type RelicAttribute, type RelicId, type StockId } from '../content/relics'
-import { baseRelicAttributes, equipmentBlock, equipmentBonuses, equipmentEdition, gemSlotsFor, rarityFor, type EquipmentEdition, type EquipmentOwner, type EquipmentSource, type GearWearer } from './equipment-scaling'
+import { baseRelicAttributes, equipmentBlock, equipmentBonuses, equipmentEdition, gemSlotsFor, rarityFor, type EquipmentEdition, type EquipmentOwner, type EquipmentPrecision, type EquipmentSource, type GearWearer } from './equipment-scaling'
 
 const enhancement = balance.enhancement
 const inventory = balance.economy.inventory
@@ -321,11 +321,11 @@ export function setStatAmount(stat: keyof typeof balance.equipment.percentScalin
   return isEquipmentRate(stat) ? amount : Math.round(amount * (1 + balance.equipment.collections.flatPerLevel * (level - 1)))
 }
 
-export function gearBonuses(relicary: Relicary, wearer: GearWearer) {
+export function gearBonuses(relicary: Relicary, wearer: GearWearer, precision: EquipmentPrecision = 'combat') {
   const values = equippedFor(relicary, wearer)
   const result = { hp: 0, power: 0, defense: 0, precision: 0, resistance: 0, affinity: 0, criticalChance: 0, damageReduction: 0, speedBonus: 0 }
   for (const item of values) {
-    const bonus = relicBonuses(item)
+    const bonus = relicBonuses(item, precision)
     for (const key of Object.keys(result) as (keyof typeof result)[]) result[key] += bonus[key]
   }
   for (const set of resonantSets(values)) {
@@ -338,7 +338,7 @@ export function gearBonuses(relicary: Relicary, wearer: GearWearer) {
     if (count >= 4) for (const { stat, amount } of four) result[stat] += setStatAmount(stat, amount, wearer.level)
   }
   for (const key of equipmentRateKeys) result[key] = Math.min(balance.equipment.percentScaling[key].totalCap, result[key])
-  for (const key of relicAttributes) result[key] = Math.round(result[key])
+  if (precision === 'combat') for (const key of relicAttributes) result[key] = Math.round(result[key])
   return result
 }
 

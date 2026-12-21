@@ -22,7 +22,7 @@ import { startingMageLoadout, validMageLoadout, validMageRanks, type MageLoadout
 import { isBindings, newBindings, rewardBinding, type Bindings } from './bindings'
 import { gainExperience, levelFor, migrateLegacyXp } from './experience'
 import { victoryExperience } from './experience-rewards'
-import { equipmentBlock, type GearWearer } from './equipment-scaling'
+import { equipmentBlock, type EquipmentPrecision, type GearWearer } from './equipment-scaling'
 import { isFirstForgePiece } from './first-forge'
 import { appendLoot, battleLootTables, isLootState, rollEnemyEquipment, rollStock, stockAwards, stockFromAwards, type LootAward, type LootState } from './loot'
 
@@ -91,10 +91,10 @@ export function heroGearWearer(hero: Hero) {
   return { owner: 'hero' as const, classId: hero.classId, level: levelFor(hero.xp) }
 }
 
-export function attributesFor(profile: Profile) {
+export function attributesFor(profile: Profile, precision: EquipmentPrecision = 'combat') {
   const base = classes[profile.hero.classId].attributes
   const wearer = heroGearWearer(profile.hero)
-  const gear = gearBonuses(profile.relicary, wearer)
+  const gear = gearBonuses(profile.relicary, wearer, precision)
   const clothes = styleBonuses(profile.wardrobe)
   const growth = wearer.level - 1
   const { heroGrowth, lineage } = balance.character

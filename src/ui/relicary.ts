@@ -251,7 +251,7 @@ export function relicaryView(profile: Profile, state: { chosen: string; quick?: 
   const supplies = stockContents(relicary).filter(({ id }) => filter === 'Tudo' || materialSpec(id).category === filter)
   const entry = relicSelection(profile, chosen, filter)
   const stockItem = stockKey(chosen)
-  const strength = combatPowerFor(profile, attr)
+  const strength = combatPowerFor(profile)
   const activeSets = activeGearSets(relicary, wearer)
   const eligible = dismantleSelection(relicary)
   return `<section class="view-width base-screen relicary-window" aria-labelledby="relic-title">

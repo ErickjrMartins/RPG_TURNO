@@ -35,6 +35,8 @@ O painel no canto superior esquerdo acompanha o herói com o nome escolhido, ret
 
 O Poder Total e o Índice de Calamidade do Relicário mostram a mesma pontuação permanente. Cada unidade de Vida vale 1 ponto, Ataque vale 15 e Defesa vale 10. O ataque pertence ao tipo da classe e a defesa geral é contada uma vez. Cada ponto percentual de chance crítica vale 300 e cada ponto percentual de dano crítico adicional vale 100. A Precisão entra pela chance crítica efetiva, já limitada pelo teto do combate. O limite do recurso de classe vale 0,5 ponto por unidade. Penetração, velocidade de ataque e defesas especializadas têm pesos de referência para quando houver atributos próprios. A iniciativa da formação tem peso próprio.
 
+O cálculo de Poder soma as frações de atributos das peças equipadas no herói antes de arredondar a pontuação. Isso inclui os pequenos ganhos de fortalecimento e evolução de grau. Os atributos usados no combate seguem os arredondamentos próprios da ficha.
+
 Equipamento, níveis, talentos, maestrias, glifos, indumentárias e passivas alimentam o cálculo. Habilidades preparadas e passivas são avaliadas pelos ganhos efetivos sobre a versão básica em uma referência curta de combate. O HUD mostra separadamente um valor temporário para escudos ativos, regeneração, Bastião e penalidades. A resolução de dano continua usando as regras de combate e os atributos da ficha.
 
 O HUD mantém nome, Vida, XP, nível e Poder Total no canto superior esquerdo. Mudanças de poder realçam a placa e níveis conquistados destacam o medalhão. A Vida acompanha o personagem em combate. A experiência e o poder da ficha refletem as alterações confirmadas no perfil.

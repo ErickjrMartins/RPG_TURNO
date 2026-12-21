@@ -1,5 +1,10 @@
 # Registro de desenvolvimento
 
+## Poder após melhorias do Ferreiro · 0.48.1
+
+- O Poder Total preserva os ganhos fracionários de fortalecimento e evolução de grau antes de arredondar a pontuação. HUD, Relicário e prévia da Forja usam o mesmo cálculo. [Equipamentos](../src/domain/equipment-scaling.ts) · [Poder](../src/domain/combat-power.ts)
+- Passaram lint, TypeScript, build Sites e 261 testes. No Chromium em 390 px, o Broche equipado mostrou o ganho após fortalecer para +1 e evoluir para grau 2, com persistência no Relicário. A suíte da Forja também passou em desktop e o tutorial foi verificado desde um Novo jogo.
+
 ## Primeira melhoria guiada · 0.48.0
 
 - A Central aponta para o Posto da Quarentena no mapa. A primeira vitória completa os materiais da receita padrão do Manto de Vigília e registra a diferença no espólio. Repetições e perfis que já haviam purificado o Posto conservam seus prêmios originais. [Campanha](../src/domain/campaign.ts) · [Receita guiada](../src/domain/first-forge.ts)

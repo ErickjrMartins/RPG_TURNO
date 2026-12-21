@@ -2,12 +2,12 @@ import { gearSlots } from '../content/relics'
 import { combatPowerFor } from '../domain/combat-power'
 import { equipmentBlock } from '../domain/equipment-scaling'
 import { heroGearWearer, type Profile } from '../domain/profile'
-import { equipRelic, equipped, quickEquipSlot, reserveEquipBlock, type Relic } from '../domain/relicary'
+import { equipRelic, quickEquipSlot, reserveEquipBlock, type Relic } from '../domain/relicary'
 
 export function forgePowerPreview(profile: Profile, next: Relic, operation: 'craft' | 'strengthen', before = combatPowerFor(profile)) {
   const { relicary } = profile
   const stored = operation === 'strengthen' ? relicary.relics.find((item) => item.key === next.key) : undefined
-  if (stored && equipped(relicary, next.key)) {
+  if (stored && Object.values(relicary.slots).includes(next.key)) {
     const relics = relicary.relics.map((item) => item === stored ? next : item)
     return { before, after: combatPowerFor({ ...profile, relicary: { ...relicary, relics } }), label: 'Após o fortalecimento', slot: undefined }
   }

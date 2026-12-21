@@ -92,7 +92,7 @@ function progressionPower(profile: Profile, stats: HeroAttributes, preparation: 
     + (initialResource + generatedResource + abyssResource) * benchmark.resource
 }
 
-export function combatPowerFor(profile: Profile, attributes = attributesFor(profile)): number {
+export function combatPowerFor(profile: Profile, attributes = attributesFor(profile, 'power')): number {
   const preparation = heroCombatPreparation(profile)
   const scored = heroPowerAttributes(profile, attributes, preparation)
   return Math.round(powerFromAttributes(scored) + progressionPower(profile, attributes, preparation, scored))

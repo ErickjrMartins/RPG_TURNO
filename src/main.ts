@@ -101,7 +101,7 @@ root.innerHTML = `
     <main id="view" aria-busy="true"><p class="loading">Carregando Warjutsu…</p></main>
     <p class="visually-hidden" role="status" data-forge-status></p>
     <div class="stage-storage" aria-hidden="true"><div id="phaser-stage"></div></div>
-    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.48.0 · BALANCEAMENTO <span data-balance-revision>${balance.revision}</span></span><span data-save-mode>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
+    <footer class="game-footer"><div class="view-width footer-inner"><span>VERSÃO 0.48.1 · BALANCEAMENTO <span data-balance-revision>${balance.revision}</span></span><span data-save-mode>SALVAMENTO NESTE NAVEGADOR</span></div></footer>
   </div>`
 
 const view = root.querySelector<HTMLElement>('#view')!
@@ -1176,7 +1176,8 @@ function relicAction(action: string, value: string | undefined): boolean {
         if (outcome?.rank !== undefined) result = { rank: outcome.rank, success: outcome.success === true }
         if (!result || !profile) return
         const { rank, success } = result
-        const feedback = success ? `Fortalecimento concluído. ${relicSpec(item.id).name} +${rank}.`
+        const onHero = Object.values(profile.relicary.slots).includes(item.key)
+        const feedback = success ? `Fortalecimento concluído. ${relicSpec(item.id).name} +${rank}.${onHero ? '' : ' Equipe a peça no herói para contar no Poder Total.'}`
           : `A tentativa falhou. Seu equipamento continua +${rank} e a proteção contra azar aumentou.`
         const strengthening = { key: item.key, rank, success, feedback, powerDelta: success ? combatPowerFor(profile) - powerBefore : 0 }
         relicState.smith = { ...relicState.smith, strengthening }
