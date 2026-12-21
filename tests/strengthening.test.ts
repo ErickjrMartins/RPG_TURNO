@@ -4,7 +4,7 @@ import { balance, parseBalanceConfig } from '../src/content/balance'
 import { combatPowerFor } from '../src/domain/combat-power'
 import { equipmentBonuses } from '../src/domain/equipment-scaling'
 import { attributesFor, decodeProfile, equip, newProfile, startAttempt } from '../src/domain/profile'
-import { addRelic, addStock } from '../src/domain/relicary'
+import { addRelic, addStock, gradeRelic } from '../src/domain/relicary'
 import { strengtheningCosts, strengtheningDetails, strengthenRelic } from '../src/domain/strengthening'
 
 function prepared(rank: number) {
@@ -66,6 +66,24 @@ it('aplica o composto do +0 ao +15 e consome pedra quando falta icor', () => {
   }
   expect(equipmentBonuses(profile.relicary.relics[0]!).power).toBeCloseTo(base * 1.08 ** 15)
   expect(profile.relicary.stock['refinement-stone']).toBe(15)
+})
+
+it('conta ganhos fracionários de fortalecimento e grau no Poder do Broche equipado', () => {
+  const base = newProfile('Iara', 'warrior', 'feminine')
+  const bag = addStock(addRelic(base.relicary, 'dawn-brooch', 'brooch', 'ruins'), { ash: 20, ichor: 20, 'curse-core': 1 })
+  const stored = { ...base, gold: 50, relicary: bag }
+  const storedUpgraded = strengthenRelic(stored, 'brooch', () => 0).profile
+  expect(combatPowerFor(storedUpgraded)).toBe(combatPowerFor(stored))
+
+  const equipped = equip(stored, 'brooch')
+  const strengthened = strengthenRelic(equipped, 'brooch', () => 0).profile
+  expect(attributesFor(strengthened)).toEqual(attributesFor(equipped))
+  expect(combatPowerFor(strengthened)).toBeGreaterThan(combatPowerFor(equipped))
+
+  const graded = { ...strengthened, relicary: gradeRelic(strengthened.relicary, 'brooch') }
+  expect(attributesFor(graded)).toEqual(attributesFor(strengthened))
+  expect(combatPowerFor(graded)).toBeGreaterThan(combatPowerFor(strengthened))
+  expect(combatPowerFor(decodeProfile(JSON.parse(JSON.stringify(graded)))!)).toBe(combatPowerFor(graded))
 })
 
 it('valida saldo e disponibilidade antes de rolar e zera proteção ao transferir', () => {

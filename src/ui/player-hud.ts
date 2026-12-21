@@ -78,7 +78,7 @@ export class PlayerHud {
     const hp = combatant?.hp ?? maxHp
     this.name.textContent = name
     this.level.textContent = number.format(experience.level)
-    const power = combatPowerFor(profile, attributes)
+    const power = combatPowerFor(profile)
     const temporary = battle && combatant ? temporaryPowerFor(battle, combatant, classId) : 0
     this.power.textContent = number.format(power)
     this.power.dataset.power = String(power)
